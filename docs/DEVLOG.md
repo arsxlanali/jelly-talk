@@ -92,3 +92,21 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   4 runs passed); it now requires at least one tag.
 - **Testing a shader without a GPU.** Headless Chromium renders WebGL2 through SwiftShader, so poke sequences were
   captured frame by frame in CI-like conditions; a real phone is still the judge of speed.
+
+### 2026-12-19: Pip, second pass (engineer feedback: "doesn't feel like jelly, drag does nothing, drop the click sound")
+
+- **Painted light vs real light.** The first shader faked jelly with highlights on an opaque surface. It now refracts
+  each ray through the body, marches to where it leaves, and tints it by how far it travelled (Beer–Lambert), mixed
+  by angle (Fresnel) with reflections of a small studio. Thick middles go deep orange and thin edges stay pale
+  without any hand-tuned "glow" term. A few air bubbles add depth; the first placement put them on the face, where
+  they read as freckles, so they now sit low at the back.
+- **"Looks 3D but doesn't feel 3D".** A flat-facing body with painted eyes reads as a sticker. The body now turns
+  (yaw) towards the pointer and the eyes are glossy 3D beads set into the surface, so the highlight moves across them.
+- **Drag.** Grab and pull: the grabbed spot follows the finger with a soft limit, and on release it overshoots and
+  jiggles back. Pull past a threshold and a piece snaps off, flies back and melts in through the smooth minimum. The
+  pull logic is its own small class (`brain/drag.ts`) with unit tests; `touch-action: none` stops the page from
+  scrolling on a phone.
+- **Click sound removed** at the engineer's request.
+- **"No microphone found" on a phone.** Opening the dev server by LAN address over plain http is not a secure
+  context, so browsers hide `navigator.mediaDevices` entirely and the call failed as if no mic existed. It now says
+  voice needs https. Testing on a phone needs a Vercel preview or `next dev --experimental-https`.
