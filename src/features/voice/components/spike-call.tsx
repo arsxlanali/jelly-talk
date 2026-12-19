@@ -7,6 +7,7 @@ import { useLiveCall, type CallFailure, type CallStatus } from "../hooks/use-liv
 const failureCopy: Record<CallFailure, string> = {
   mic_denied: "Your microphone is blocked. Allow it for this site in your browser settings, then try again.",
   mic_unavailable: "No microphone found. Connect one, or try another browser.",
+  mic_insecure: "Voice needs a secure connection. Open this page from its https:// address and try again.",
   voice_disabled: "Voice calls aren't switched on for this site yet.",
   unavailable: "Couldn't reach the voice service. Try again in a minute.",
   lost: "The call dropped. Check your connection and start again.",

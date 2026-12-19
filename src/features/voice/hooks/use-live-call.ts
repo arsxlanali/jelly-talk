@@ -18,7 +18,7 @@ import {
 
 export type CallStatus = "idle" | "starting" | "live" | "ended" | "failed";
 export type CallFailure =
-  "mic_denied" | "mic_unavailable" | "voice_disabled" | "unavailable" | "lost" | "expired";
+  "mic_denied" | "mic_unavailable" | "mic_insecure" | "voice_disabled" | "unavailable" | "lost" | "expired";
 type Outcome = CallFailure | "ended";
 
 /** Mic level above which a chunk counts as speech (after the browser's noise suppression and gain control). */
@@ -76,8 +76,12 @@ function logCallEnd(call: Call, outcome: Outcome): void {
   });
 }
 
-const micFailure = (error: unknown): CallFailure =>
-  error instanceof DOMException && error.name === "NotAllowedError" ? "mic_denied" : "mic_unavailable";
+// Browsers hide the microphone API entirely on plain http (except localhost), which used to surface as "no
+// microphone found" when the page was opened by LAN address on a phone.
+const micFailure = (error: unknown): CallFailure => {
+  if (!window.isSecureContext) return "mic_insecure";
+  return error instanceof DOMException && error.name === "NotAllowedError" ? "mic_denied" : "mic_unavailable";
+};
 
 const refusalSchema = z.object({ error: z.string() });
 
