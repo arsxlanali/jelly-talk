@@ -19,14 +19,15 @@ The interviewer also said not to build anything complex: **few features done ver
 The brief's own criteria come first (above). The submission platform also scores automatically, then a person
 reviews the work and decides:
 
-| What is scored | What it means for you |
-| --- | --- |
-| **Coding-agent logs** | Your sessions are read. They show how well the engineer plans, prompts, checks and pushes the agent. |
-| **Repo architecture** | Folder structure, separation of concerns, typed boundaries, a clear data model. |
-| **Walkthrough video** | Camera on, voiceover. The engineer records it; you help prepare the demo and the outline. |
-| **GitHub contributions** | The commit history: small, regular, meaningful commits. |
+| What is scored           | What it means for you                                                                                |
+| ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| **Coding-agent logs**    | Your sessions are read. They show how well the engineer plans, prompts, checks and pushes the agent. |
+| **Repo architecture**    | Folder structure, separation of concerns, typed boundaries, a clear data model.                      |
+| **Walkthrough video**    | Camera on, voiceover. The engineer records it; you help prepare the demo and the outline.            |
+| **GitHub contributions** | The commit history: small, regular, meaningful commits.                                              |
 
 What the interviewer named, in order:
+
 1. **UI/UX is the first thing they look at.** It must look professional, never like default AI output.
 2. **Code quality**, checked automatically.
 3. **AI agent logs**: "how good you are at prompting, how much you are pushing them."
@@ -55,15 +56,15 @@ What the interviewer named, in order:
   early, with a working deploy by roughly hour 48.
 - A suggested plan (adjust it to the brief):
 
-| Hours | Work |
-| --- | --- |
-| 0–2 | Read the brief, write it below, agree the scope, the one core user journey and the data model. |
-| 2–4 | Set up: repo, Next.js, Supabase, lint/types/tests, first deploy to Vercel (an empty app that runs). |
-| 4–8 | Design system: references, type scale, colours, spacing, base components. |
-| 8–36 | Build in vertical slices, each one working end to end, committed and deployed. |
-| 36–48 | Edge cases, empty/loading/error states, tests, mobile layout, polish. |
-| 48–60 | README, architecture notes, seed/demo data, full test run against the live site. |
-| 60–72 | Video, final check of the submission, send. Spare time for anything that breaks. |
+| Hours | Work                                                                                                |
+| ----- | --------------------------------------------------------------------------------------------------- |
+| 0–2   | Read the brief, write it below, agree the scope, the one core user journey and the data model.      |
+| 2–4   | Set up: repo, Next.js, Supabase, lint/types/tests, first deploy to Vercel (an empty app that runs). |
+| 4–8   | Design system: references, type scale, colours, spacing, base components.                           |
+| 8–36  | Build in vertical slices, each one working end to end, committed and deployed.                      |
+| 36–48 | Edge cases, empty/loading/error states, tests, mobile layout, polish.                               |
+| 48–60 | README, architecture notes, seed/demo data, full test run against the live site.                    |
+| 60–72 | Video, final check of the submission, send. Spare time for anything that breaks.                    |
 
 ## How to work (this is what the logs show)
 
@@ -142,11 +143,8 @@ What the interviewer named, in order:
 - [ ] Coding-agent logs exported from the first session to the last (Claude Code keeps sessions as `.jsonl` files
       in its config folder under `projects/`; Codex keeps them under `~/.codex/sessions/`).
 - [ ] Walkthrough video on Loom, **5 to 10 minutes, camera on, voiceover**, with a link anyone can open **without
-      requesting access**:
-      1. the idea, who it's for and why now, 2. the product **as a new user**: first open to the moment of value,
-      3. **where and how it makes money**: hit the paywall and pay in test mode, 4. key decisions (product, design,
-      architecture) and how AI was used, with one example of correcting the agent and one hard problem solved,
-      5. the first 100 paying users and what you'd build next.
+      requesting access**: 1. the idea, who it's for and why now, 2. the product **as a new user**: first open to the moment of value, 3. **where and how it makes money**: hit the paywall and pay in test mode, 4. key decisions (product, design,
+      architecture) and how AI was used, with one example of correcting the agent and one hard problem solved, 5. the first 100 paying users and what you'd build next.
 - [ ] On the submission page: the note and links only save when sent, so **don't reload or leave the page before
       sending**. A sent submission can't be edited: check everything first.
 
@@ -170,14 +168,14 @@ What the interviewer named, in order:
 > We will judge two things above everything else.
 >
 > 1. A clear, polished user experience
-> A first-time user should understand what the product does and get value from it within the first minute, without
-> instructions. Think carefully about onboarding, the core flow and the moment the user gets what they came for. Fewer
-> features done well beats many features done badly.
+>    A first-time user should understand what the product does and get value from it within the first minute, without
+>    instructions. Think carefully about onboarding, the core flow and the moment the user gets what they came for. Fewer
+>    features done well beats many features done badly.
 >
 > 2. A clear path to money
-> It must be obvious how this product makes money. Build the monetisation into the product itself: a paywall, a
-> subscription, credits, a premium tier or whatever model fits. Show us exactly where and why a user would pay, and what
-> they get when they do. A working checkout (test mode is fine) is a strong plus.
+>    It must be obvious how this product makes money. Build the monetisation into the product itself: a paywall, a
+>    subscription, credits, a premium tier or whatever model fits. Show us exactly where and why a user would pay, and what
+>    they get when they do. A working checkout (test mode is fine) is a strong plus.
 >
 > We will also look at code quality, product judgement and how much you get done in the time.
 >
@@ -237,7 +235,7 @@ What the interviewer named, in order:
 - **First 100 paying users:** 10 micro-creators who teach English on TikTok/Instagram, paid per video, linking to
   "talk to Pip for 3 minutes"; a shareable "my speaking level" card from the result screen; Reddit r/EnglishLearning
   and language Discords; a Product Hunt launch. Assumption: ~15K visitors → 20% try a call → ~3.5% pay ≈ 100.
-- **Jellico rule:** https://jellico.vercel.app is inspiration. Its lisnce but we can use it for the demo purposes. 
+- **Jellico rule:** https://jellico.vercel.app is inspiration. Its lisnce but we can use it for the demo purposes.
 
 **Build order:** prove the riskiest part first: mic → Gemini Live → speaker working in the browser, deployed, before
 any design work. Then the Jelly engine (Pip), the talk screen, feedback and result screen, paywall and Stripe, caps and
