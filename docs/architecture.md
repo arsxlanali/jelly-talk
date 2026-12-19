@@ -1,0 +1,201 @@
+# Architecture
+
+The scope and the reasons behind it are in [AGENTS.md](../AGENTS.md#brief). This document covers how the product is built.
+Decisions with real alternatives have an ADR in [decisions/](decisions/).
+
+## 1. System
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[Next.js pages<br/>RSC + client islands]
+    Jelly[Jelly engine<br/>SVG + springs]
+    Call[useLiveCall<br/>mic, AudioWorklet, WS]
+  end
+  subgraph Vercel["Vercel (stateless functions)"]
+    RH[Route handlers<br/>voice session, finish, webhook, health]
+    SA[Server actions<br/>link email, start checkout]
+    SVC[Services<br/>caps, spend, entitlements, feedback]
+    DAL[Data access<br/>one file per table]
+  end
+  Gemini[(Gemini Live<br/>WebSocket)]
+  Flash[(Gemini Flash<br/>feedback JSON)]
+  SB[(Supabase<br/>Postgres + Auth + RLS)]
+  Stripe[(Stripe Checkout<br/>test mode)]
+  PH[(PostHog)]
+
+  UI --> RH & SA
+  Call -- ephemeral token --> Gemini
+  RH --> SVC --> DAL --> SB
+  SA --> SVC
+  SVC --> Flash
+  SVC -- mint token --> Gemini
+  Stripe -- webhook --> RH
+  SA -- create session --> Stripe
+  UI --> PH
+  RH --> PH
+```
+
+**Main journey, step by step**
+
+1. `/` (static) shows the cast. "Talk to Pip" → client asks for the mic → Supabase anonymous sign-in (if no session).
+2. `POST /api/voice/session {character}` → service checks: the character is allowed for this user, seconds left
+   today, the per-IP limit for anonymous users, the global daily spend ceiling → creates a `sessions` row → mints a Gemini
+   ephemeral token (TTL ≈ the remaining seconds, locked to the model and system prompt) → returns `{ sessionId, token, maxSeconds }`.
+3. The browser streams 16 kHz PCM to Gemini Live and plays 24 kHz audio back; transcription is on for both sides;
+   the jelly's mouth follows output loudness. The client stops at `maxSeconds`; the token expiry is the server-side backstop.
+4. `POST /api/sessions/{id}/finish {transcript}` → seconds are computed on the **server** (`now − started_at`,
+   clamped to the cap) → usage is recorded in one upsert → Gemini Flash returns the feedback JSON (zod-validated) →
+   it is stored on the session → the cost is logged and added to `spend_daily`.
+5. `/result/{id}` (dynamic RSC) shows 3 fixes, the best sentence and filler words; the full report is blurred unless the user is Plus.
+6. Paywall → server action links an email to the anonymous user (`updateUser`) → Stripe Checkout (7-day trial) →
+   the webhook writes `subscriptions` → `/talk/sterling` is unlocked on the next request. No client-side flag grants access.
+
+## 2. Code layout
+
+```
+src/
+  app/                    routes only: pages, layouts, route handlers, server actions (thin)
+  features/<domain>/      jelly · voice · feedback · billing · characters
+    components/           React components for this domain
+    hooks/                client hooks (useLiveCall, useJelly)
+    *.ts                  client logic and zod schemas shared with the server (no secrets)
+  server/                 "server-only"
+    services/             business rules; return typed results
+    db/                   Supabase queries, one file per table; types.ts generated
+  components/ui/          design-system primitives (Button, Dialog, Chip, Skeleton)
+  lib/                    env.ts, logger.ts, analytics.ts, small utils
+supabase/migrations/      SQL migrations (+ seed.sql)
+tests/e2e/                Playwright
+```
+
+**Boundaries.** `app → features → server/services → server/db`, never upwards. UI folders cannot import
+`@/server/*` (ESLint `no-restricted-imports`; `server-only` makes it a build error too). Features do not import
+each other's `components/`. No barrel files.
+
+**Where a new feature goes, end to end (example: "daily streak"):**
+
+| Step | File                                               | Content                                                            |
+| ---- | -------------------------------------------------- | ------------------------------------------------------------------ |
+| 1    | `supabase/migrations/…_streaks.sql`                | column or table + RLS + index                                      |
+| 2    | `src/server/db/streaks.ts`                         | `getStreak(userId)`, `bumpStreak(userId, day)` (single upsert)     |
+| 3    | `src/server/services/streak.ts` + `.test.ts`       | rules: what counts as a day, timezone; returns `{ current, best }` |
+| 4    | called from `finish` route / result page           | no new endpoint unless the client needs it                         |
+| 5    | `src/features/progress/components/StreakBadge.tsx` | pure display, props in, no fetching                                |
+| 6    | `track("streak_extended")`                         | analytics event                                                    |
+
+Keep code feature-specific until a second caller exists; then move it to `components/ui` or `lib`.
+
+## 3. Data model
+
+| Table           | Columns (key ones)                                                                                                          | Who writes             | RLS (select) |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------ |
+| `profiles`      | `id uuid pk → auth.users`, `display_name`, `created_at`                                                                     | user (own row)         | own row      |
+| `sessions`      | `id`, `user_id`, `character`, `started_at`, `ended_at`, `seconds`, `transcript jsonb`, `feedback jsonb`, `cost_usd numeric` | service role           | own rows     |
+| `usage_daily`   | `(user_id, day) pk`, `seconds`                                                                                              | service role (upsert)  | own rows     |
+| `subscriptions` | `user_id pk`, `stripe_customer_id`, `stripe_subscription_id`, `status`, `price_id`, `current_period_end`, `trial_end`       | webhook (service role) | own row      |
+| `stripe_events` | `id pk` (Stripe event id), `type`, `received_at`                                                                            | webhook                | none         |
+| `spend_daily`   | `day pk`, `cost_usd`                                                                                                        | service role           | none         |
+
+Index: `sessions (user_id, started_at desc)` for history and memory. Entitlement = `subscriptions.status in
+('trialing','active') and current_period_end > now()`, computed in `services/entitlements.ts` only.
+
+**Migrations.** `npx supabase migration new <name>` → write SQL → `npx supabase db push` (asks for approval) →
+regenerate types. Additive changes only; destructive changes go in a separate, later migration.
+
+## 4. Server vs client, API style
+
+- **Client:** mic capture (AudioWorklet), the WebSocket to Gemini, audio playback, the jelly animation, the paywall UI.
+- **Server:** everything involving secrets, caps, money or writes.
+- **Route handlers** where a non-React caller exists or the response is not a form result (voice session, finish,
+  Stripe webhook, health). **Server actions** for form-like mutations from our UI (link email, start checkout).
+- All inputs are parsed with zod at the boundary; the schemas live next to the feature and are shared with the client.
+
+## 5. Caching and rendering
+
+Next 16.5 runs with `cacheComponents` (and partial prefetching) on, so rendering is dynamic by default and caching is opt-in.
+
+- Static: landing, cast, legal pages. Dynamic: talk, result, anything that reads the user.
+- Feedback is generated once per session and stored: the "cache" for repeated views and the guard against paying twice.
+- No other caches until there is a measured need. Supabase-js talks HTTP (PostgREST), so there is no connection pool to manage.
+
+## 6. Errors and resilience
+
+- Services return `{ ok: true, … } | { ok: false, reason }` for expected outcomes (`cap_reached`, `not_entitled`,
+  `spend_ceiling`, `provider_unavailable`); route handlers map them to 4xx/503 with a user-facing message key.
+- Unexpected errors throw → logged once with `requestId` → `error.tsx` boundary per route group with a retry.
+- External calls have an explicit timeout; one retry with backoff, and only for idempotent requests. The Stripe webhook is idempotent on `event.id`.
+- Voice: if the socket drops, reconnect once (new token if needed); otherwise end the call gracefully and still
+  produce feedback from the transcript so far.
+- Mic denied → a designed state that explains how to allow it in this browser, plus a "type instead" fallback (v2).
+
+## 7. Security
+
+Threats specific to this product, and their mitigations:
+
+| Threat                                                                  | Mitigation                                                                                                                                                                                                                |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Free users run up the AI bill (scripted anonymous sign-ups, long calls) | Token minted only after: seconds left today, per-IP sessions/day for anonymous users, global `SPEND_CEILING_USD_DAILY`. Token TTL ≈ allowed seconds. Seconds computed on the server. Every call's cost logged and summed. |
+| Leaking the Gemini key                                                  | The key never leaves the server; the browser gets a single-use ephemeral token.                                                                                                                                           |
+| Getting Plus without paying                                             | Plus is derived only from webhook-written `subscriptions` rows; the webhook signature is verified on the raw body; the success URL grants nothing.                                                                        |
+| Reading another user's transcripts                                      | RLS (own rows only) plus an ownership check in the service; session ids are UUIDs.                                                                                                                                        |
+| Prompt injection through the transcript into feedback                   | Structured output with a fixed schema, no tools, zod validation, rendered as plain text.                                                                                                                                  |
+| XSS / clickjacking                                                      | React escaping, no `dangerouslySetInnerHTML`, CSP, `frame-ancestors 'none'`.                                                                                                                                              |
+| Secrets in the repo                                                     | `.env*` ignored and unreadable by the agent; GitHub secret scanning and push protection.                                                                                                                                  |
+
+**Headers** (`next.config.ts`, added with the first feature that needs them): CSP allowing self + Supabase +
+Stripe + PostHog + `wss://generativelanguage.googleapis.com`; HSTS; `Referrer-Policy: strict-origin-when-cross-origin`;
+`Permissions-Policy: microphone=(self), camera=()`.
+
+**Personal data.** Stored: email (after the paywall), transcripts, feedback. Never stored: audio. Transcripts are
+deleted with the account (`on delete cascade`). Analytics never receives transcript text or email.
+
+## 8. Observability
+
+- **Logs:** `src/lib/logger.ts` writes JSON lines (`time, level, event, requestId, …`) to stdout, which Vercel
+  collects. Sensitive keys are redacted. Every AI call logs `{ provider, model, ms, inputTokens, outputTokens, costUsd }`.
+- **Health:** `GET /api/health` checks the database; an external uptime ping can watch it.
+- **Product analytics (PostHog):** event names are `object_action`, snake_case:
+
+| Event                | Properties                                           | Where            |
+| -------------------- | ---------------------------------------------------- | ---------------- |
+| `landing_viewed`     | `referrer`                                           | client           |
+| `call_started`       | `character`, `is_anonymous`                          | client           |
+| `call_ended`         | `character`, `seconds`, `ended_by: user\|cap\|error` | client           |
+| `result_viewed`      | `session_id`                                         | client           |
+| `paywall_viewed`     | `source: result\|locked_character\|daily_cap`        | client           |
+| `checkout_started`   | `plan: monthly\|yearly`                              | server action    |
+| `checkout_completed` | `plan`, `trial`                                      | webhook (server) |
+| `character_unlocked` | `character`                                          | client           |
+| `daily_cap_hit`      | `tier`                                               | server           |
+
+The funnel to watch is `landing_viewed → call_started → result_viewed → paywall_viewed → checkout_completed`.
+Session replay stays off until consent and masking are designed.
+
+**Deferred, with the trigger that would bring each one in:** Sentry (the first paying users, or errors we cannot
+reproduce from logs); OpenTelemetry tracing (more than one service); a log drain such as Axiom or Better Stack (when
+Vercel's log retention is too short to debug a report).
+
+## 9. Performance
+
+- Budgets: landing JS < 120 kB gzip, LCP < 2.0 s on 4G mobile, the jelly at 60 fps on a mid-range phone (no layout
+  reads in the animation loop; animate `transform` only).
+- The talk screen loads the audio worklet and call code only after "Talk" is pressed.
+- Fonts via `next/font` (self-hosted, `display: swap`), images via `next/image`.
+- Voice latency target: < 800 ms from the end of the user's speech to the first audio back (mostly the provider; we add nothing in the audio path).
+
+## 10. Environments and deployment
+
+- **Local:** `npm run dev` with `.env.local`. **Preview:** each PR gets a Vercel preview (test keys).
+  **Production:** `main` → Vercel. In this project Stripe stays in test mode everywhere.
+- Env vars are validated by `src/lib/env.ts` on first use; missing ones fail loudly with every name listed.
+- CI (GitHub Actions): typecheck, lint, format, unit tests, then build + Playwright. Pre-commit: lint-staged.
+- **Rollback:** Vercel "promote previous deployment" (instant); migrations are additive, so the old code still works.
+- **Release check:** after each production deploy, run `E2E_BASE_URL=<url> npm run test:e2e`.
+
+## 11. Scaling path (not built now)
+
+The app is stateless and the audio bypasses our servers, so it scales with Vercel and Gemini quotas. The likely
+bottlenecks, in order: Gemini cost per minute (swap the provider behind `VoiceProvider`, or move to a
+speech-to-text + model + text-to-speech pipeline), Postgres counters under heavy concurrency (move rate limits to
+Redis/Upstash), and the time feedback generation takes (move it to a queue if p95 goes over 10 s).
