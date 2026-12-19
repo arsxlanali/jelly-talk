@@ -131,3 +131,16 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   Pip "not cheeky enough". Poses roughly doubled (lean, tilt, the thinking look-away), nods and stretches on
   syllables doubled, a hop on stressed words and on every mood change, and the persona now roasts the situation
   with running jokes, still never the learner's English.
+
+### 2026-12-19: The call screen (phone and desktop)
+
+- **Measured before designing.** One 38-second scripted test call (macOS `say` as the fake mic, the engineer's OK,
+  a few cents): Gemini's caption text streams about one chunk per second of audio and lands 0.5–1 s before it is
+  heard, so the current word can be estimated from audio _played_. The audio stalled once for ~8 s mid-reply, which
+  is why the highlight follows played audio, not a clock. `interimInputTranscription` never arrived: the user's
+  words come in one piece after they finish, so the screen shows "Pip is listening…" live instead of fake live text.
+- **Mocked Gemini in e2e.** Playwright's `routeWebSocket` stands in for the Live API (setup, timed audio and caption
+  chunks), so the whole call screen is tested on phone and desktop with no key and no cost.
+- **Screenshots caught five layout bugs** the tests could not: the desktop transcript covered the stage, the panel
+  stayed over "Talk again" after the call, "Pip is listening" showed while Pip talked (its own voice in the mic),
+  "End call" wrapped at 375 px, and caption word gaps were doubled by the highlight padding.
