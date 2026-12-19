@@ -190,6 +190,11 @@ Vercel's log retention is too short to debug a report).
   **Production:** `main` → Vercel. In this project Stripe stays in test mode everywhere.
 - Env vars are validated by `src/lib/env.ts` on first use; missing ones fail loudly with every name listed.
 - CI (GitHub Actions): typecheck, lint, format, unit tests, then build + Playwright. Pre-commit: lint-staged.
+- **`main` is protected server-side** by the ruleset in `.github/rulesets/protect-main.json`: changes only through a
+  PR, CI `check` must pass on an up-to-date branch, review threads resolved, merge commits only (no squash or rebase,
+  so scoped commits survive), no force-push or deletion. Approvals are 0 because there is one engineer; admins may
+  bypass only through a PR, never by pushing. Apply or update it with
+  `gh api -X POST repos/{owner}/{repo}/rulesets --input .github/rulesets/protect-main.json` (needs a public repo or GitHub Pro).
 - **Rollback:** Vercel "promote previous deployment" (instant); migrations are additive, so the old code still works.
 - **Release check:** after each production deploy, run `E2E_BASE_URL=<url> npm run test:e2e`.
 
