@@ -10,6 +10,10 @@ export class PcmPlayer {
   private readonly analyser: AnalyserNode;
   private readonly samples: Float32Array<ArrayBuffer>;
   private nextStartTime = 0;
+  /** This reply's audio: each chunk's start time and offset into the reply, for captions that follow the voice. */
+  private turn: { startAt: number; offset: number; duration: number }[] = [];
+  private turnReceived = 0;
+  private turnOpen = false;
 
   constructor(
     private readonly context: AudioContext,
@@ -47,12 +51,40 @@ export class PcmPlayer {
 
     const now = this.context.currentTime;
     if (this.sources.size === 0) this.onTurnAudioStart?.();
+    if (!this.turnOpen) {
+      this.turn = [];
+      this.turnReceived = 0;
+      this.turnOpen = true;
+    }
     const startAt = Math.max(now, this.nextStartTime);
     source.start(startAt);
     this.nextStartTime = startAt + buffer.duration;
+    this.turn.push({ startAt, offset: this.turnReceived, duration: buffer.duration });
+    this.turnReceived += buffer.duration;
 
     this.sources.add(source);
     source.onended = () => this.sources.delete(source);
+  }
+
+  /** Seconds of the current reply's audio that have arrived. */
+  receivedSeconds(): number {
+    return this.turnOpen ? this.turnReceived : 0;
+  }
+
+  /** Seconds of the current reply that have actually played (stalls in the stream pause it, unlike a clock). */
+  playedSeconds(): number {
+    const now = this.context.currentTime;
+    let played = 0;
+    for (const chunk of this.turn) {
+      if (chunk.startAt > now) break;
+      played = chunk.offset + Math.min(now - chunk.startAt, chunk.duration);
+    }
+    return played;
+  }
+
+  /** The reply is over (the provider said so): the next audio starts a new one. Played audio keeps counting. */
+  endTurn(): void {
+    this.turnOpen = false;
   }
 
   interrupt(): void {
@@ -63,5 +95,6 @@ export class PcmPlayer {
     }
     this.sources.clear();
     this.nextStartTime = 0;
+    this.turnOpen = false;
   }
 }

@@ -7,6 +7,7 @@ import { logger } from "@/lib/logger";
 import { startMicCapture, type MicCapture } from "../audio/capture";
 import { PcmPlayer } from "../audio/player";
 import { appendTranscript, percentile, type TranscriptLine } from "../call-log";
+import { CaptionTrack, type Caption } from "../captions";
 import { geminiLiveProvider } from "../gemini/gemini-live";
 import {
   voiceSessionGrantSchema,
@@ -47,9 +48,11 @@ type Call = {
   micLevel: number;
   micLevelAt: number;
   wrapUpSent: boolean;
-  /** When the current reply's first transcript and first audio arrived: how far captions drift from the voice. */
-  replyTextAt?: number;
-  replyAudioAt?: number;
+  /** The user's mic is muted: nothing is sent and the character hears silence. */
+  muted: boolean;
+  /** Captions of the character's latest reply; `captionOpen` is false once that reply is over. */
+  caption?: CaptionTrack;
+  captionOpen: boolean;
 };
 
 function createCall(): Call {
@@ -58,7 +61,6 @@ function createCall(): Call {
   const call: Call = {
     context,
     player: new PcmPlayer(context, () => {
-      call.replyAudioAt ??= performance.now();
       if (call.lastSpeechAt === undefined) return;
       call.latenciesMs.push(Math.round(performance.now() - call.lastSpeechAt));
       call.lastSpeechAt = undefined;
@@ -69,6 +71,8 @@ function createCall(): Call {
     micLevel: 0,
     micLevelAt: 0,
     wrapUpSent: false,
+    muted: false,
+    captionOpen: false,
   };
   return call;
 }
@@ -82,7 +86,11 @@ function noteTranscript(call: Call, event: Extract<VoiceEvent, { type: "transcri
     logger.debug("voice_interim_transcript", { chars: event.text.length });
     return false;
   }
-  if (event.speaker === "character") call.replyTextAt ??= performance.now();
+  if (event.speaker === "character") {
+    if (!call.caption || !call.captionOpen) call.caption = new CaptionTrack();
+    call.captionOpen = true;
+    call.caption.add(event.text, call.player.receivedSeconds());
+  }
   return true;
 }
 
@@ -93,14 +101,11 @@ function askToWrapUp(call: Call, secondsLeft: number): void {
   call.connection?.sendNote(WRAP_UP_NOTE);
 }
 
-function closeTurn(call: Call): void {
-  if (call.replyTextAt !== undefined && call.replyAudioAt !== undefined) {
-    logger.debug("voice_caption_timing", {
-      textMinusAudioMs: Math.round(call.replyTextAt - call.replyAudioAt),
-    });
-  }
-  call.replyTextAt = undefined;
-  call.replyAudioAt = undefined;
+/** The reply is over (finished, or the user talked over it): the next text and audio start a new one. */
+function closeTurn(call: Call, interrupted: boolean): void {
+  if (interrupted) call.player.interrupt();
+  else call.player.endTurn();
+  call.captionOpen = false;
 }
 
 /** Safe to run twice: End can land while the connection is still opening. */
@@ -159,8 +164,9 @@ async function openCall(
 ): Promise<VoiceSessionGrant | CallFailure> {
   try {
     call.mic = await startMicCapture(call.context, (pcm, level) => {
-      call.micLevel = level;
       call.micLevelAt = performance.now();
+      call.micLevel = call.muted ? 0 : level;
+      if (call.muted) return;
       if (level > SPEECH_LEVEL) call.lastSpeechAt = call.micLevelAt;
       call.connection?.sendAudio(pcm);
     });
@@ -186,7 +192,8 @@ export function useLiveCall(character: CharacterId, provider: VoiceProvider = ge
   const [status, setStatus] = useState<CallStatus>("idle");
   const [failure, setFailure] = useState<CallFailure>();
   const [lines, setLines] = useState<TranscriptLine[]>([]);
-  const [secondsLeft, setSecondsLeft] = useState<number>();
+  /** Seconds left, out of the call length the server granted (the cap lives on the server, not here). */
+  const [clock, setClock] = useState<{ left: number; total: number }>();
   const callRef = useRef<Call>(undefined);
 
   const finish = useCallback((call: Call, outcome: Outcome) => {
@@ -205,7 +212,7 @@ export function useLiveCall(character: CharacterId, provider: VoiceProvider = ge
         case "audio":
           return call.player.enqueue(event.pcm);
         case "interrupted":
-          return call.player.interrupt();
+          return closeTurn(call, true);
         case "transcript":
           if (noteTranscript(call, event))
             setLines((current) => appendTranscript(current, event.speaker, event.text));
@@ -218,7 +225,7 @@ export function useLiveCall(character: CharacterId, provider: VoiceProvider = ge
         case "closed":
           return finish(call, event.reason);
         case "turn_complete":
-          return closeTurn(call);
+          return closeTurn(call, false);
       }
     },
     [finish],
@@ -227,10 +234,10 @@ export function useLiveCall(character: CharacterId, provider: VoiceProvider = ge
   const startTimer = useCallback(
     (call: Call, maxSeconds: number) => {
       call.startedAt = performance.now();
-      setSecondsLeft(maxSeconds);
+      setClock({ left: maxSeconds, total: maxSeconds });
       call.timer = setInterval(() => {
         const left = Math.max(0, Math.ceil(maxSeconds - (performance.now() - call.startedAt) / 1000));
-        setSecondsLeft(left);
+        setClock({ left, total: maxSeconds });
         askToWrapUp(call, left);
         if (left === 0) finish(call, "ended");
       }, 250);
@@ -245,7 +252,7 @@ export function useLiveCall(character: CharacterId, provider: VoiceProvider = ge
     setStatus("starting");
     setFailure(undefined);
     setLines([]);
-    setSecondsLeft(undefined);
+    setClock(undefined);
     const opened = await openCall(call, { character, provider }, (event) => handleEvent(call, event));
     if (typeof opened === "string") return finish(call, opened);
     // The user may have pressed End while we were connecting.
@@ -267,8 +274,9 @@ export function useLiveCall(character: CharacterId, provider: VoiceProvider = ge
     [],
   );
 
-  const { voiceLevel, micLevel } = useCallLevels(callRef);
-  return { status, failure, lines, secondsLeft, start, end, voiceLevel, micLevel };
+  const levels = useCallLevels(callRef);
+  const mute = useMute(callRef);
+  return { status, failure, lines, clock, start, end, ...levels, ...mute };
 }
 
 /** Read every animation frame by the character, outside React: stable functions over whatever call is live. */
@@ -278,7 +286,25 @@ function useCallLevels(callRef: RefObject<Call | undefined>) {
     const call = callRef.current;
     return call && performance.now() - call.micLevelAt < MIC_LEVEL_TTL_MS ? call.micLevel : 0;
   }, [callRef]);
-  return { voiceLevel, micLevel };
+  // The character's current caption, following the audio actually played.
+  const caption = useCallback((): Caption | undefined => {
+    const call = callRef.current;
+    return call?.caption?.at(call.player.playedSeconds());
+  }, [callRef]);
+  return { voiceLevel, micLevel, caption };
+}
+
+/** Mute stops sending the user's audio without ending the call (the session and its cost carry on as normal). */
+function useMute(callRef: RefObject<Call | undefined>) {
+  const [muted, setMutedState] = useState(false);
+  const setMuted = useCallback(
+    (next: boolean) => {
+      if (callRef.current) callRef.current.muted = next;
+      setMutedState(next);
+    },
+    [callRef],
+  );
+  return { muted, setMuted };
 }
 
 export type LiveCall = ReturnType<typeof useLiveCall>;
