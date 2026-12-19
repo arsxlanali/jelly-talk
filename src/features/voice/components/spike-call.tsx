@@ -1,6 +1,5 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
 import type { CharacterId } from "@/features/characters/cast";
 import type { TranscriptLine } from "../call-log";
 import { useLiveCall, type CallFailure, type CallStatus } from "../hooks/use-live-call";
@@ -8,7 +7,7 @@ import { useLiveCall, type CallFailure, type CallStatus } from "../hooks/use-liv
 const failureCopy: Record<CallFailure, string> = {
   mic_denied: "Your microphone is blocked. Allow it for this site in your browser settings, then try again.",
   mic_unavailable: "No microphone found. Connect one, or try another browser.",
-  invalid_code: "That access code isn't right. Check it and try again.",
+  voice_disabled: "Voice calls aren't switched on for this site yet.",
   unavailable: "Couldn't reach the voice service. Try again in a minute.",
   lost: "The call dropped. Check your connection and start again.",
   expired: "The voice service closed the call (time limit or a long silence). Start again when you're ready.",
@@ -41,7 +40,7 @@ function Transcript({ lines, name }: { lines: TranscriptLine[]; name: string }) 
 
 // The focus ring comes from the global :focus-visible rule in globals.css.
 const buttonClass =
-  "min-h-11 rounded-md px-5 font-semibold transition-opacity duration-base ease-standard disabled:opacity-60";
+  "min-h-11 rounded-md px-5 font-semibold transition-opacity duration-base ease-standard disabled:opacity-60 sm:self-start";
 
 /**
  * Bare harness for the voice spike: proves mic → Gemini Live → speaker on real devices. The designed talk screen
@@ -49,39 +48,19 @@ const buttonClass =
  */
 export function SpikeCall({ character, name }: { character: CharacterId; name: string }) {
   const { status, failure, lines, secondsLeft, start, end } = useLiveCall(character);
-  const [code, setCode] = useState("");
   const inCall = status === "starting" || status === "live";
-
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    void start(code);
-  };
 
   return (
     <div className="flex flex-col gap-6">
-      <form onSubmit={onSubmit} className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <label className="flex flex-1 flex-col gap-1 text-sm font-semibold">
-          Access code
-          <input
-            type="password"
-            autoComplete="off"
-            required
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-            disabled={inCall}
-            className="min-h-11 rounded-md border border-line bg-surface px-3 text-base font-normal"
-          />
-        </label>
-        {inCall ? (
-          <button type="button" onClick={end} className={`${buttonClass} bg-ink text-white`}>
-            End call
-          </button>
-        ) : (
-          <button type="submit" className={`${buttonClass} bg-pip text-ink`}>
-            Talk to {name}
-          </button>
-        )}
-      </form>
+      {inCall ? (
+        <button type="button" onClick={end} className={`${buttonClass} bg-ink text-white`}>
+          End call
+        </button>
+      ) : (
+        <button type="button" onClick={() => void start()} className={`${buttonClass} bg-pip text-ink`}>
+          Talk to {name}
+        </button>
+      )}
       <p role="status" aria-live="polite" className="text-ink-muted">
         {statusText(status, name, secondsLeft)}
       </p>

@@ -37,6 +37,23 @@ dropped. The generation config (audio out, transcription on both sides, Pip's sy
   sees, so switching back to the SDK, or to another provider, touches one file.
 - Protocol drift becomes our problem: the parser tests pin the shapes we rely on.
 
+## Who can mint a token before usage caps exist
+
+The first version gated the route with a shared access code typed into the page. The engineer rejected it: no
+voice product asks users for a shared password, and it contradicts "talk within 10 seconds, no sign-up". Apps that
+mint ephemeral tokens put the endpoint behind their own auth and rate limits instead, which here is the caps slice.
+
+Until then, the gate is at the deployment, not in the UI:
+
+- `VOICE_ENABLED` (server only, unset means off) is `true` only locally and in Vercel's **Preview** environment.
+  Production refuses with `503 voice_disabled`, and the page says voice is not switched on yet.
+- Vercel Standard Protection, on by default on every plan, puts preview URLs behind Vercel Authentication. It
+  "requires authentication for all requests", so it covers the token route too. It does **not** cover production
+  domains, which is why Production stays off. Testers open a preview logged in to Vercel, or through a Shareable
+  Link (Hobby allows one, and it can be revoked). Source: vercel.com/docs/deployment-protection, checked 2026-12-19.
+- The real guards (anonymous session, per-user daily cap, per-IP limit, global spend ceiling) replace this before
+  the production URL is shared.
+
 ## Open checks (first real call, then update this ADR)
 
 - **API version.** The Live API docs mint tokens on `v1beta`; the SDK's JSDoc says ephemeral tokens need `v1alpha`

@@ -26,8 +26,18 @@ function createEnv<Schema extends z.ZodType>(group: string, schema: Schema) {
 
 export const voiceEnvSchema = z.object({
   GEMINI_API_KEY: z.string().min(1),
-  // Shared code that gates the voice route until real usage caps exist (roadmap slices 5 and 9).
-  VOICE_SPIKE_CODE: z.string().min(12),
+});
+
+/**
+ * Kill switch for minting voice tokens, separate from the key so a deployment with voice off needs no key.
+ * Fails closed: unset means off. Until usage caps exist it is set only for Vercel Preview (behind Vercel
+ * Authentication) and locally; production domains are public, so Production leaves it unset (ADR 0005).
+ */
+export const voiceSwitchSchema = z.object({
+  VOICE_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
 });
 
 export const supabaseEnvSchema = z.object({
@@ -48,6 +58,7 @@ export const guardEnvSchema = z.object({
 });
 
 export const voiceEnv = createEnv("voice", voiceEnvSchema);
+export const voiceSwitch = createEnv("voice switch", voiceSwitchSchema);
 export const supabaseEnv = createEnv("Supabase", supabaseEnvSchema);
 export const stripeEnv = createEnv("Stripe", stripeEnvSchema);
 export const guardEnv = createEnv("guard", guardEnvSchema);

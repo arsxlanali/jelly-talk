@@ -26,11 +26,27 @@ test("a blocked microphone explains what to do and never asks for a voice token"
   });
 
   await page.goto("/talk/pip");
-  await page.getByLabel("Access code").fill("any-code-here");
   await page.getByRole("button", { name: "Talk to Pip" }).click();
 
   // Next adds its own empty role="alert" route announcer, so match ours by its text.
   await expect(page.getByRole("alert").filter({ hasText: "microphone is blocked" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Talk to Pip" })).toBeEnabled();
   expect(tokenRequests).toBe(0);
+});
+
+test.describe("with a working microphone", () => {
+  // Chromium's fake device (playwright.config.ts): the mic, the audio worklet and the token request really run.
+  test.use({ permissions: ["microphone"] });
+
+  test("a deployment with voice switched off says so instead of a generic error", async ({ page }) => {
+    await page.route("**/api/voice/session", (route) =>
+      route.fulfill({ status: 503, json: { error: "voice_disabled" } }),
+    );
+
+    await page.goto("/talk/pip");
+    await page.getByRole("button", { name: "Talk to Pip" }).click();
+
+    await expect(page.getByRole("alert").filter({ hasText: "aren't switched on" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Talk to Pip" })).toBeVisible();
+  });
 });

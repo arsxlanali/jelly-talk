@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guardEnvSchema, parseEnv, stripeEnvSchema, voiceEnvSchema } from "./env";
+import { guardEnvSchema, parseEnv, stripeEnvSchema, voiceEnvSchema, voiceSwitchSchema } from "./env";
 
 const stripe = {
   STRIPE_SECRET_KEY: "sk_test_123",
@@ -10,10 +10,7 @@ const stripe = {
 
 describe("parseEnv", () => {
   it("validates one group without needing the others", () => {
-    const voice = parseEnv("voice", voiceEnvSchema, {
-      GEMINI_API_KEY: "gemini",
-      VOICE_SPIKE_CODE: "long-enough-code",
-    });
+    const voice = parseEnv("voice", voiceEnvSchema, { GEMINI_API_KEY: "gemini" });
     expect(voice.GEMINI_API_KEY).toBe("gemini");
   });
 
@@ -36,9 +33,13 @@ describe("parseEnv", () => {
     ).toThrow(/STRIPE_WEBHOOK_SECRET/);
   });
 
-  it("rejects a guessable spike code", () => {
-    expect(() =>
-      parseEnv("voice", voiceEnvSchema, { GEMINI_API_KEY: "g", VOICE_SPIKE_CODE: "1234" }),
-    ).toThrow(/VOICE_SPIKE_CODE/);
+  it("keeps voice off unless VOICE_ENABLED is exactly true", () => {
+    const enabled = (value?: string) =>
+      parseEnv("voice switch", voiceSwitchSchema, { VOICE_ENABLED: value }).VOICE_ENABLED;
+    expect(enabled(undefined)).toBe(false);
+    expect(enabled("false")).toBe(false);
+    expect(enabled("true")).toBe(true);
+    // A typo must fail loudly at first use, not silently leave voice on or off.
+    expect(() => enabled("yes")).toThrow(/VOICE_ENABLED/);
   });
 });

@@ -65,3 +65,8 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   loading.md "Status codes"). Documented behaviour, so the e2e test asserts the page and the tag.
 - **Next's route announcer is an alert too.** `getByRole("alert")` matched our error and Next's empty
   `#__next-route-announcer__`. The test now matches our alert by its text.
+- **Correction from the engineer: an access code in the UI.** The spike gated the token route with a shared code
+  typed into the page. The engineer asked which app does that, and rightly: none. It also breaks the no-sign-up
+  promise, and I had researched the protocol but not how voice apps protect a token endpoint. I checked Vercel's
+  docs first, then replaced it with a fail-closed `VOICE_ENABLED` switch set only for Preview, which Vercel
+  Authentication already protects. Production refuses until the real caps exist (ADR 0005).

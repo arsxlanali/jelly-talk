@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { z } from "zod";
 import type { CharacterId } from "@/features/characters/cast";
 import { logger } from "@/lib/logger";
 import { startMicCapture, type MicCapture } from "../audio/capture";
@@ -17,7 +18,7 @@ import {
 
 export type CallStatus = "idle" | "starting" | "live" | "ended" | "failed";
 export type CallFailure =
-  "mic_denied" | "mic_unavailable" | "invalid_code" | "unavailable" | "lost" | "expired";
+  "mic_denied" | "mic_unavailable" | "voice_disabled" | "unavailable" | "lost" | "expired";
 type Outcome = CallFailure | "ended";
 
 /** Mic level above which a chunk counts as speech (after the browser's noise suppression and gain control). */
@@ -78,16 +79,21 @@ function logCallEnd(call: Call, outcome: Outcome): void {
 const micFailure = (error: unknown): CallFailure =>
   error instanceof DOMException && error.name === "NotAllowedError" ? "mic_denied" : "mic_unavailable";
 
-async function requestGrant(character: CharacterId, code: string): Promise<VoiceSessionGrant | CallFailure> {
+const refusalSchema = z.object({ error: z.string() });
+
+async function requestGrant(character: CharacterId): Promise<VoiceSessionGrant | CallFailure> {
   try {
     const response = await fetch("/api/voice/session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ character, code }),
+      body: JSON.stringify({ character }),
     });
-    if (response.status === 401) return "invalid_code";
-    if (!response.ok) return "unavailable";
-    const grant = voiceSessionGrantSchema.safeParse(await response.json());
+    const body: unknown = await response.json();
+    if (!response.ok) {
+      const refusal = refusalSchema.safeParse(body);
+      return refusal.success && refusal.data.error === "voice_disabled" ? "voice_disabled" : "unavailable";
+    }
+    const grant = voiceSessionGrantSchema.safeParse(body);
     return grant.success ? grant.data : "unavailable";
   } catch {
     return "unavailable";
@@ -97,7 +103,7 @@ async function requestGrant(character: CharacterId, code: string): Promise<Voice
 /** Mic first, so a blocked mic never spends a token; then the token; then the provider session. */
 async function openCall(
   call: Call,
-  request: { character: CharacterId; code: string; provider: VoiceProvider },
+  request: { character: CharacterId; provider: VoiceProvider },
   onEvent: (event: VoiceEvent) => void,
 ): Promise<VoiceSessionGrant | CallFailure> {
   try {
@@ -108,7 +114,7 @@ async function openCall(
   } catch (error) {
     return micFailure(error);
   }
-  const grant = await requestGrant(request.character, request.code);
+  const grant = await requestGrant(request.character);
   if (typeof grant === "string") return grant;
   try {
     call.connection = await request.provider.connect(grant, onEvent);
@@ -176,24 +182,21 @@ export function useLiveCall(character: CharacterId, provider: VoiceProvider = ge
     [finish],
   );
 
-  const start = useCallback(
-    async (code: string) => {
-      if (callRef.current) return;
-      const call = createCall();
-      callRef.current = call;
-      setStatus("starting");
-      setFailure(undefined);
-      setLines([]);
-      setSecondsLeft(undefined);
-      const opened = await openCall(call, { character, code, provider }, (event) => handleEvent(call, event));
-      if (typeof opened === "string") return finish(call, opened);
-      // The user may have pressed End while we were connecting.
-      if (callRef.current !== call) return teardown(call);
-      startTimer(call, opened.maxSeconds);
-      setStatus("live");
-    },
-    [character, provider, finish, handleEvent, startTimer],
-  );
+  const start = useCallback(async () => {
+    if (callRef.current) return;
+    const call = createCall();
+    callRef.current = call;
+    setStatus("starting");
+    setFailure(undefined);
+    setLines([]);
+    setSecondsLeft(undefined);
+    const opened = await openCall(call, { character, provider }, (event) => handleEvent(call, event));
+    if (typeof opened === "string") return finish(call, opened);
+    // The user may have pressed End while we were connecting.
+    if (callRef.current !== call) return teardown(call);
+    startTimer(call, opened.maxSeconds);
+    setStatus("live");
+  }, [character, provider, finish, handleEvent, startTimer]);
 
   const end = useCallback(() => {
     if (callRef.current) finish(callRef.current, "ended");
