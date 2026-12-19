@@ -19,6 +19,10 @@ export type CallBeat = {
   blink: boolean;
   /** Where to look, when the call decides (at the user, or briefly away while talking). */
   gaze?: Point;
+  /** Nobody has spoken for a long while: the character deflates. */
+  lonely: boolean;
+  /** Kick to the hop and the brows: "hello? still there?" after a lonely spell. */
+  nudge: number;
 };
 
 /** The user's phrase has ended once they have been quiet this long: listeners blink here. */
@@ -29,6 +33,10 @@ const LISTEN_NOD_COOLDOWN = 0.7;
 const LOOK_AWAY_CHANCE = 0.4;
 const LOOK_AWAY_SECONDS: readonly [number, number] = [1, 1.6];
 const EMPHASIS_SECONDS = 0.4;
+/** Silence on both sides this long and the character sags; a little later it nudges the user, then again. */
+const LONELY_AFTER_SECONDS = 8;
+const NUDGE_AFTER_SECONDS = 11;
+const NUDGE_EVERY_SECONDS = 6;
 
 /**
  * How a character behaves in a call: listening with small nods, thinking as soon as you stop, talking with its
@@ -45,6 +53,9 @@ export class CallBehaviour {
   private userWasSilentFor = Infinity;
   private emphasisUntil = 0;
   private lookAway: (Point & { until: number }) | undefined;
+  private nextNudge = NUDGE_AFTER_SECONDS;
+  /** Seconds since anyone spoke in this call (counted from the call's start, not from page load). */
+  private quietFor = 0;
 
   constructor(
     private readonly energy: number,
@@ -67,6 +78,8 @@ export class CallBehaviour {
       hop: 0,
       eyeBoost: 0,
       blink: false,
+      lonely: false,
+      nudge: 0,
     };
     if (entered === "thinking") Object.assign(beat, { stretch: 1.3 * this.energy, blink: true });
     if (entered === "speaking") this.maybeLookAway();
@@ -79,6 +92,9 @@ export class CallBehaviour {
       }
     }
     if (phase === "listening") this.listen(beat, user.onset, user.silentFor);
+    const anyoneTalking = user.silentFor === 0 || voice.silentFor === 0;
+    this.quietFor = !inCall || anyoneTalking ? 0 : this.quietFor + dt;
+    this.missTheUser(beat);
     this.userWasSilentFor = user.silentFor;
 
     beat.eyeBoost = this.time < this.emphasisUntil ? 0.3 : 0;
@@ -92,6 +108,19 @@ export class CallBehaviour {
       this.lastNod = this.time;
     }
     if (this.userWasSilentFor < PHRASE_END_SECONDS && silentFor >= PHRASE_END_SECONDS) beat.blink = true;
+  }
+
+  /** A long silence deflates the character; every so often it perks up to nudge the user, then sags again. */
+  private missTheUser(beat: CallBeat): void {
+    const { quietFor } = this;
+    if (quietFor < LONELY_AFTER_SECONDS) {
+      this.nextNudge = NUDGE_AFTER_SECONDS;
+      return;
+    }
+    beat.lonely = true;
+    if (quietFor < this.nextNudge) return;
+    beat.nudge = this.energy;
+    this.nextNudge += NUDGE_EVERY_SECONDS;
   }
 
   private maybeLookAway(): void {

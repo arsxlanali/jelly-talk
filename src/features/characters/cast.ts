@@ -39,6 +39,7 @@ const pipLook: CharacterLook = {
     mouthY: -0.32,
     mouthWidth: 0.15,
   },
+  arms: { shoulder: [0.48, -0.24, 0.12], length: 0.32, radius: 0.095 },
   density: 1.5,
   personality: {
     springiness: 1,

@@ -152,9 +152,26 @@ describe("JellyBrain", () => {
     expect(Math.max(...hit.map((p) => p.shiftX))).toBeGreaterThan(0.08);
     expect(Math.min(...hit.map((p) => p.eyeOpen))).toBeLessThan(0.15);
     const glare = last(run(b, 0.6));
-    expect(glare.eyeOpen).toBeLessThan(0.7);
+    expect(glare.browRaise).toBeLessThan(-0.3);
+    expect(glare.browSlant).toBeLessThan(-0.5);
     expect(glare.smile).toBeLessThan(0);
     expect(Math.abs(last(run(b, 3)).shiftX)).toBeLessThan(0.02);
+  });
+
+  it("waves hello with one arm, then lets it rest", () => {
+    const b = brain();
+    const hello = run(b, 1);
+    expect(Math.max(...hello.map((p) => p.armRight))).toBeGreaterThan(2);
+    expect(Math.max(...hello.map((p) => p.armLeft))).toBeLessThan(1.2);
+    expect(last(run(b, 3)).armRight).toBeCloseTo(0.9, 1);
+  });
+
+  it("throws its arms up when hit", () => {
+    const b = brain();
+    run(b, 3);
+    b.poke(centre, 1, { x: 1, y: 0 });
+    const hit = run(b, 0.4);
+    expect(Math.max(...hit.map((p) => p.armLeft))).toBeGreaterThan(2);
   });
 
   it("reports a pester after many pokes in a row", () => {
@@ -218,6 +235,27 @@ describe("JellyBrain", () => {
       expect(last(run(b, 0.3)).mouthOpen).toBeGreaterThan(0.5);
       b.setVoiceLevel(0);
       expect(last(run(b, 0.4)).mouthOpen).toBeLessThan(0.05);
+    });
+
+    it("raises its brows and holds its arms differently while listening", () => {
+      const b = inCall();
+      b.setUserLevel(0.2);
+      const pose = last(run(b, 2));
+      expect(pose.browRaise).toBeGreaterThan(0.3);
+      expect(pose.armLeft).not.toBeCloseTo(pose.armRight, 1);
+    });
+
+    it("deflates after a long silence, nudges the user, and cheers up when they talk", () => {
+      const b = inCall();
+      expect(last(run(b, 6)).smile).toBeGreaterThan(0.2); // a quiet start is not sadness yet
+      const sad = last(run(b, 4));
+      expect(sad.smile).toBeLessThan(0);
+      expect(sad.browSlant).toBeGreaterThan(0.5);
+      expect(sad.lookY).toBeLessThan(-0.3);
+      const nudge = run(b, 2);
+      expect(Math.max(...nudge.map((p) => p.bounce))).toBeGreaterThan(0.02);
+      b.setUserLevel(0.2);
+      expect(last(run(b, 1)).browSlant).toBeLessThan(0.5);
     });
 
     it("blinks at a conversational rate: between 15 and 35 a minute", () => {

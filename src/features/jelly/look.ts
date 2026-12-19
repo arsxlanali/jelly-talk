@@ -39,6 +39,11 @@ export type CharacterLook = {
     mouthY: number;
     mouthWidth: number;
   };
+  /**
+   * Two little jelly arms grown out of the sides (mirrored): where the right one's root sits inside the body, how
+   * long it reaches and how thick it is at the root. Optional: a character without arms leaves it out.
+   */
+  arms?: { shoulder: Vec3; length: number; radius: number };
   /** How strongly the jelly absorbs light: higher looks deeper and more saturated in thick places. */
   density: number;
   personality: {

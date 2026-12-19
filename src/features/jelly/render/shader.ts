@@ -41,6 +41,9 @@ uniform vec4 uPull;                  // grab x, grab y, pull x, pull y
 uniform vec4 uDroplet;               // a piece pulled off: world centre, radius (0 = none)
 uniform vec4 uEyes;                  // open, look x, look y, happy
 uniform vec4 uExpression;            // mouth open, smile, blush, -
+uniform vec3 uBrow;                  // raise, slant (+ worried, - cross), sly
+uniform vec4 uArms;                  // left angle, right angle, length (0 = no arms), root radius
+uniform vec3 uShoulder;              // the right arm's root, inside the body
 
 const float VIEW = ${VIEW_HALF.toFixed(3)};
 const float CAMERA = ${CAMERA_Z.toFixed(1)};
@@ -99,13 +102,24 @@ vec3 toBody(vec3 p) {
   return p;
 }
 
+// A little arm: a capsule tapering to a round nub, swung up from hanging straight down by angle radians.
+float sdArm(vec3 q, float side, float angle) {
+  vec3 rel = q - vec3(side * uShoulder.x, uShoulder.y, uShoulder.z);
+  vec3 dir = normalize(vec3(side * sin(angle), -cos(angle), 0.35));
+  float h = clamp(dot(rel, dir) / uArms.z, 0.0, 1.0);
+  return length(rel - dir * h * uArms.z) - uArms.w * mix(1.0, 0.7, h);
+}
+
 float sdShape(vec3 q) {
   float d = sdPart(0, q);
   for (int i = 1; i < 4; i++) {
     if (i >= uPartCount) break;
     d = smin(d, sdPart(i, q), uPartAt[i].w);
   }
-  return d;
+  if (uArms.z <= 0.0) return d;
+  // Blended in, not stuck on: the arms are the same jelly, grown out of the sides.
+  d = smin(d, sdArm(q, -1.0, uArms.x), 0.09);
+  return smin(d, sdArm(q, 1.0, uArms.y), 0.09);
 }
 
 // The jelly alone (no eyes), in world units. Squash and warps stretch space, so the distance is scaled down to keep
@@ -125,7 +139,11 @@ float sdEyes(vec3 p) {
     float side = i == 0 ? -1.0 : 1.0;
     float y = uFace.y + uEyes.z * 0.035 + uFace.w * 0.3 * uEyes.w;
     vec3 centre = vec3(side * uFace.x + uEyes.y * 0.05, y, uFaceExtra.x);
-    d = min(d, sdEllipsoid(q - centre, radius));
+    vec3 e = q - centre;
+    // The upper lid follows the brow: a frown lowers it into a glare, a worried brow droops its outer corner.
+    float raise = uBrow.x + uBrow.z * side * 0.5;
+    float lid = radius.y * (1.0 - clamp(-raise, 0.0, 1.0) * 0.85) - uBrow.y * side * e.x * 0.9;
+    d = min(d, max(sdEllipsoid(e, radius), e.y - lid));
   }
   return d * 0.75;
 }
@@ -168,6 +186,20 @@ vec3 studio(vec3 d) {
   return col;
 }
 
+// One painted brow: a short arched stroke with tapered ends, raised, slanted and made sly by uBrow.
+float brow(vec2 uv, float side, float pixel) {
+  float raise = uBrow.x + uBrow.z * side * 0.5;
+  vec2 centre = vec2(side * (uFace.x + uFace.z * 0.15), uFace.y + uFace.w * (1.9 + 0.75 * raise));
+  vec2 dir = normalize(vec2(1.0, -uBrow.y * side * 0.55));
+  vec2 rel = uv - centre;
+  float len = uFace.z * 1.15;
+  float t = clamp(dot(rel, dir), -len, len);
+  float along = t / len;
+  vec2 near = dir * t + vec2(0.0, (1.0 - along * along) * uFace.z * 0.25);
+  float d = length(rel - near) - uFace.z * 0.2 * (1.0 - 0.45 * along * along);
+  return 1.0 - smoothstep(-pixel, pixel, d);
+}
+
 // Paint on the jelly's skin: cheeks and the mouth (a smile arc that opens into an oval, or a D when laughing).
 vec4 paint(vec3 q, vec3 bodyNormal, float pixel) {
   float facing = smoothstep(0.1, 0.4, bodyNormal.z);
@@ -178,6 +210,10 @@ vec4 paint(vec3 q, vec3 bodyNormal, float pixel) {
     vec2 cheek = vec2(side * (uFace.x + uFace.z * 1.6), uFace.y - uFace.w * 1.3);
     float blush = 1.0 - smoothstep(0.0, uFace.z * 1.5, length((uv - cheek) / vec2(1.3, 1.0)));
     ink = mix(ink, vec4(uBlush, 1.0), blush * uExpression.z * 0.55);
+  }
+  for (int i = 0; i < 2; i++) {
+    float side = i == 0 ? -1.0 : 1.0;
+    ink = mix(ink, vec4(uInk, 1.0), brow(uv, side, pixel));
   }
   vec2 m = uv - vec2(0.0, uFaceExtra.y);
   float w = uFaceExtra.z, open = uExpression.x, smile = uExpression.y;

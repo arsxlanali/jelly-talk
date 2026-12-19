@@ -44,4 +44,12 @@ export type Pose = {
   /** −1 frown, 0 flat, 1 big smile. */
   smile: number;
   blush: number;
+  /** Brows (and the upper lids that follow them): raised (+) or lowered (−); inner ends up (+, sad) or down (−,
+   * cross); sly lifts the right brow and lowers the left. */
+  browRaise: number;
+  browSlant: number;
+  browSly: number;
+  /** Arm angles in radians from hanging straight down: about 0.9 at rest, π/2 straight out, past 2 raised. */
+  armLeft: number;
+  armRight: number;
 };
