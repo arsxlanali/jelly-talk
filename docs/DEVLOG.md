@@ -144,3 +144,21 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
 - **Screenshots caught five layout bugs** the tests could not: the desktop transcript covered the stage, the panel
   stayed over "Talk again" after the call, "Pip is listening" showed while Pip talked (its own voice in the mic),
   "End call" wrapped at 375 px, and caption word gaps were doubled by the highlight padding.
+
+### 2026-12-19: Touch with weight, and Pip answers back
+
+- **Engineer's feedback:** "dragging and pinching have no impact … I can hit and get the answer from the
+  character." A hit is now told apart from a tap by the pointer's speed _before_ it touches (sampled on
+  `pointermove`); a phone has no approach, so a quick fast swipe off the body counts as a slap. A hit shoves the
+  whole body (a new shift spring the shader applies), squeezes the eyes into an "ouch", then glares. Drag slides the
+  body on a heavier spring than the grabbed spot, so it lags; two fingers squash it with its volume kept.
+- **One list of lines, three uses.** `reactions.ts` feeds the speech bubble, the voice clips and (as notes) the live
+  model, so text and sound can't drift. In a call the model answers the touch in its own voice, throttled to one
+  note per 8 s; the mocked-socket e2e checks two quick pokes send exactly one note.
+- **Clips: generated once, not at runtime.** Gemini TTS (`gemini-3.8-flash-tts`, Puck, the call voice) via a
+  one-off script the engineer ran with their key (I can't read env files): 12 clips, 260 KB of AAC, about half a
+  cent. The docs had moved TTS to the Interactions API, so the request shape came from the docs, not memory.
+  `afconvert` could not decode AAC inside the sandbox, so the clips were checked by decoding them in Chromium
+  instead: all start within 0.08 s except one at 0.28 s; three run past the 2.4 s bubble, which became 3.5 s.
+- **A test that was right to fail:** before the clips existed their 404s broke the "no console errors" poke test.
+  It stayed red until the clips were in, instead of being loosened.
