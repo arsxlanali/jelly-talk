@@ -162,3 +162,19 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   instead: all start within 0.08 s except one at 0.28 s; three run past the 2.4 s bubble, which became 3.5 s.
 - **A test that was right to fail:** before the clips existed their 404s broke the "no console errors" poke test.
   It stayed red until the clips were in, instead of being loosened.
+
+### 2026-12-19: Brows, arms and sadness
+
+- **Reference, feel only:** the engineer pointed at a snowman sidekick (stick arms, huge brows) for how much a
+  simple character can act. Taken: brows that do most of the acting and limbs that gesture. Nothing of the design.
+- **Brows drive the lids.** One uniform (raise, slant, sly) both paints the brow and cuts the eye bead with a
+  plane, so a frown _is_ a glare and a worried brow droops the eye: no separate lid animation to keep in sync. The
+  hit's glare used to be half-closed eyes; it is now low, cross brows, which reads from across a room.
+- **Arms were invisible at first.** Raised, they swung into the widest part of the drop and vanished; the hello
+  wave barely showed in frame captures. Fix: bring them forward (z), thicken them (thin jelly absorbs almost no
+  light, so they looked pale) and keep "arms up" under ~2.2 rad, waving sideways instead of overhead.
+- **Loneliness needed its own clock.** The speech envelopes start at "silent forever", so Pip would have moped the
+  moment a call opened. The call behaviour now counts silence from the call's start; tests cover a quiet start
+  (not sad), sadness after 8 s, the nudge, and cheering up when the user talks.
+- A ghost outline in one capture was the still poster mid-fade on a slow software renderer, not a shader bug:
+  checked by waiting for the canvas to go live before capturing.
