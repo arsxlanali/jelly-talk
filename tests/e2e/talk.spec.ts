@@ -10,7 +10,8 @@ test("the talk page for Pip loads, and an unknown character shows the not-found 
   // and a noindex tag (node_modules/next/dist/docs/app/api-reference/file-conventions/loading.md, "Status codes").
   await page.goto("/talk/nobody");
   await expect(page.getByText("This page could not be found.")).toBeVisible();
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  // React may hoist the streamed tag next to the shell's own, so there can be two identical ones: require at least one.
+  await expect(page.locator('meta[name="robots"][content~="noindex"]').first()).toBeAttached();
 });
 
 test("a blocked microphone explains what to do and never asks for a voice token", async ({ page }) => {
