@@ -91,6 +91,10 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   "brain" of springs. They breathe, blink, follow the pointer with their eyes, dent and wobble when poked, and change
   expression (happy, listening, thinking, surprised, encouraging). While talking, the mouth follows the voice level.
   A still poster of the same character shows before WebGL starts and wherever it can't run.
+- **Touch has weight.** A tap pokes, a fast hit (or a quick slap on a phone) knocks the body away with an "ouch"
+  and a glare, a drag slides the whole body after the finger, two fingers squash it. Outside a call the character
+  answers in a speech bubble (`pop-in`: `duration-slow`, `ease-emphasised`, a fade under reduced motion) and a short
+  clip in its own call voice; in a call the live model answers out loud.
 - **Page changes:** the View Transitions API between talk and result where supported, otherwise an instant swap.
 - **Loading:** skeletons shaped like the content, with a gentle shimmer; Pip "thinking" while feedback generates.
 - **`prefers-reduced-motion`:** the jelly keeps blinking and changing expression but drops breathing, wobble and bounce; no button squish, shimmer or view transitions.

@@ -143,6 +143,35 @@
   }
 }
 
+/*
+ * A speech bubble popping out of the character: overshoots a little, like the jelly it comes from. Reduced motion
+ * fades it in instead.
+ */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility pop-in {
+  transform-origin: bottom center;
+  animation: pop-in var(--duration-slow) var(--ease-emphasised) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation-name: fade-in;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @layer base {
   html {
     color-scheme: light;

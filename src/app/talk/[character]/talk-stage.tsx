@@ -5,9 +5,12 @@ import { cast, type CharacterId } from "@/features/characters/cast";
 import type { Mood } from "@/features/jelly/brain/expressions";
 import { moodFromLine } from "@/features/jelly/brain/mood-from-line";
 import { Jelly } from "@/features/jelly/components/jelly";
+import { SpeechBubble } from "@/features/jelly/components/speech-bubble";
+import { useTouchAnswers } from "@/features/jelly/hooks/use-touch-answers";
 import { CallDock } from "@/features/voice/components/call-dock";
 import { CallEnded, MicPrimer, TranscriptPanel } from "@/features/voice/components/call-panels";
 import { CaptionStrip } from "@/features/voice/components/caption-strip";
+import { SoundIcon, SoundOffIcon } from "@/features/voice/components/icons";
 import { TimeRing } from "@/features/voice/components/time-ring";
 import { useLiveCall, type LiveCall } from "@/features/voice/hooks/use-live-call";
 
@@ -63,15 +66,13 @@ export function TalkStage({ character }: { character: CharacterId }) {
   const live = call.status === "live";
   const connecting = call.status === "starting";
   useCallShortcuts(call, live, setPanels);
+  const touch = useTouchAnswers({ character, inCall: live, sendNote: call.sendNote });
   const lastUserLine = call.lines.findLast((line) => line.speaker === "user")?.text;
 
   return (
     // On desktop the open transcript takes the right edge; the stage re-centres in what is left.
     <div className={`flex min-h-dvh flex-col ${panels.transcript && live ? "lg:pr-96" : ""}`}>
-      <header className="flex items-baseline justify-between gap-4 px-6 pt-6">
-        <h1 className="font-display text-2xl font-semibold">{name}</h1>
-        <p className="text-sm font-semibold text-world-muted">{mode}</p>
-      </header>
+      <StageHeader name={name} mode={mode} live={live} soundOn={touch.soundOn} onSound={touch.toggleSound} />
 
       <section className="flex flex-1 flex-col items-center justify-center gap-8 px-6 pb-8">
         <div className="relative size-72 sm:size-80 lg:size-96">
@@ -82,8 +83,10 @@ export function TalkStage({ character }: { character: CharacterId }) {
             inCall={live}
             voiceLevel={call.voiceLevel}
             userLevel={call.micLevel}
+            onReaction={touch.onReaction}
             className="size-full"
           />
+          <SpeechBubble bubble={touch.bubble} />
         </div>
         <p role="status" className="sr-only">
           {connecting ? `Calling ${name}…` : live ? `On a call with ${name}` : ""}
@@ -106,6 +109,31 @@ export function TalkStage({ character }: { character: CharacterId }) {
       )}
       <TranscriptPanel lines={call.lines} name={name} open={panels.transcript && live} />
     </div>
+  );
+}
+
+type HeaderProps = { name: string; mode: string; live: boolean; soundOn: boolean; onSound: () => void };
+
+/** Who you are talking to, and (outside a call) whether pokes are answered out loud. */
+function StageHeader({ name, mode, live, soundOn, onSound }: HeaderProps) {
+  return (
+    <header className="flex items-baseline justify-between gap-4 px-6 pt-6">
+      <h1 className="font-display text-2xl font-semibold">{name}</h1>
+      <div className="flex items-center gap-2">
+        <p className="text-sm font-semibold text-world-muted">{mode}</p>
+        {!live && (
+          <button
+            type="button"
+            aria-label={`${name}'s voice when you poke`}
+            aria-pressed={soundOn}
+            onClick={onSound}
+            className="grid size-11 place-items-center rounded-full text-world-muted transition-transform duration-fast ease-standard hover:bg-world-soft active:scale-90 motion-reduce:transition-none"
+          >
+            {soundOn ? <SoundIcon /> : <SoundOffIcon />}
+          </button>
+        )}
+      </div>
+    </header>
   );
 }
 

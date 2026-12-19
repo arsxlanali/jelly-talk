@@ -273,10 +273,9 @@ export function useLiveCall(character: CharacterId, provider: VoiceProvider = ge
     },
     [],
   );
-
   const levels = useCallLevels(callRef);
-  const mute = useMute(callRef);
-  return { status, failure, lines, clock, start, end, ...levels, ...mute };
+  const controls = useInCallControls(callRef);
+  return { status, failure, lines, clock, start, end, ...levels, ...controls };
 }
 
 /** Read every animation frame by the character, outside React: stable functions over whatever call is live. */
@@ -294,8 +293,12 @@ function useCallLevels(callRef: RefObject<Call | undefined>) {
   return { voiceLevel, micLevel, caption };
 }
 
-/** Mute stops sending the user's audio without ending the call (the session and its cost carry on as normal). */
-function useMute(callRef: RefObject<Call | undefined>) {
+/**
+ * What the screen can do to a live call. Mute stops sending the user's audio without ending the call (the session
+ * and its cost carry on as normal). A note tells the model about something on screen (a poke, a hit), and it
+ * answers in its own voice.
+ */
+function useInCallControls(callRef: RefObject<Call | undefined>) {
   const [muted, setMutedState] = useState(false);
   const setMuted = useCallback(
     (next: boolean) => {
@@ -304,7 +307,8 @@ function useMute(callRef: RefObject<Call | undefined>) {
     },
     [callRef],
   );
-  return { muted, setMuted };
+  const sendNote = useCallback((text: string) => callRef.current?.connection?.sendNote(text), [callRef]);
+  return { muted, setMuted, sendNote };
 }
 
 export type LiveCall = ReturnType<typeof useLiveCall>;
