@@ -106,5 +106,7 @@
   "attribution": {
     "commit": "",
     "pr": ""
-  }
+  },
+  "enableAllProjectMcpServers": false,
+  "enabledMcpjsonServers": ["playwright", "context7"]
 }
