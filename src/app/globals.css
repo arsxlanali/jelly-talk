@@ -42,6 +42,25 @@
   --duration-slow: 320ms;
 }
 
+/*
+ * Tailwind's duration-* utility only takes numbers, so the duration tokens need their own utilities. They set
+ * --tw-duration too, because transition-colors and friends read it and would otherwise fall back to 150ms.
+ */
+@utility duration-fast {
+  --tw-duration: var(--duration-fast);
+  transition-duration: var(--duration-fast);
+}
+
+@utility duration-base {
+  --tw-duration: var(--duration-base);
+  transition-duration: var(--duration-base);
+}
+
+@utility duration-slow {
+  --tw-duration: var(--duration-slow);
+  transition-duration: var(--duration-slow);
+}
+
 @layer base {
   html {
     color-scheme: light;
