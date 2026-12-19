@@ -11,6 +11,11 @@ const cues: { mood: Mood; pattern: RegExp }[] = [
     mood: "encouraging",
     pattern: /\b(well done|good job|nice one|brilliant|you got it|great answer|exactly)\b/i,
   },
+  // Mock sadness is half of Pip's act ("Ugh, you went WITHOUT me?"), so the face should sag with the words.
+  {
+    mood: "sad",
+    pattern: /\b(oh no|ugh|sigh|poor (you|thing)|that's (so )?sad|sorry to hear|without me)\b/i,
+  },
   { mood: "happy", pattern: /\b(ha(ha)+|he(he)+|lol|love|amazing|awesome|yay|fun|great|nice|cool)\b/i },
 ];
 

@@ -16,6 +16,8 @@ import { useLiveCall, type LiveCall } from "@/features/voice/hooks/use-live-call
 
 /** A mood read from the character's words fades back to neutral after this long. */
 const MOOD_SECONDS = 4;
+/** How long the character mopes when the time runs out mid-conversation. */
+const TIMEOUT_SAD_SECONDS = 5;
 
 /** The mood of the character's latest line, held briefly so the face reacts to what it just said. */
 function useSpokenMood(lines: LiveCall["lines"]): Mood {
@@ -32,6 +34,21 @@ function useSpokenMood(lines: LiveCall["lines"]): Mood {
   }, [line, spoken]);
 
   return spoken && fadedLine !== line ? spoken : "neutral";
+}
+
+/** True for a few seconds after a call ran out of time: the character is sad it's over, then gets on with it. */
+function useTimeoutSadness({ status, clock }: LiveCall): boolean {
+  // The last clock of a call that ran out; a new call brings a new clock, so the sadness can come back.
+  const ranOut = status === "ended" && clock?.left === 0 ? clock : undefined;
+  const [faded, setFaded] = useState<object>();
+
+  useEffect(() => {
+    if (!ranOut) return;
+    const timer = setTimeout(() => setFaded(ranOut), TIMEOUT_SAD_SECONDS * 1000);
+    return () => clearTimeout(timer);
+  }, [ranOut]);
+
+  return ranOut !== undefined && faded !== ranOut;
 }
 
 type Panels = { captions: boolean; transcript: boolean };
@@ -61,7 +78,8 @@ function useCallShortcuts(call: LiveCall, live: boolean, setPanels: (update: (p:
 export function TalkStage({ character }: { character: CharacterId }) {
   const { name, mode } = cast[character];
   const call = useLiveCall(character);
-  const mood = useSpokenMood(call.lines);
+  const spokenMood = useSpokenMood(call.lines);
+  const mood = useTimeoutSadness(call) ? "sad" : spokenMood;
   const [panels, setPanels] = useState<Panels>({ captions: true, transcript: false });
   const live = call.status === "live";
   const connecting = call.status === "starting";
