@@ -115,7 +115,7 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
 
 - **Research before building, in parallel.** Five research agents (competitor call UX, the Gemini Live API,
   character animation, design and type, the reference's gestures); findings and sources in
-  `docs/research/character-call-ux.md`. It changed the plan: emotion in a call is mostly *timing* (lean in to
+  `docs/research/character-call-ux.md`. It changed the plan: emotion in a call is mostly _timing_ (lean in to
   listen, look away to think within ~200 ms), not more detailed faces.
 - **Why the mouth flapped.** It followed raw loudness. Now a speech envelope gates room noise, opens in ~30 ms,
   closes slower, and shuts fully on real pauses. The same envelope gives syllable onsets for nods and stretches.
@@ -127,3 +127,7 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   audio. Both are now measured (debug logs, lengths and timings only, never text) before the caption UI is built.
 - **Lint pushed back twice:** a state update inside an effect (the mood now fades by timer, derived in render) and
   a hook over 80 lines (levels and the wrap-up moved into helpers).
+- **First real call, engineer's verdict:** mouth in sync and the sign-off works, but the poses were "too subtle" and
+  Pip "not cheeky enough". Poses roughly doubled (lean, tilt, the thinking look-away), nods and stretches on
+  syllables doubled, a hop on stressed words and on every mood change, and the persona now roasts the situation
+  with running jokes, still never the learner's English.
