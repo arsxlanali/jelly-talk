@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("the talk page for Pip loads, and an unknown character shows the not-found page", async ({ page }) => {
   const response = await page.goto("/talk/pip");
   expect(response?.status()).toBe(200);
-  await expect(page.getByRole("heading", { name: "Talk to Pip" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pip" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Talk to Pip" })).toBeVisible();
 
   // With Cache Components the prerendered shell starts the response as 200; notFound() then streams the 404 UI
@@ -31,7 +31,7 @@ test("a blocked microphone explains what to do and never asks for a voice token"
 
   // Next adds its own empty role="alert" route announcer, so match ours by its text.
   await expect(page.getByRole("alert").filter({ hasText: "microphone is blocked" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Talk to Pip" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
   expect(tokenRequests).toBe(0);
 });
 
@@ -48,7 +48,89 @@ test.describe("with a working microphone", () => {
     await page.getByRole("button", { name: "Talk to Pip" }).click();
 
     await expect(page.getByRole("alert").filter({ hasText: "aren't switched on" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Talk to Pip" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+});
+
+/** One second of a quiet 220 Hz tone as 24 kHz PCM16, base64: enough for the player, captions and mouth to run. */
+function toneChunk(): string {
+  const samples = new Int16Array(24000);
+  for (let i = 0; i < samples.length; i++)
+    samples[i] = Math.round(Math.sin((i / 24000) * 2 * Math.PI * 220) * 4000);
+  return Buffer.from(samples.buffer).toString("base64");
+}
+
+test.describe("a call, with the voice service mocked", () => {
+  test.use({ permissions: ["microphone"] });
+
+  test.beforeEach(async ({ page }) => {
+    await page.route("**/api/voice/session", (route) =>
+      route.fulfill({
+        json: {
+          token: "test-token",
+          model: "gemini-live-1",
+          apiVersion: "v1beta",
+          maxSeconds: 180,
+          expiresAt: new Date(Date.now() + 240_000).toISOString(),
+        },
+      }),
+    );
+    // Stands in for Gemini Live: ready after setup, then Pip's opening reply in timed chunks, like the real stream.
+    await page.routeWebSocket(/generativelanguage/, (socket) => {
+      socket.onMessage((message) => {
+        const text = typeof message === "string" ? message : message.toString();
+        if (text.includes('"setup"')) socket.send(JSON.stringify({ setupComplete: {} }));
+        if (!text.includes('"clientContent"')) return;
+        const chunks = ["Well, hello! I'm Pip, ", "and my notepad is ", "officially OPEN."];
+        chunks.forEach((chunk, index) =>
+          setTimeout(() => {
+            socket.send(
+              JSON.stringify({
+                serverContent: {
+                  modelTurn: {
+                    parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: toneChunk() } }],
+                  },
+                  outputTranscription: { text: chunk },
+                },
+              }),
+            );
+          }, index * 300),
+        );
+        setTimeout(() => socket.send(JSON.stringify({ serverContent: { turnComplete: true } })), 1200);
+      });
+    });
+  });
+
+  test("shows the call screen: live caption, time left, controls and the transcript, then the handoff", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+
+    await page.goto("/talk/pip");
+    await page.getByRole("button", { name: "Talk to Pip" }).click();
+
+    await expect(page.getByRole("button", { name: "End call" })).toBeVisible();
+    await expect(page.getByText("Time left:")).toBeAttached();
+    await expect(page.getByText("notepad", { exact: true })).toBeVisible();
+
+    await page.keyboard.press("t");
+    const transcript = page.getByRole("complementary", { name: "Transcript" });
+    await expect(transcript).toBeVisible();
+    await expect(
+      transcript.getByText("Well, hello! I'm Pip, and my notepad is officially OPEN."),
+    ).toBeVisible();
+
+    await page.keyboard.press("m");
+    await expect(page.getByRole("button", { name: "Mute microphone" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await page.keyboard.press("Escape");
+    await expect(page.getByText("Pip is writing your 3 fixes…")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Talk again" })).toBeVisible();
+    expect(errors).toEqual([]);
   });
 });
 
