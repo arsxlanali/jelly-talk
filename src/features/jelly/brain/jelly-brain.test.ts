@@ -158,20 +158,19 @@ describe("JellyBrain", () => {
     expect(Math.abs(last(run(b, 3)).shiftX)).toBeLessThan(0.02);
   });
 
-  it("waves hello with one arm, then lets it rest", () => {
+  it("waves hello with one ear, then lets it rest", () => {
     const b = brain();
-    const hello = run(b, 1);
-    expect(Math.max(...hello.map((p) => p.armRight))).toBeGreaterThan(2);
-    expect(Math.max(...hello.map((p) => p.armLeft))).toBeLessThan(1.2);
-    expect(last(run(b, 3)).armRight).toBeCloseTo(0.9, 1);
+    const hello = run(b, 1).map((p) => p.earRight);
+    expect(Math.max(...hello) - Math.min(...hello)).toBeGreaterThan(0.5);
+    expect(last(run(b, 3)).earRight).toBeCloseTo(0.55, 1);
   });
 
-  it("throws its arms up when hit", () => {
+  it("flops its ears when hit, the tips swinging past their bases", () => {
     const b = brain();
     run(b, 3);
     b.poke(centre, 1, { x: 1, y: 0 });
-    const hit = run(b, 0.4);
-    expect(Math.max(...hit.map((p) => p.armLeft))).toBeGreaterThan(2);
+    const hit = run(b, 0.5);
+    expect(Math.max(...hit.map((p) => p.earTipLeft - p.earLeft))).toBeGreaterThan(0.9);
   });
 
   it("reports a pester after many pokes in a row", () => {
@@ -237,12 +236,13 @@ describe("JellyBrain", () => {
       expect(last(run(b, 0.4)).mouthOpen).toBeLessThan(0.05);
     });
 
-    it("raises its brows and holds its arms differently while listening", () => {
+    it("is all ears while listening: ears up and stiff, brows raised", () => {
       const b = inCall();
       b.setUserLevel(0.2);
       const pose = last(run(b, 2));
       expect(pose.browRaise).toBeGreaterThan(0.3);
-      expect(pose.armLeft).not.toBeCloseTo(pose.armRight, 1);
+      expect(pose.earLeft).toBeLessThan(0.25);
+      expect(pose.earTipLeft - pose.earLeft).toBeLessThan(0.3);
     });
 
     it("deflates after a long silence, nudges the user, and cheers up when they talk", () => {
@@ -252,6 +252,7 @@ describe("JellyBrain", () => {
       expect(sad.smile).toBeLessThan(0);
       expect(sad.browSlant).toBeGreaterThan(0.5);
       expect(sad.lookY).toBeLessThan(-0.3);
+      expect(sad.earLeft).toBeGreaterThan(1.2);
       const nudge = run(b, 2);
       expect(Math.max(...nudge.map((p) => p.bounce))).toBeGreaterThan(0.02);
       b.setUserLevel(0.2);

@@ -49,7 +49,12 @@ export type Pose = {
   browRaise: number;
   browSlant: number;
   browSly: number;
-  /** Arm angles in radians from hanging straight down: about 0.9 at rest, π/2 straight out, past 2 raised. */
-  armLeft: number;
-  armRight: number;
+  /**
+   * Ears, in radians out from straight up: the base half of each ear, and its tip (also absolute, so it can lag
+   * behind the base and flop). About 0.55 and 1.05 at rest; π/2 is straight out to the side.
+   */
+  earLeft: number;
+  earRight: number;
+  earTipLeft: number;
+  earTipRight: number;
 };

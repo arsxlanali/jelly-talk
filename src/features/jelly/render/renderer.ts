@@ -83,7 +83,8 @@ function uploadShape(gl: WebGL2RenderingContext, at: Uniform, look: CharacterLoo
   gl.uniform4f(at("uBound"), 0, (top + bottom) / 2, 0, (top - bottom) / 2 + 0.75);
   gl.uniform1f(at("uFloor"), look.floorY);
   gl.uniform4fv(at("uBubbles"), bubblesInside(look));
-  gl.uniform3fv(at("uShoulder"), look.arms?.shoulder ?? [0, 0, 0]);
+  const ears = look.ears;
+  gl.uniform4f(at("uEarShape"), ears?.root[0] ?? 0, ears?.root[1] ?? 0, ears?.length ?? 0, ears?.radius ?? 0);
 }
 
 /** A few tiny air bubbles inside the jelly, always in the same places for a character (seeded, not random). */
@@ -199,7 +200,7 @@ export function createJellyRenderer(
       gl.uniform4f(at("uEyes"), pose.eyeOpen, pose.lookX, pose.lookY, pose.happy);
       gl.uniform4f(at("uExpression"), pose.mouthOpen, pose.smile, pose.blush, 0);
       gl.uniform3f(at("uBrow"), pose.browRaise, pose.browSlant, pose.browSly);
-      gl.uniform4f(at("uArms"), pose.armLeft, pose.armRight, look.arms?.length ?? 0, look.arms?.radius ?? 0);
+      gl.uniform4f(at("uEars"), pose.earLeft, pose.earRight, pose.earTipLeft, pose.earTipRight);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

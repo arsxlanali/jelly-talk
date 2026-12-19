@@ -42,8 +42,8 @@ uniform vec4 uDroplet;               // a piece pulled off: world centre, radius
 uniform vec4 uEyes;                  // open, look x, look y, happy
 uniform vec4 uExpression;            // mouth open, smile, blush, -
 uniform vec3 uBrow;                  // raise, slant (+ worried, - cross), sly
-uniform vec4 uArms;                  // left angle, right angle, length (0 = no arms), root radius
-uniform vec3 uShoulder;              // the right arm's root, inside the body
+uniform vec4 uEars;                  // left base, right base, left tip, right tip: radians out from straight up
+uniform vec4 uEarShape;              // right ear's root x, y; length (0 = no ears); widest radius
 
 const float VIEW = ${VIEW_HALF.toFixed(3)};
 const float CAMERA = ${CAMERA_Z.toFixed(1)};
@@ -102,12 +102,25 @@ vec3 toBody(vec3 p) {
   return p;
 }
 
-// A little arm: a capsule tapering to a round nub, swung up from hanging straight down by angle radians.
-float sdArm(vec3 q, float side, float angle) {
-  vec3 rel = q - vec3(side * uShoulder.x, uShoulder.y, uShoulder.z);
-  vec3 dir = normalize(vec3(side * sin(angle), -cos(angle), 0.35));
-  float h = clamp(dot(rel, dir) / uArms.z, 0.0, 1.0);
-  return length(rel - dir * h * uArms.z) - uArms.w * mix(1.0, 0.7, h);
+// One tapered segment from a point along a unit direction for a length, its radius going from r0 to r1.
+float sdSegment(vec3 p, vec3 from, vec3 dir, float len, float r0, float r1) {
+  vec3 rel = p - from;
+  float h = clamp(dot(rel, dir) / len, 0.0, 1.0);
+  return length(rel - dir * h * len) - mix(r0, r1, h);
+}
+
+// One floppy ear: a base half and a tip half, each at its own angle out from straight up, joined softly. Flattened
+// front to back, so it reads as a soft leaf, not a tube; the distance is scaled back to stay safe to march.
+float sdEar(vec3 q, float side, float base, float tip) {
+  const float FLAT = 1.3;
+  vec3 p = q - vec3(side * uEarShape.x, uEarShape.y, 0.0);
+  p.z *= FLAT;
+  float piece = uEarShape.z * 0.5, r = uEarShape.w;
+  vec3 d1 = vec3(side * sin(base), cos(base), 0.0);
+  vec3 d2 = vec3(side * sin(tip), cos(tip), 0.0);
+  float lower = sdSegment(p, vec3(0.0), d1, piece, r * 0.75, r);
+  float upper = sdSegment(p, d1 * piece, d2, piece, r, r * 0.55);
+  return smin(lower, upper, 0.05) / FLAT;
 }
 
 float sdShape(vec3 q) {
@@ -116,10 +129,10 @@ float sdShape(vec3 q) {
     if (i >= uPartCount) break;
     d = smin(d, sdPart(i, q), uPartAt[i].w);
   }
-  if (uArms.z <= 0.0) return d;
-  // Blended in, not stuck on: the arms are the same jelly, grown out of the sides.
-  d = smin(d, sdArm(q, -1.0, uArms.x), 0.09);
-  return smin(d, sdArm(q, 1.0, uArms.y), 0.09);
+  if (uEarShape.z <= 0.0) return d;
+  // Blended in, not stuck on: the ears are the same jelly, grown out of the head.
+  d = smin(d, sdEar(q, -1.0, uEars.x, uEars.z), 0.1);
+  return smin(d, sdEar(q, 1.0, uEars.y, uEars.w), 0.1);
 }
 
 // The jelly alone (no eyes), in world units. Squash and warps stretch space, so the distance is scaled down to keep

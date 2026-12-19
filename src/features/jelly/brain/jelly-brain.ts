@@ -1,6 +1,6 @@
 import type { CharacterLook } from "../look";
 import type { Pose } from "../pose";
-import { Arms, ARMS_REST } from "./arms";
+import { Ears, EARS_REST } from "./ears";
 import { CallBehaviour, type CallBeat } from "./call-behaviour";
 import { JellyDrag } from "./drag";
 import { expressions, type Expression, type Mood, type Reaction } from "./expressions";
@@ -55,8 +55,13 @@ export class JellyBrain {
   private inCall = false;
   private beat: CallBeat | undefined;
   private lonely = false;
-  private readonly arms: Arms;
-  private armPose = { armLeft: ARMS_REST[0], armRight: ARMS_REST[1] };
+  private readonly ears: Ears;
+  private earPose = {
+    earLeft: EARS_REST[0],
+    earRight: EARS_REST[1],
+    earTipLeft: EARS_REST[0] + EARS_REST[2],
+    earTipRight: EARS_REST[1] + EARS_REST[2],
+  };
   private readonly blinker: Blinker;
   private readonly saccades: Saccades;
   private readonly call: CallBehaviour;
@@ -93,9 +98,9 @@ export class JellyBrain {
     this.blinker = new Blinker(look.personality.blinkEvery, random);
     this.saccades = new Saccades(random);
     this.call = new CallBehaviour(look.personality.energy, random);
-    this.arms = new Arms(random);
-    // Hello: the first thing a visitor sees is the character waving at them.
-    this.arms.wave(WAVE_SECONDS);
+    this.ears = new Ears(random);
+    // Hello: the first thing a visitor sees is the character waving an ear at them.
+    this.ears.wave(WAVE_SECONDS);
   }
 
   /** A new mood lands with a little bounce, so the face changing is noticed (happy hops, surprise jolts). */
@@ -127,7 +132,7 @@ export class JellyBrain {
 
   /** In a call the character keeps eye contact and follows the turns instead of the pointer. */
   setInCall(inCall: boolean): void {
-    if (inCall && !this.inCall && !this.calm) this.arms.wave(WAVE_SECONDS);
+    if (inCall && !this.inCall && !this.calm) this.ears.wave(WAVE_SECONDS);
     this.inCall = inCall;
   }
 
@@ -213,7 +218,7 @@ export class JellyBrain {
     }
     if (beat.blink) this.blinker.request(this.time);
     this.reactToCall(beat);
-    this.armPose = this.arms.step(expression.arms ?? ARMS_REST, delta);
+    this.earPose = this.ears.step(expression.ears ?? EARS_REST, delta);
     this.stepBody(expression, delta);
     this.stepFace(expression, delta);
     return this.pose();
@@ -243,11 +248,11 @@ export class JellyBrain {
     this.springs.shiftX.velocity += direction.x * 2.4 * strength;
     this.springs.shiftY.velocity += direction.y * 1.2 * strength;
     this.wobble.amount = Math.max(this.wobble.amount, (0.045 + 0.06 * strength) * wobble);
-    this.arms.flail(0.25 + 0.75 * strength);
+    this.ears.flop(0.4 + strength);
   }
 
   /**
-   * The body side of the call: a brow flash when the user starts a phrase, talking with its hands on stressed
+   * The body side of the call: a brow flash when the user starts a phrase, an ear twitch on stressed
    * words, a sigh as a long silence sets in, and a hopeful hop with raised brows when it nudges the user.
    */
   private reactToCall(beat: CallBeat): void {
@@ -255,13 +260,13 @@ export class JellyBrain {
     this.lonely = beat.lonely;
     if (sighing) this.blinker.request(this.time);
     if (this.calm) return;
-    if (beat.hop > 0) this.arms.gesture(beat.hop);
+    if (beat.hop > 0) this.ears.twitch(beat.hop);
     if (beat.phase === "listening" && beat.nod > 0) this.springs.browRaise.velocity += 2.5;
     if (sighing) this.springs.squash.velocity -= 1.2;
     if (beat.nudge > 0) {
       this.springs.bounce.velocity += 0.9 * beat.nudge;
       this.springs.browRaise.velocity += 5 * beat.nudge;
-      this.arms.wave(WAVE_SECONDS / 2);
+      this.ears.wave(WAVE_SECONDS / 2);
     }
   }
 
@@ -380,7 +385,7 @@ export class JellyBrain {
       browRaise: s.browRaise.value,
       browSlant: s.browSlant.value,
       browSly: s.browSly.value,
-      ...this.armPose,
+      ...this.earPose,
     };
   }
 }
