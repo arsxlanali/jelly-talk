@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Edit(./src/**)",
+      "Edit(./tests/**)",
+      "Edit(./docs/**)",
+      "Edit(./supabase/migrations/**)",
+      "Edit(./supabase/seed.sql)",
+      "Edit(./*.md)",
+      "Bash(npm run dev*)",
+      "Bash(npm run build*)",
+      "Bash(npm run typecheck*)",
+      "Bash(npm run lint*)",
+      "Bash(npm run format*)",
+      "Bash(npm run test*)",
+      "Bash(npm run check*)",
+      "Bash(npx tsc *)",
+      "Bash(npx vitest *)",
+      "Bash(npx eslint *)",
+      "Bash(npx prettier *)",
+      "Bash(npx playwright test*)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "Bash(git add *)"
+    ],
+    "ask": [
+      "Bash(npm install*)",
+      "Bash(npm i *)",
+      "Bash(npm uninstall*)",
+      "Bash(npm update*)",
+      "Bash(git commit*)",
+      "Bash(git push*)",
+      "Bash(git reset*)",
+      "Bash(git checkout -- *)",
+      "Bash(npx supabase *)",
+      "Bash(supabase *)",
+      "Bash(vercel *)",
+      "Bash(npx vercel *)",
+      "Bash(gh *)",
+      "Bash(stripe *)",
+      "Bash(rm *)",
+      "Edit(./.claude/**)",
+      "Edit(./.github/**)",
+      "Edit(./.husky/**)",
+      "Edit(./package.json)",
+      "Edit(./next.config.ts)",
+      "Edit(./eslint.config.mjs)",
+      "Edit(./tsconfig.json)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.*.local)",
+      "Read(./.env.production)",
+      "Read(./.vercel/**)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.config/gh/**)",
+      "Bash(sudo *)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "Bash(git rebase*)",
+      "Bash(git filter-branch*)",
+      "Bash(npx supabase db reset --linked*)"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "filesystem": {
+      "allowWrite": ["~/.npm", "~/Library/Caches/ms-playwright"]
+    },
+    "network": {
+      "allowLocalBinding": true
+    },
+    "excludedCommands": ["npx playwright *", "npm run test:e2e*"]
+  },
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  }
+}
