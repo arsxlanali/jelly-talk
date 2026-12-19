@@ -1,6 +1,7 @@
 import "server-only";
 import { type CreateAuthTokenConfig, GoogleGenAI, Modality } from "@google/genai";
-import { cast, type CharacterId } from "@/features/characters/cast";
+import type { CharacterId } from "@/features/characters/cast";
+import { characterPrompts } from "./character-prompts";
 import { voiceEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
@@ -35,7 +36,7 @@ export function buildTokenConfig(character: CharacterId, now: Date): CreateAuthT
       model: LIVE_MODEL,
       config: {
         responseModalities: [Modality.AUDIO],
-        systemInstruction: cast[character].prompt,
+        systemInstruction: characterPrompts[character],
         inputAudioTranscription: {},
         outputAudioTranscription: {},
       },
