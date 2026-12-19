@@ -1,6 +1,6 @@
 # 0003: A small hand-written spring for the jelly characters; CSS for the rest of the UI
 
-- **Status:** accepted
+- **Status:** partly superseded by ADR 0007 (the springs remain as the jelly brain; SVG rendering is replaced)
 - **Date:** 2026-12-19
 
 ## Context
