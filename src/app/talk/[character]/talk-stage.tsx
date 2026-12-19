@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import type { CharacterId } from "@/features/characters/cast";
+import { useEffect, useState } from "react";
+import { cast, type CharacterId } from "@/features/characters/cast";
 import type { Mood } from "@/features/jelly/brain/expressions";
 import { moodFromLine } from "@/features/jelly/brain/mood-from-line";
 import { Jelly } from "@/features/jelly/components/jelly";
-import { SpikeCall } from "@/features/voice/components/spike-call";
+import { CallDock } from "@/features/voice/components/call-dock";
+import { CallEnded, MicPrimer, TranscriptPanel } from "@/features/voice/components/call-panels";
+import { CaptionStrip } from "@/features/voice/components/caption-strip";
+import { TimeRing } from "@/features/voice/components/time-ring";
 import { useLiveCall, type LiveCall } from "@/features/voice/hooks/use-live-call";
 
 /** A mood read from the character's words fades back to neutral after this long. */
@@ -28,32 +31,98 @@ function useSpokenMood(lines: LiveCall["lines"]): Mood {
   return spoken && fadedLine !== line ? spoken : "neutral";
 }
 
-/** One live call, shared by the character (which listens and talks) and the call controls. */
-export function TalkStage({
-  character,
-  name,
-  children,
-}: {
-  character: CharacterId;
-  name: string;
-  children: ReactNode;
-}) {
+type Panels = { captions: boolean; transcript: boolean };
+
+/** C, M, T and Escape while a call is live; ignored with modifier keys so browser shortcuts keep working. */
+function useCallShortcuts(call: LiveCall, live: boolean, setPanels: (update: (p: Panels) => Panels) => void) {
+  const { muted, setMuted, end } = call;
+  useEffect(() => {
+    if (!live) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key === "c") setPanels((p) => ({ ...p, captions: !p.captions }));
+      else if (key === "t") setPanels((p) => ({ ...p, transcript: !p.transcript }));
+      else if (key === "m") setMuted(!muted);
+      else if (key === "escape") end();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [live, muted, setMuted, end, setPanels]);
+}
+
+/**
+ * The call screen: the character on a full-bleed stage, its live caption underneath, the controls in the thumb
+ * zone. One layout that becomes a centred stage on desktop, with the transcript as a panel on the side.
+ */
+export function TalkStage({ character }: { character: CharacterId }) {
+  const { name, mode } = cast[character];
   const call = useLiveCall(character);
   const mood = useSpokenMood(call.lines);
-  const inCall = call.status === "live";
+  const [panels, setPanels] = useState<Panels>({ captions: true, transcript: false });
+  const live = call.status === "live";
+  const connecting = call.status === "starting";
+  useCallShortcuts(call, live, setPanels);
+  const lastUserLine = call.lines.findLast((line) => line.speaker === "user")?.text;
 
   return (
-    <>
-      <Jelly
-        character={character}
-        mood={mood}
-        inCall={inCall}
-        voiceLevel={call.voiceLevel}
-        userLevel={call.micLevel}
-        className="size-72 self-center"
-      />
-      {children}
-      <SpikeCall call={call} name={name} />
-    </>
+    // On desktop the open transcript takes the right edge; the stage re-centres in what is left.
+    <div className={`flex min-h-dvh flex-col ${panels.transcript && live ? "lg:pr-96" : ""}`}>
+      <header className="flex items-baseline justify-between gap-4 px-6 pt-6">
+        <h1 className="font-display text-2xl font-semibold">{name}</h1>
+        <p className="text-sm font-semibold text-world-muted">{mode}</p>
+      </header>
+
+      <section className="flex flex-1 flex-col items-center justify-center gap-8 px-6 pb-8">
+        <div className="relative size-72 sm:size-80 lg:size-96">
+          {live && call.clock && <TimeRing secondsLeft={call.clock.left} totalSeconds={call.clock.total} />}
+          <Jelly
+            character={character}
+            mood={mood}
+            inCall={live}
+            voiceLevel={call.voiceLevel}
+            userLevel={call.micLevel}
+            className="size-full"
+          />
+        </div>
+        <p role="status" className="sr-only">
+          {connecting ? `Calling ${name}…` : live ? `On a call with ${name}` : ""}
+        </p>
+        <StageBody call={call} name={name} captions={panels.captions} lastUserLine={lastUserLine} />
+      </section>
+
+      {(live || connecting) && (
+        <div className="sticky bottom-0 flex justify-center px-4 pb-6">
+          <CallDock
+            muted={call.muted}
+            captions={panels.captions}
+            transcriptOpen={panels.transcript}
+            onMute={call.setMuted}
+            onCaptions={(captions) => setPanels((p) => ({ ...p, captions }))}
+            onTranscript={(transcript) => setPanels((p) => ({ ...p, transcript }))}
+            onEnd={call.end}
+          />
+        </div>
+      )}
+      <TranscriptPanel lines={call.lines} name={name} open={panels.transcript && live} />
+    </div>
+  );
+}
+
+/** Failures before the call started belong with the start button; the rest end a call. */
+const isStartFailure = (failure: LiveCall["failure"]) =>
+  failure !== undefined && failure !== "lost" && failure !== "expired";
+
+type BodyProps = { call: LiveCall; name: string; captions: boolean; lastUserLine?: string };
+
+/** What sits under the character: the caption in a call, the ask before it, the handoff after it. */
+function StageBody({ call, name, captions, lastUserLine }: BodyProps) {
+  const start = () => void call.start();
+  if (call.status === "live")
+    return captions ? <CaptionStrip call={call} name={name} userLine={lastUserLine} /> : null;
+  if (call.status === "ended" || (call.status === "failed" && !isStartFailure(call.failure)))
+    return <CallEnded name={name} failure={call.failure} onAgain={start} />;
+  return (
+    <MicPrimer name={name} failure={call.failure} connecting={call.status === "starting"} onStart={start} />
   );
 }
