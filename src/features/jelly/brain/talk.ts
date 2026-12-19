@@ -19,7 +19,7 @@ const ONSET_RISE_DB = 6;
 const ONSET_WINDOW = 0.06;
 const ONSET_COOLDOWN = 0.14;
 /** Every Nth onset is stressed enough for a bigger reaction (brows, eyes). */
-const EMPHASIS_EVERY = 4;
+const EMPHASIS_EVERY = 3;
 /** Speaking stays "on" across gaps shorter than this, so a breath between phrases is not the end of a turn. */
 const TURN_HOLD_SECONDS = 0.45;
 

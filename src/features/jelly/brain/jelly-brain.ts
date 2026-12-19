@@ -71,8 +71,15 @@ export class JellyBrain {
     this.call = new CallBehaviour(look.personality.energy, random);
   }
 
+  /** A new mood lands with a little bounce, so the face changing is noticed (happy hops, surprise jolts). */
   setMood(mood: Mood): void {
+    if (mood === this.mood) return;
     this.mood = mood;
+    if (this.calm || mood === "neutral") return;
+    const energy = this.look.personality.energy;
+    this.springs.bounce.velocity += (mood === "surprised" ? 0.5 : 0.8) * energy;
+    this.springs.squash.velocity -= 1.4 * energy;
+    this.blinker.request(this.time);
   }
 
   /** Pointer in body units, or undefined when it leaves the page. The eyes follow it. */
@@ -159,6 +166,7 @@ export class JellyBrain {
     if (!this.calm) {
       this.springs.lean.velocity += beat.nod;
       this.springs.squash.velocity += beat.stretch;
+      this.springs.bounce.velocity += beat.hop;
     }
     if (beat.blink) this.blinker.request(this.time);
     this.stepBody(expression, delta);
@@ -188,7 +196,7 @@ export class JellyBrain {
     const [k, c] = BODY;
     const stiffness = k * personality.springiness;
     const breath = this.calm ? 0 : Math.sin((this.time * 2 * Math.PI) / personality.breathSeconds) * 0.018;
-    const talking = this.calm ? 0 : (this.beat?.mouthOpen ?? 0) * 0.03;
+    const talking = this.calm ? 0 : (this.beat?.mouthOpen ?? 0) * 0.06;
 
     stepSpring(this.springs.squash, 1 + breath + talking, stiffness, c, dt);
     // Being pulled sideways tips the body towards the pull.

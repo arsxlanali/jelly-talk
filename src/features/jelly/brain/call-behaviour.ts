@@ -11,6 +11,8 @@ export type CallBeat = {
   nod: number;
   /** Kick to the squash spring: positive stretches up (an inhale, a stressed syllable). */
   stretch: number;
+  /** Kick to the hop spring: a little jump on the most stressed words. */
+  hop: number;
   /** Added to how wide the eyes are, for stressed words. */
   eyeBoost: number;
   /** Blink at this moment (end of the user's phrase, starting to think). */
@@ -57,25 +59,36 @@ export class CallBehaviour {
     const entered = phase !== this.phase ? phase : undefined;
     this.phase = phase;
 
-    const beat: CallBeat = { phase, mouthOpen: voice.open, nod: 0, stretch: 0, eyeBoost: 0, blink: false };
-    if (entered === "thinking") Object.assign(beat, { stretch: 0.6 * this.energy, blink: true });
+    const beat: CallBeat = {
+      phase,
+      mouthOpen: voice.open,
+      nod: 0,
+      stretch: 0,
+      hop: 0,
+      eyeBoost: 0,
+      blink: false,
+    };
+    if (entered === "thinking") Object.assign(beat, { stretch: 1.3 * this.energy, blink: true });
     if (entered === "speaking") this.maybeLookAway();
     if (phase === "speaking" && voice.onset) {
-      beat.nod = 0.35 * this.energy;
-      beat.stretch = 0.5 * this.energy;
-      if (voice.emphasis) this.emphasisUntil = this.time + EMPHASIS_SECONDS;
+      beat.nod = 0.8 * this.energy;
+      beat.stretch = 1.1 * this.energy;
+      if (voice.emphasis) {
+        this.emphasisUntil = this.time + EMPHASIS_SECONDS;
+        beat.hop = 0.55 * this.energy;
+      }
     }
     if (phase === "listening") this.listen(beat, user.onset, user.silentFor);
     this.userWasSilentFor = user.silentFor;
 
-    beat.eyeBoost = this.time < this.emphasisUntil ? 0.2 : 0;
+    beat.eyeBoost = this.time < this.emphasisUntil ? 0.3 : 0;
     beat.gaze = this.gaze(inCall, phase);
     return beat;
   }
 
   private listen(beat: CallBeat, onset: boolean, silentFor: number): void {
     if (onset && this.time - this.lastNod >= LISTEN_NOD_COOLDOWN) {
-      beat.nod = 0.45 * this.energy;
+      beat.nod = 0.9 * this.energy;
       this.lastNod = this.time;
     }
     if (this.userWasSilentFor < PHRASE_END_SECONDS && silentFor >= PHRASE_END_SECONDS) beat.blink = true;

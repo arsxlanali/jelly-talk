@@ -9,7 +9,7 @@ import { SpikeCall } from "@/features/voice/components/spike-call";
 import { useLiveCall, type LiveCall } from "@/features/voice/hooks/use-live-call";
 
 /** A mood read from the character's words fades back to neutral after this long. */
-const MOOD_SECONDS = 3;
+const MOOD_SECONDS = 4;
 
 /** The mood of the character's latest line, held briefly so the face reacts to what it just said. */
 function useSpokenMood(lines: LiveCall["lines"]): Mood {
