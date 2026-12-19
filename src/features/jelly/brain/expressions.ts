@@ -1,8 +1,8 @@
 /** Moods a character holds for a while (set from outside: the call state, later the model's answer). */
 export type Mood = "neutral" | "happy" | "listening" | "thinking" | "surprised" | "encouraging";
 
-/** Short reactions the brain plays over the mood, then drops (a poke, too many pokes). */
-export type Reaction = "giggle" | "startled";
+/** Short reactions the brain plays over the mood (a poke, too many pokes), and the face it pulls while held. */
+export type Reaction = "giggle" | "startled" | "stretched";
 
 /** Targets the face and body springs move towards. */
 export type Expression = {
@@ -35,4 +35,5 @@ export const expressions: Record<Mood | Reaction, Expression> = {
   encouraging: { smile: 0.6, happy: 0.45, eyeOpen: 1, mouthOpen: 0, blush: 0.4, tilt: 0.12, lean: 0.06 },
   giggle: { smile: 1, happy: 1, eyeOpen: 1, mouthOpen: 0.38, blush: 0.9, tilt: 0, lean: 0 },
   startled: { smile: -0.25, happy: 0, eyeOpen: 1.4, mouthOpen: 0.3, blush: 0.5, tilt: 0, lean: -0.12 },
+  stretched: { smile: 0.2, happy: 0, eyeOpen: 1.25, mouthOpen: 0.22, blush: 0.6, tilt: 0, lean: 0 },
 };

@@ -6,9 +6,10 @@ export type Pose = {
   /** Width and height scale about the floor; 1 is at rest. */
   squashX: number;
   squashY: number;
-  /** Side-to-side tilt and lean towards the viewer. */
+  /** Side-to-side tilt, lean towards the viewer, and turn (yaw) towards whatever it is looking at. */
   tilt: number;
   lean: number;
+  yaw: number;
   /** Lift off the floor. */
   bounce: number;
   wobbleAmount: number;
@@ -18,6 +19,16 @@ export type Pose = {
   dentY: number;
   dentRadius: number;
   dentDepth: number;
+  /** A drag: where the jelly was grabbed and how far that spot is pulled right now. */
+  grabX: number;
+  grabY: number;
+  pullX: number;
+  pullY: number;
+  /** A piece pulled off by a hard drag, flying back to melt in (radius 0 when there is none). */
+  dropletX: number;
+  dropletY: number;
+  dropletZ: number;
+  dropletRadius: number;
   /** 0 closed, 1 open, above 1 wide. */
   eyeOpen: number;
   /** Where the eyes look, −1 to 1. */

@@ -52,7 +52,9 @@ test.describe("with a working microphone", () => {
   });
 });
 
-test("Pip can be poked by pointer and keyboard without any console errors", async ({ page }) => {
+test("Pip can be poked, dragged and pressed with the keyboard without any console errors", async ({
+  page,
+}) => {
   const errors: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
@@ -63,6 +65,12 @@ test("Pip can be poked by pointer and keyboard without any console errors", asyn
   const pip = page.getByRole("button", { name: "Poke Pip" });
   await expect(pip).toBeVisible();
   await pip.click();
+  const box = await pip.boundingBox();
+  if (!box) throw new Error("Pip has no box");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 1.2, box.y + box.height * 0.3, { steps: 8 });
+  await page.mouse.up();
   await pip.focus();
   await page.keyboard.press("Enter");
 

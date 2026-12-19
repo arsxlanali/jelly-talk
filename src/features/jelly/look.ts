@@ -21,17 +21,26 @@ export type CharacterLook = {
   floorY: number;
   /** Where a poke counts as touching the body: an ellipse in the face plane. */
   hitArea: { x: number; y: number; radiusX: number; radiusY: number };
-  /** Body shading (top light, body, shadow side), face ink, cheeks and the inside of the mouth. Hex colours. */
+  /**
+   * The jelly's colour (`base`, which also sets what it absorbs), face ink, cheeks and inside of the mouth; `light`
+   * and `deep` shade the still poster. Hex colours.
+   */
   colors: { light: string; base: string; deep: string; ink: string; blush: string; mouth: string };
-  /** Painted face, in the face plane: eye centres at ±eyeSpacing, eye half-size, mouth half-width. */
+  /**
+   * The face, in body units: glossy eye beads at ±eyeSpacing sunk to `eyeDepth` (the z of the body's front surface
+   * there), and a mouth painted on the skin.
+   */
   face: {
     eyeSpacing: number;
     eyeY: number;
     eyeWidth: number;
     eyeHeight: number;
+    eyeDepth: number;
     mouthY: number;
     mouthWidth: number;
   };
+  /** How strongly the jelly absorbs light: higher looks deeper and more saturated in thick places. */
+  density: number;
   personality: {
     /** Multiplies spring stiffness: higher feels firmer and quicker. */
     springiness: number;
@@ -43,8 +52,6 @@ export type CharacterLook = {
     blinkEvery: readonly [min: number, max: number];
     /** How high it hops when poked (0 = it doesn't). */
     hop: number;
-    /** Pitch of its little sounds; 1 is Pip. */
-    voicePitch: number;
   };
   /**
    * Still image for first paint and for devices without WebGL2: an SVG path in a 130 × 130 viewBox, framed like

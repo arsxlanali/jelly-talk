@@ -1,7 +1,7 @@
 import { logger } from "@/lib/logger";
 import { MAX_PARTS, type CharacterLook, type JellyPart } from "../look";
 import type { Pose } from "../pose";
-import { fragmentShader, vertexShader } from "./shader";
+import { MAX_BUBBLES, fragmentShader, vertexShader } from "./shader";
 
 /** Draws a character. One implementation today (WebGL2 SDF); the interface lets another replace it (ADR 0007). */
 export interface JellyRenderer {
@@ -57,12 +57,10 @@ function link(gl: WebGL2RenderingContext): WebGLProgram | undefined {
   return undefined;
 }
 
-/** Uploads everything that belongs to the character, not the frame: parts, colours, face layout. */
-function uploadLook(
-  gl: WebGL2RenderingContext,
-  at: (name: string) => WebGLUniformLocation | null,
-  look: CharacterLook,
-) {
+type Uniform = (name: string) => WebGLUniformLocation | null;
+
+/** The body's shape: parts and a bounding sphere that skips pixels the body cannot reach. */
+function uploadShape(gl: WebGL2RenderingContext, at: Uniform, look: CharacterLook) {
   const parts = look.parts.slice(0, MAX_PARTS);
   const shapes = new Int32Array(MAX_PARTS);
   const positions = new Float32Array(MAX_PARTS * 4);
@@ -81,29 +79,85 @@ function uploadLook(
   gl.uniform1iv(at("uPartShape"), shapes);
   gl.uniform4fv(at("uPartAt"), positions);
   gl.uniform4fv(at("uPartSize"), sizes);
-  // Generous: the hop, squash and wobble all reach outside the resting shape.
-  gl.uniform4f(at("uBound"), 0, (top + bottom) / 2, 0, (top - bottom) / 2 + 0.45);
+  // Generous: hops, squash, stretching and a torn-off piece all reach outside the resting shape.
+  gl.uniform4f(at("uBound"), 0, (top + bottom) / 2, 0, (top - bottom) / 2 + 0.75);
   gl.uniform1f(at("uFloor"), look.floorY);
+  gl.uniform4fv(at("uBubbles"), bubblesInside(look));
+}
 
+/** A few tiny air bubbles inside the jelly, always in the same places for a character (seeded, not random). */
+function bubblesInside(look: CharacterLook): Float32Array {
+  let seed = 7;
+  const next = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const { x, y, radiusX, radiusY } = look.hitArea;
+  const bubbles = new Float32Array(MAX_BUBBLES * 4);
+  for (let i = 0; i < MAX_BUBBLES; i++) {
+    // Low and towards the back, so they read as bubbles caught in the jelly, never as marks on the face.
+    const at = [
+      x + (next() - 0.5) * radiusX * 0.9,
+      y - radiusY * 0.75 + next() * radiusY * 0.45,
+      -0.1 - next() * 0.3,
+    ];
+    bubbles.set([...at, 0.018 + next() * 0.03], i * 4);
+  }
+  return bubbles;
+}
+
+/** Colours, how deep the jelly is, the face layout, and the page colour seen through it. */
+function uploadAppearance(gl: WebGL2RenderingContext, at: Uniform, look: CharacterLook, backdrop: string) {
   const { colors, face } = look;
-  for (const [name, hex] of Object.entries({
-    uLight: colors.light,
+  const colours = {
     uBase: colors.base,
-    uDeep: colors.deep,
     uInk: colors.ink,
     uBlush: colors.blush,
     uMouth: colors.mouth,
-  })) {
-    gl.uniform3f(at(name), ...hexToRgb(hex));
-  }
+    uBackdrop: backdrop,
+  };
+  for (const [name, hex] of Object.entries(colours)) gl.uniform3f(at(name), ...hexToRgb(hex));
+  gl.uniform1f(at("uDensity"), look.density);
   gl.uniform4f(at("uFace"), face.eyeSpacing, face.eyeY, face.eyeWidth, face.eyeHeight);
-  gl.uniform2f(at("uMouthAt"), face.mouthY, face.mouthWidth);
+  gl.uniform3f(at("uFaceExtra"), face.eyeDepth, face.mouthY, face.mouthWidth);
 }
 
-/** Returns undefined when WebGL2 or the shader is unavailable; the caller keeps showing the poster. */
+type Matrix = readonly [number, number, number, number, number, number, number, number, number];
+const multiply = (a: Matrix, b: Matrix): Matrix => {
+  const at = (row: number, col: number) =>
+    (a[row * 3] ?? 0) * (b[col] ?? 0) +
+    (a[row * 3 + 1] ?? 0) * (b[3 + col] ?? 0) +
+    (a[row * 3 + 2] ?? 0) * (b[6 + col] ?? 0);
+  return [at(0, 0), at(0, 1), at(0, 2), at(1, 0), at(1, 1), at(1, 2), at(2, 0), at(2, 1), at(2, 2)];
+};
+
+/**
+ * World to body rotation (row-major): the inverse of turning (yaw), then leaning, then tilting. Computed once per
+ * frame here rather than in every pixel.
+ */
+export function toBodyMatrix(tilt: number, lean: number, yaw: number): Matrix {
+  const [ct, st, cl, sl, cy, sy] = [
+    Math.cos(tilt),
+    Math.sin(tilt),
+    Math.cos(lean),
+    Math.sin(lean),
+    Math.cos(yaw),
+    Math.sin(yaw),
+  ];
+  const unTilt: Matrix = [ct, st, 0, -st, ct, 0, 0, 0, 1];
+  const unLean: Matrix = [1, 0, 0, 0, cl, sl, 0, -sl, cl];
+  const unTurn: Matrix = [cy, 0, -sy, 0, 1, 0, sy, 0, cy];
+  return multiply(multiply(unTilt, unLean), unTurn);
+}
+
+/**
+ * Returns undefined when WebGL2 or the shader is unavailable; the caller keeps showing the poster. `backdrop` is the
+ * page colour behind the canvas (hex), seen through the jelly.
+ */
 export function createJellyRenderer(
   canvas: HTMLCanvasElement,
   look: CharacterLook,
+  backdrop: string,
 ): JellyRenderer | undefined {
   const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false });
   if (!gl) return undefined;
@@ -111,7 +165,7 @@ export function createJellyRenderer(
   if (!program) return undefined;
 
   const locations = new Map<string, WebGLUniformLocation | null>();
-  const at = (name: string) => {
+  const at: Uniform = (name) => {
     if (!locations.has(name)) locations.set(name, gl.getUniformLocation(program, name));
     return locations.get(name) ?? null;
   };
@@ -123,7 +177,8 @@ export function createJellyRenderer(
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  uploadLook(gl, at, look);
+  uploadShape(gl, at, look);
+  uploadAppearance(gl, at, look, backdrop);
 
   return {
     resize(width, height) {
@@ -133,9 +188,12 @@ export function createJellyRenderer(
       gl.uniform2f(at("uResolution"), width, height);
     },
     draw(pose) {
-      gl.uniform4f(at("uSquash"), pose.squashX, pose.squashY, pose.tilt, pose.lean);
-      gl.uniform4f(at("uMotion"), pose.bounce, pose.wobbleAmount, pose.wobblePhase, 0);
+      gl.uniformMatrix3fv(at("uToBody"), true, toBodyMatrix(pose.tilt, pose.lean, pose.yaw));
+      gl.uniform4f(at("uSquash"), pose.squashX, pose.squashY, pose.bounce, 0);
+      gl.uniform4f(at("uMotion"), pose.wobbleAmount, pose.wobblePhase, 0, 0);
       gl.uniform4f(at("uDent"), pose.dentX, pose.dentY, pose.dentRadius, pose.dentDepth);
+      gl.uniform4f(at("uPull"), pose.grabX, pose.grabY, pose.pullX, pose.pullY);
+      gl.uniform4f(at("uDroplet"), pose.dropletX, pose.dropletY, pose.dropletZ, pose.dropletRadius);
       gl.uniform4f(at("uEyes"), pose.eyeOpen, pose.lookX, pose.lookY, pose.happy);
       gl.uniform4f(at("uExpression"), pose.mouthOpen, pose.smile, pose.blush, 0);
       gl.clearColor(0, 0, 0, 0);

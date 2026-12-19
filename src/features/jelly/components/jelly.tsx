@@ -7,7 +7,6 @@ import type { Mood } from "../brain/expressions";
 import type { CharacterLook } from "../look";
 import { screenToBody, startFrameLoop } from "../render/frame-loop";
 import { createJellyRenderer } from "../render/renderer";
-import { playBoop } from "../sound";
 import { JellyPoster } from "./jelly-poster";
 
 type Props = {
@@ -20,6 +19,12 @@ type Props = {
 
 const silent = () => 0;
 
+/** The page colour behind the jelly (the world tint), which the jelly refracts. */
+function backdropOf(element: Element): string {
+  const tint = getComputedStyle(element).getPropertyValue("--world-tint").trim();
+  return /^#[0-9a-f]{6}$/i.test(tint) ? tint : "#ffffff";
+}
+
 /** Starts the brain, renderer and frame loop for one canvas; returns the cleanup. Does nothing without WebGL2. */
 function mountJelly(
   canvas: HTMLCanvasElement,
@@ -28,7 +33,7 @@ function mountJelly(
   voiceRef: RefObject<() => number>,
   onLive: () => void,
 ): () => void {
-  const renderer = createJellyRenderer(canvas, look);
+  const renderer = createJellyRenderer(canvas, look, backdropOf(canvas));
   if (!renderer) return () => undefined;
   const brain = new JellyBrain(look);
   brainRef.current = brain;
@@ -61,8 +66,8 @@ function mountJelly(
 }
 
 /**
- * A living jelly character: 3D, breathing, blinking, watching the pointer, and squishy when poked (click, tap, or
- * Enter/Space). Shows a still poster until the first WebGL frame, and keeps it where WebGL2 is missing.
+ * A living jelly character: 3D, breathing, blinking, turning to watch the pointer, squishy when poked (click, tap,
+ * or Enter/Space), and stretchy when grabbed and pulled. Shows a still poster until the first WebGL frame, and keeps it where WebGL2 is missing.
  */
 export function Jelly({ character, mood = "neutral", voiceLevel = silent, className = "" }: Props) {
   const { look, name } = cast[character];
@@ -86,22 +91,34 @@ export function Jelly({ character, mood = "neutral", voiceLevel = silent, classN
     brainRef.current?.setMood(mood);
   }, [mood]);
 
-  const poke = (point: { x: number; y: number }) => {
-    if (brainRef.current?.poke(point)) playBoop(look.personality.voicePitch);
+  const pointAt = (event: { clientX: number; clientY: number }) => {
+    const canvas = canvasRef.current;
+    return canvas ? screenToBody(canvas, event.clientX, event.clientY) : undefined;
   };
 
   return (
     <button
       type="button"
       aria-label={`Poke ${name}`}
-      className={`relative block touch-manipulation rounded-full ${className}`}
+      // touch-none: a drag on the jelly stretches it instead of scrolling the page.
+      className={`relative block touch-none rounded-full ${className}`}
       onPointerDown={(event) => {
-        const canvas = canvasRef.current;
-        if (canvas) poke(screenToBody(canvas, event.clientX, event.clientY));
+        const point = pointAt(event);
+        const brain = brainRef.current;
+        if (!point || !brain) return;
+        brain.poke(point);
+        // Hold on to the pointer so the stretch keeps following it outside the button.
+        if (brain.grab(point)) event.currentTarget.setPointerCapture(event.pointerId);
       }}
+      onPointerMove={(event) => {
+        const point = pointAt(event);
+        if (point) brainRef.current?.pull(point);
+      }}
+      onPointerUp={() => brainRef.current?.release()}
+      onPointerCancel={() => brainRef.current?.release()}
       onClick={(event) => {
         // detail 0 means the keyboard pressed it: poke the middle of the body.
-        if (event.detail === 0) poke({ x: look.hitArea.x, y: look.hitArea.y });
+        if (event.detail === 0) brainRef.current?.poke({ x: look.hitArea.x, y: look.hitArea.y });
       }}
     >
       <JellyPoster

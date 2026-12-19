@@ -98,4 +98,49 @@ describe("JellyBrain", () => {
     const b = new JellyBrain(look, () => 0);
     expect(Math.min(...run(b, 3).map((p) => p.eyeOpen))).toBeLessThan(0.2);
   });
+
+  it("stretches after a grabbed point, softly limited, and springs back with an overshoot on release", () => {
+    const b = brain();
+    run(b, 0.5);
+    expect(b.grab(centre)).toBe(true);
+    b.pull({ x: centre.x + 0.4, y: centre.y });
+    const held = last(run(b, 0.5));
+    expect(held.pullX).toBeGreaterThan(0.25);
+    expect(held.pullX).toBeLessThan(0.4); // eased: less than the pointer moved
+    expect(held.eyeOpen).toBeGreaterThan(1.1); // the stretched face
+
+    b.release();
+    const back = run(b, 1.5);
+    expect(Math.min(...back.map((p) => p.pullX))).toBeLessThan(-0.02); // jiggles past rest
+    expect(Math.abs(last(back).pullX)).toBeLessThan(0.02);
+  });
+
+  it("ignores a grab that misses the body", () => {
+    const b = brain();
+    expect(b.grab({ x: 1.1, y: 1.1 })).toBe(false);
+    b.pull({ x: 0, y: 0 });
+    expect(last(run(b, 0.3)).pullX).toBe(0);
+  });
+
+  it("tears a piece off on a hard pull, which flies back and melts in", () => {
+    const b = brain();
+    b.grab(centre);
+    b.pull({ x: centre.x + 1.2, y: centre.y });
+    const flying = last(run(b, 0.05));
+    expect(flying.dropletRadius).toBeGreaterThan(0.1);
+    expect(flying.dropletX).toBeGreaterThan(0.4);
+    expect(flying.eyeOpen).toBeGreaterThan(1.1); // startled
+
+    const later = last(run(b, 3));
+    expect(later.dropletRadius).toBeLessThan(0.01);
+    expect(Math.abs(later.pullX)).toBeLessThan(0.02);
+  });
+
+  it("turns its body towards the pointer", () => {
+    const b = brain();
+    b.setPointer({ x: 1.2, y: look.face.eyeY });
+    expect(last(run(b, 1.5)).yaw).toBeGreaterThan(0.2);
+    b.setPointer({ x: -1.2, y: look.face.eyeY });
+    expect(last(run(b, 1.5)).yaw).toBeLessThan(-0.2);
+  });
 });
