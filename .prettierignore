@@ -4,3 +4,6 @@ package-lock.json
 playwright-report
 test-results
 supabase/.temp
+# vendored third-party skills: keep byte-identical to upstream (SHA-pinned)
+.claude/skills/frontend-design
+.claude/skills/web-design-guidelines

@@ -45,3 +45,6 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /playwright/.cache/
+
+# claude code (personal settings stay local)
+.claude/settings.local.json
