@@ -23,9 +23,9 @@ const pipLook: CharacterLook = {
   floorY: -0.82,
   hitArea: { x: 0, y: -0.05, radiusX: 0.68, radiusY: 0.9 },
   colors: {
-    light: "#ffc9ae",
-    base: "#ff9f7a",
-    deep: "#e2693f",
+    light: "#ffd0b8",
+    base: "#ff9a70",
+    deep: "#e0582b",
     ink: "#4a1e12",
     blush: "#f2704f",
     mouth: "#8a2f1d",
@@ -39,7 +39,7 @@ const pipLook: CharacterLook = {
     hop: 1,
     voicePitch: 1,
   },
-  posterPath: "M60 16 C68 34 95 52 95 76 A35 35 0 0 1 25 76 C25 52 52 34 60 16 Z",
+  posterPath: "M65 17 C73 35 99 53 99 76 A34 34 0 0 1 31 76 C31 53 57 35 65 17 Z",
 };
 
 export const cast: Record<CharacterId, Character> = {

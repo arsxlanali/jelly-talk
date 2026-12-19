@@ -46,6 +46,9 @@ export type CharacterLook = {
     /** Pitch of its little sounds; 1 is Pip. */
     voicePitch: number;
   };
-  /** Still image for first paint and for devices without WebGL2: an SVG path in a 120 × 130 viewBox. */
+  /**
+   * Still image for first paint and for devices without WebGL2: an SVG path in a 130 × 130 viewBox, framed like
+   * the canvas (±1.2 body units).
+   */
   posterPath: string;
 };

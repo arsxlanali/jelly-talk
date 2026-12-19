@@ -184,7 +184,7 @@ export class JellyBrain {
       dentX: this.dentAt.x,
       dentY: this.dentAt.y,
       dentRadius: 0.26,
-      dentDepth: Math.max(0, s.dent.value) * 0.32,
+      dentDepth: Math.max(0, s.dent.value) * 0.55,
       eyeOpen: Math.max(0, s.eyeOpen.value),
       lookX: s.lookX.value,
       lookY: s.lookY.value,
