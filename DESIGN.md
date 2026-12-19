@@ -91,13 +91,14 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   "brain" of springs. They breathe, blink, follow the pointer with their eyes, dent and wobble when poked, and change
   expression (happy, listening, thinking, surprised, encouraging). While talking, the mouth follows the voice level.
   A still poster of the same character shows before WebGL starts and wherever it can't run.
-- **Brows and arms carry the feeling** at phone size, where the mouth is a few pixels wide. Painted brows lift,
+- **Brows and ears carry the feeling** at phone size, where the mouth is a few pixels wide. Painted brows lift,
   frown, worry or go sly, and the upper lids follow them (a frown is a glare, a worried brow droops the outer
-  corner). Two small arms grow out of the body (same jelly, blended in): Pip waves hello, flails when hit, talks
-  with its hands on stressed words and lets them sink when sad. Raised arms stop around 2.2 rad, past which a
-  drop-shaped body swallows them.
-- **Sadness is part of the act.** After about 8 s with nobody talking in a call, Pip sags, looks at the floor and
-  sighs, then perks up every few seconds to nudge you; it also mopes for a moment when the time runs out.
+  corner). Pip is a squat gummy on stubby feet with two long floppy ears (same jelly, blended in). Each ear has a
+  firm base that follows the mood (straight up to listen, pinned flat when cross, hanging when sad) and a loose tip
+  that trails it and flops after every hop, hit and drag. Pip waves hello with an ear and twitches one on stressed
+  words.
+- **Sadness is part of the act.** After about 8 s with nobody talking in a call, Pip's ears droop, it looks at the
+  floor and sighs, then perks up every few seconds to nudge you; it also mopes for a moment when the time runs out.
 - **Touch has weight.** A tap pokes, a fast hit (or a quick slap on a phone) knocks the body away with an "ouch"
   and a glare, a drag slides the whole body after the finger, two fingers squash it. Outside a call the character
   answers in a speech bubble (`pop-in`: `duration-slow`, `ease-emphasised`, a fade under reduced motion) and a short

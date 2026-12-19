@@ -178,3 +178,17 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   (not sad), sadness after 8 s, the nudge, and cheering up when the user talks.
 - A ghost outline in one capture was the still poster mid-fade on a slow software renderer, not a shader bug:
   checked by waiting for the canvas to go live before capturing.
+
+### 2026-12-19: Pip stops being a drop
+
+- **Engineer's call:** "why are we sticking with just a drop of jelly as the character? Can't we be more
+  creative?", and the arms were "too small or stubby". Fair: a drop is a shape, not a character, and the arms had
+  been bolted onto it. Options offered with sketches (floppy-eared blob, sprout-topped blob, mochi gremlin, keep the
+  drop); the engineer took the floppy-eared blob, time-boxed so the money path still starts today.
+- **Ears replace arms.** Each ear is two tapered segments: a firm base that follows the mood and a loose tip on its
+  _absolute_ angle, so it trails the base, overshoots and flops (secondary motion without a physics engine).
+  Listening is literally "all ears" (both straight up), cross pins them flat, sad lets them hang, thinking flops one.
+- **Snags:** `half` is a reserved word in GLSL ES (renamed before it broke the shader); the eyes sank into the new,
+  narrower head until `eyeDepth` matched its surface; thin ears looked ghostly until thickened; and the still
+  poster showed seams because the left ear and feet were drawn anticlockwise, which cancels under the default
+  fill rule. Every outline now runs the same way.
