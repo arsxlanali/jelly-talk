@@ -46,6 +46,7 @@ const pipLook: CharacterLook = {
     breathSeconds: 3.2,
     blinkEvery: [2.2, 5.5],
     hop: 1,
+    energy: 1,
   },
   posterPath: "M65 17 C73 35 99 53 99 76 A34 34 0 0 1 31 76 C31 53 57 35 65 17 Z",
 };

@@ -1,0 +1,100 @@
+import { SpeechEnvelope, TurnTracker, type CallPhase } from "./talk";
+
+type Point = { x: number; y: number };
+
+/** What the call asks of the body this frame. Impulses are spring velocity kicks, so they add to whatever it does. */
+export type CallBeat = {
+  phase: CallPhase;
+  /** Mouth openness from the character's own voice, 0–1. */
+  mouthOpen: number;
+  /** Kick to the lean spring: a nod. */
+  nod: number;
+  /** Kick to the squash spring: positive stretches up (an inhale, a stressed syllable). */
+  stretch: number;
+  /** Added to how wide the eyes are, for stressed words. */
+  eyeBoost: number;
+  /** Blink at this moment (end of the user's phrase, starting to think). */
+  blink: boolean;
+  /** Where to look, when the call decides (at the user, or briefly away while talking). */
+  gaze?: Point;
+};
+
+/** The user's phrase has ended once they have been quiet this long: listeners blink here. */
+const PHRASE_END_SECONDS = 0.2;
+/** Small listener nods follow the user's syllables, but not every one. */
+const LISTEN_NOD_COOLDOWN = 0.7;
+/** At the start of a reply, people often look away for a moment before meeting your eyes again. */
+const LOOK_AWAY_CHANCE = 0.4;
+const LOOK_AWAY_SECONDS: readonly [number, number] = [1, 1.6];
+const EMPHASIS_SECONDS = 0.4;
+
+/**
+ * How a character behaves in a call: listening with small nods, thinking as soon as you stop, talking with its
+ * mouth, head and eyes on the rhythm of its own voice. Timings come from conversation research summarised in
+ * docs/research/character-call-ux.md; `energy` scales every movement for the character's personality.
+ */
+export class CallBehaviour {
+  private readonly voice = new SpeechEnvelope();
+  private readonly user = new SpeechEnvelope();
+  private readonly turns = new TurnTracker();
+  private phase: CallPhase = "idle";
+  private time = 0;
+  private lastNod = -Infinity;
+  private userWasSilentFor = Infinity;
+  private emphasisUntil = 0;
+  private lookAway: (Point & { until: number }) | undefined;
+
+  constructor(
+    private readonly energy: number,
+    private readonly random: () => number,
+  ) {}
+
+  step(dt: number, inCall: boolean, voiceRms: number, userRms: number): CallBeat {
+    this.time += dt;
+    const voice = this.voice.step(voiceRms, dt);
+    const user = this.user.step(userRms, dt);
+    const phase = this.turns.step(inCall, user, voice);
+    const entered = phase !== this.phase ? phase : undefined;
+    this.phase = phase;
+
+    const beat: CallBeat = { phase, mouthOpen: voice.open, nod: 0, stretch: 0, eyeBoost: 0, blink: false };
+    if (entered === "thinking") Object.assign(beat, { stretch: 0.6 * this.energy, blink: true });
+    if (entered === "speaking") this.maybeLookAway();
+    if (phase === "speaking" && voice.onset) {
+      beat.nod = 0.35 * this.energy;
+      beat.stretch = 0.5 * this.energy;
+      if (voice.emphasis) this.emphasisUntil = this.time + EMPHASIS_SECONDS;
+    }
+    if (phase === "listening") this.listen(beat, user.onset, user.silentFor);
+    this.userWasSilentFor = user.silentFor;
+
+    beat.eyeBoost = this.time < this.emphasisUntil ? 0.2 : 0;
+    beat.gaze = this.gaze(inCall, phase);
+    return beat;
+  }
+
+  private listen(beat: CallBeat, onset: boolean, silentFor: number): void {
+    if (onset && this.time - this.lastNod >= LISTEN_NOD_COOLDOWN) {
+      beat.nod = 0.45 * this.energy;
+      this.lastNod = this.time;
+    }
+    if (this.userWasSilentFor < PHRASE_END_SECONDS && silentFor >= PHRASE_END_SECONDS) beat.blink = true;
+  }
+
+  private maybeLookAway(): void {
+    if (this.random() >= LOOK_AWAY_CHANCE) return;
+    const [min, max] = LOOK_AWAY_SECONDS;
+    this.lookAway = {
+      x: this.random() < 0.5 ? -0.5 : 0.5,
+      y: 0.25,
+      until: this.time + min + this.random() * (max - min),
+    };
+  }
+
+  /** In a call the character looks at the user (straight out), apart from a glance away while it starts talking. */
+  private gaze(inCall: boolean, phase: CallPhase): Point | undefined {
+    if (!inCall || phase === "thinking") return undefined;
+    if (this.lookAway && this.time < this.lookAway.until && phase === "speaking") return this.lookAway;
+    return { x: 0, y: 0 };
+  }
+}

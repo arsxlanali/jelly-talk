@@ -52,6 +52,8 @@ export type CharacterLook = {
     blinkEvery: readonly [min: number, max: number];
     /** How high it hops when poked (0 = it doesn't). */
     hop: number;
+    /** Scales nods, bounces and stretches in conversation: bubbly characters move big, deadpan ones barely. */
+    energy: number;
   };
   /**
    * Still image for first paint and for devices without WebGL2: an SVG path in a 130 × 130 viewBox, framed like

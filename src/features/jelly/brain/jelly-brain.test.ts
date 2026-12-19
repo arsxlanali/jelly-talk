@@ -143,4 +143,61 @@ describe("JellyBrain", () => {
     b.setPointer({ x: -1.2, y: look.face.eyeY });
     expect(last(run(b, 1.5)).yaw).toBeLessThan(-0.2);
   });
+
+  describe("in a call", () => {
+    const inCall = () => {
+      const b = brain();
+      b.setInCall(true);
+      return b;
+    };
+
+    it("leans in and keeps eye contact while the user talks", () => {
+      const b = inCall();
+      b.setPointer({ x: 1.2, y: 0.8 }); // the pointer no longer steers the eyes in a call
+      b.setUserLevel(0.2);
+      const pose = last(run(b, 1));
+      expect(pose.lean).toBeGreaterThan(0.08);
+      expect(Math.abs(pose.lookX)).toBeLessThan(0.15);
+    });
+
+    it("starts thinking (eyes up and away) within a third of a second of the user stopping", () => {
+      const b = inCall();
+      b.setUserLevel(0.2);
+      run(b, 1);
+      b.setUserLevel(0);
+      run(b, 0.33);
+      // The gaze spring is still travelling; the direction is what shows the switch.
+      const pose = last(run(b, 0.25));
+      expect(pose.lookX).toBeGreaterThan(0.2);
+      expect(pose.lookY).toBeGreaterThan(0.2);
+    });
+
+    it("talks with its mouth and shuts it on a pause in its own speech", () => {
+      const b = inCall();
+      b.setVoiceLevel(0.2);
+      expect(last(run(b, 0.3)).mouthOpen).toBeGreaterThan(0.5);
+      b.setVoiceLevel(0);
+      expect(last(run(b, 0.4)).mouthOpen).toBeLessThan(0.05);
+    });
+
+    it("blinks at a conversational rate: between 15 and 35 a minute", () => {
+      const b = new JellyBrain(look, mulberry(7));
+      b.setInCall(true);
+      const poses = run(b, 60);
+      const blinks = poses.filter((pose, i) => pose.eyeOpen < 0.3 && (poses[i - 1]?.eyeOpen ?? 1) >= 0.3);
+      expect(blinks.length).toBeGreaterThanOrEqual(15);
+      expect(blinks.length).toBeLessThanOrEqual(35);
+    });
+  });
 });
+
+/** A small seeded random source, so the blink-rate test is repeatable. */
+function mulberry(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}

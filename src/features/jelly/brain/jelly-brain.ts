@@ -1,7 +1,9 @@
 import type { CharacterLook } from "../look";
 import type { Pose } from "../pose";
+import { CallBehaviour, type CallBeat } from "./call-behaviour";
 import { JellyDrag } from "./drag";
 import { expressions, type Expression, type Mood, type Reaction } from "./expressions";
+import { Blinker, Saccades } from "./eyes";
 import { spring, stepSpring, type Spring } from "./spring";
 
 /** Spring settings: [stiffness, damping]. Under-damped body springs give the jelly its overshoot. */
@@ -14,7 +16,6 @@ const TURN: readonly [number, number] = [45, 9];
 /** How far the body turns towards what it looks at, in radians at full gaze. */
 const MAX_TURN = 0.38;
 
-const BLINK_SECONDS = 0.11;
 const GIGGLE_SECONDS = 0.9;
 const STARTLED_SECONDS = 1.3;
 /** This many pokes within POKE_WINDOW seconds and the character gets startled instead of giggling. */
@@ -24,7 +25,7 @@ const POKE_WINDOW = 2;
 type Point = { x: number; y: number };
 
 /**
- * Turns what is happening (pointer, pokes, drags, mood, voice level) into a Pose every frame. Plain TypeScript with an
+ * Turns what is happening (pointer, pokes, drags, mood, and both voices in a call) into a Pose every frame. Plain TypeScript with an
  * injectable random source, so behaviour is unit-tested without a browser (ADR 0007).
  */
 export class JellyBrain {
@@ -33,8 +34,13 @@ export class JellyBrain {
   private reaction: { name: Reaction; until: number } | undefined;
   private pointer: Point | undefined;
   private glance: Point & { next: number } = { x: 0, y: 0, next: 0 };
-  private blink = { closedUntil: 0, next: 0 };
   private voiceLevel = 0;
+  private userLevel = 0;
+  private inCall = false;
+  private beat: CallBeat | undefined;
+  private readonly blinker: Blinker;
+  private readonly saccades: Saccades;
+  private readonly call: CallBehaviour;
   private calm = false;
   private pokeTimes: number[] = [];
   private dentAt: Point = { x: 0, y: 0 };
@@ -60,7 +66,9 @@ export class JellyBrain {
     private readonly look: CharacterLook,
     private readonly random: () => number = Math.random,
   ) {
-    this.blink.next = this.between(look.personality.blinkEvery);
+    this.blinker = new Blinker(look.personality.blinkEvery, random);
+    this.saccades = new Saccades(random);
+    this.call = new CallBehaviour(look.personality.energy, random);
   }
 
   setMood(mood: Mood): void {
@@ -72,9 +80,19 @@ export class JellyBrain {
     this.pointer = point;
   }
 
-  /** Loudness of the character's own voice, 0–1. Opens the mouth while it talks. */
+  /** Loudness (RMS) of the character's own voice as it plays: drives the mouth and the rhythm of its body. */
   setVoiceLevel(level: number): void {
     this.voiceLevel = Math.min(1, Math.max(0, level));
+  }
+
+  /** Loudness (RMS) of the user's microphone in a call: the character listens, nods and knows when to think. */
+  setUserLevel(level: number): void {
+    this.userLevel = Math.min(1, Math.max(0, level));
+  }
+
+  /** In a call the character keeps eye contact and follows the turns instead of the pointer. */
+  setInCall(inCall: boolean): void {
+    this.inCall = inCall;
   }
 
   /** Reduced motion: keep blinking and expressions, drop breathing, wobble, hops and squash. */
@@ -133,12 +151,27 @@ export class JellyBrain {
     const delta = Math.min(dt, 0.1);
     this.time += delta;
     if (this.reaction && this.time >= this.reaction.until) this.reaction = undefined;
-    const expression = expressions[this.drag.holding ? "stretched" : (this.reaction?.name ?? this.mood)];
+    const beat = this.call.step(delta, this.inCall, this.voiceLevel, this.userLevel);
+    this.beat = beat;
+    const expression = expressions[this.expressionName(beat)];
 
     this.drag.step(delta);
+    if (!this.calm) {
+      this.springs.lean.velocity += beat.nod;
+      this.springs.squash.velocity += beat.stretch;
+    }
+    if (beat.blink) this.blinker.request(this.time);
     this.stepBody(expression, delta);
     this.stepFace(expression, delta);
     return this.pose();
+  }
+
+  /** Being held beats a reaction, a reaction beats the call, and listening or thinking beat the mood. */
+  private expressionName(beat: CallBeat): Mood | Reaction {
+    if (this.drag.holding) return "stretched";
+    if (this.reaction) return this.reaction.name;
+    if (beat.phase === "listening" || beat.phase === "thinking") return beat.phase;
+    return this.mood;
   }
 
   private touches(point: Point): boolean {
@@ -155,7 +188,7 @@ export class JellyBrain {
     const [k, c] = BODY;
     const stiffness = k * personality.springiness;
     const breath = this.calm ? 0 : Math.sin((this.time * 2 * Math.PI) / personality.breathSeconds) * 0.018;
-    const talking = this.calm ? 0 : this.voiceLevel * 0.035;
+    const talking = this.calm ? 0 : (this.beat?.mouthOpen ?? 0) * 0.03;
 
     stepSpring(this.springs.squash, 1 + breath + talking, stiffness, c, dt);
     // Being pulled sideways tips the body towards the pull.
@@ -179,21 +212,26 @@ export class JellyBrain {
     stepSpring(this.springs.happy, expression.happy, k, c, dt);
     stepSpring(this.springs.smile, expression.smile, k, c, dt);
     stepSpring(this.springs.blush, expression.blush, k * 0.5, c, dt);
-    // The voice opens the mouth faster than an expression does, so speech reads as speech.
-    stepSpring(this.springs.mouth, Math.max(expression.mouthOpen, this.voiceLevel * 0.9), k * 3, c * 1.5, dt);
+    // The expression's own mouth; the voice is added in pose(), already smoothed by the speech envelope.
+    stepSpring(this.springs.mouth, expression.mouthOpen, k * 3, c * 1.5, dt);
   }
 
   private eyeTarget(expression: Expression): number {
-    if (this.time >= this.blink.next) {
-      this.blink.closedUntil = this.time + BLINK_SECONDS;
-      this.blink.next = this.time + this.between(this.look.personality.blinkEvery);
-    }
-    return this.time < this.blink.closedUntil ? 0 : expression.eyeOpen;
+    if (this.blinker.closed(this.time)) return 0;
+    return expression.eyeOpen + (this.beat?.eyeBoost ?? 0);
   }
 
-  /** Fixed gaze from the expression, else the pointer, else an idle glance that changes every few seconds. */
+  /** Where the eyes aim, plus tiny jumps so they never look frozen. */
   private gaze(expression: Expression): Point {
+    const aim = this.aim(expression);
+    const jitter = this.saccades.step(this.time);
+    return { x: aim.x + jitter.x, y: aim.y + jitter.y };
+  }
+
+  /** Fixed gaze from the expression, else the call, else the pointer, else an idle glance every few seconds. */
+  private aim(expression: Expression): Point {
     if (expression.gaze) return { x: expression.gaze[0], y: expression.gaze[1] };
+    if (this.beat?.gaze) return this.beat.gaze;
     if (this.pointer) {
       const clamp = (v: number) => Math.max(-1, Math.min(1, v));
       return { x: clamp(this.pointer.x / 1.4), y: clamp((this.pointer.y - this.look.face.eyeY) / 1.4) };
@@ -233,7 +271,7 @@ export class JellyBrain {
       lookX: s.lookX.value,
       lookY: s.lookY.value,
       happy: Math.min(1, Math.max(0, s.happy.value)),
-      mouthOpen: Math.max(0, s.mouth.value),
+      mouthOpen: Math.max(0, s.mouth.value, (this.beat?.mouthOpen ?? 0) * 0.95),
       smile: s.smile.value,
       blush: Math.max(0, s.blush.value),
     };
