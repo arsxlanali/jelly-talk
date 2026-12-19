@@ -199,3 +199,12 @@ The app is stateless and the audio bypasses our servers, so it scales with Verce
 bottlenecks, in order: Gemini cost per minute (swap the provider behind `VoiceProvider`, or move to a
 speech-to-text + model + text-to-speech pipeline), Postgres counters under heavy concurrency (move rate limits to
 Redis/Upstash), and the time feedback generation takes (move it to a queue if p95 goes over 10 s).
+
+## 12. Tooling for agents
+
+- `CLAUDE.md` + `.claude/rules/*` (path-scoped) guide the agent; `.claude/settings.json` permissions, the Bash
+  sandbox and `.claude/hooks/guard-bash.mjs` **enforce**.
+- Vendored skills: `frontend-design` (anthropics/skills, Apache-2.0), `web-design-guidelines`
+  (vercel-labs/agent-skills, MIT; rules pinned by SHA-256). Custom: `verify`, `new-slice`. Agents: `ui-reviewer`, `security-reviewer`.
+- MCP (`.mcp.json`): Playwright (pinned, isolated profile), Context7 (docs). The Supabase MCP is added
+  read-only with `project_ref` once the project exists, for the dev project only.
