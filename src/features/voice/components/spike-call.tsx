@@ -29,8 +29,8 @@ function Transcript({ lines, name }: { lines: TranscriptLine[]; name: string }) 
   return (
     <ol className="flex flex-col gap-3" aria-label="Transcript">
       {lines.map((line, index) => (
-        <li key={index} className="rounded-md bg-surface p-4 shadow-raised">
-          <p className="text-sm font-semibold text-ink-muted">{line.speaker === "user" ? "You" : name}</p>
+        <li key={index} className="rounded-md bg-world-card p-4">
+          <p className="text-sm font-semibold text-world-muted">{line.speaker === "user" ? "You" : name}</p>
           <p>{line.text}</p>
         </li>
       ))}
@@ -53,15 +53,15 @@ export function SpikeCall({ character, name }: { character: CharacterId; name: s
   return (
     <div className="flex flex-col gap-6">
       {inCall ? (
-        <button type="button" onClick={end} className={`${buttonClass} bg-ink text-white`}>
+        <button type="button" onClick={end} className={`${buttonClass} bg-world-ink text-world-tint`}>
           End call
         </button>
       ) : (
-        <button type="button" onClick={() => void start()} className={`${buttonClass} bg-pip text-ink`}>
+        <button type="button" onClick={() => void start()} className={`${buttonClass} jelly`}>
           Talk to {name}
         </button>
       )}
-      <p role="status" aria-live="polite" className="text-ink-muted">
+      <p role="status" aria-live="polite" className="text-world-muted">
         {statusText(status, name, secondsLeft)}
       </p>
       {failure && (
