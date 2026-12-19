@@ -47,10 +47,15 @@ Shared: `success #1A7A50` (corrected sentences), `danger #C2412D` (errors, text 
 
 ## 3. Typography
 
-- **Display: Titan One** (one weight, 400): headings, character names, jelly buttons. Short lines only; never body text.
-- **Body: Nunito** (variable): everything else. Its rounded terminals match the display face and stay readable for
-  learners. Both load through `next/font`. Chosen from the type board (`docs/design/type-board-*.jpg`) over Fredoka +
-  DM Sans (too close to SaaS) and Gluten + Outfit (odd letterforms are a cost for learners).
+- **Display: Fredoka** (variable weight 300–700 and width 75–125): headings, character names, jelly buttons. The
+  width axis lets type squash with the jelly (`font-stretch` on press and on headline entrances); never body text.
+- **Text: Atkinson Hyperlegible Next** (variable weight 200–800): captions, corrected sentences, UI and body. Built so
+  I/l/1, O/0 and rn/m cannot be confused, which matters most for learners reading their own fixes.
+- Both load through `next/font`. v2 (2026-12-19) replaced Titan One + Nunito after the call-UX research
+  (`docs/research/character-call-ux.md`): Titan One has one weight and fails at caption size, and the caption face
+  must put letter accuracy first. The pairing stays playful through the display face, not the reading face.
+- **Captions:** text face, 600 weight, `xl` on phone and `2xl` on desktop, at most two lines of about 42 characters.
+  The current word sits in a pill of the world `soft` colour; words the character stresses in capitals keep them.
 - Scale (major third, rem): `xs 0.75` · `sm 0.875` · `base 1` · `lg 1.25` · `xl 1.563` · `2xl 1.953` · `3xl 2.441` · `4xl 3.052`.
 - Line height 1.5 for body, 1.0–1.1 for display. Measure ≤ 70ch. `text-wrap: balance` on headings, `pretty` on paragraphs.
 - **Sentence case everywhere**, buttons included. Real typographic characters: `…`, curly quotes, `tabular-nums` for timers.

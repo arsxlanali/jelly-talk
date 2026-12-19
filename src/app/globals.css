@@ -43,8 +43,8 @@
   --color-world-rim: var(--world-rim);
   --color-world-on-fill: var(--world-on-fill);
 
-  --font-display: var(--font-titan-one), ui-rounded, system-ui, sans-serif;
-  --font-sans: var(--font-nunito), system-ui, sans-serif;
+  --font-display: var(--font-fredoka), ui-rounded, system-ui, sans-serif;
+  --font-sans: var(--font-atkinson), system-ui, sans-serif;
 }
 
 :root,
