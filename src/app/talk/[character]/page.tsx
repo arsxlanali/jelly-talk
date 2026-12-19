@@ -1,8 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { cast, characterIdSchema } from "@/features/characters/cast";
-import { Jelly } from "@/features/jelly/components/jelly";
-import { SpikeCall } from "@/features/voice/components/spike-call";
+import { TalkStage } from "./talk-stage";
 
 // Cache Components needs at least one known param; any other value is resolved at request time and 404s below.
 export function generateStaticParams() {
@@ -26,8 +25,7 @@ async function Talk({ params }: Pick<PageProps<"/talk/[character]">, "params">) 
   const { name, mode } = cast[parsed.data];
 
   return (
-    <>
-      <Jelly character={parsed.data} className="size-72 self-center" />
+    <TalkStage character={parsed.data} name={name}>
       <header className="flex flex-col gap-2">
         <p className="text-sm font-semibold text-world-muted">{mode}</p>
         <h1 className="font-display text-3xl">Talk to {name}</h1>
@@ -35,8 +33,7 @@ async function Talk({ params }: Pick<PageProps<"/talk/[character]">, "params">) 
           Voice test build. Use headphones or a quiet room, and speak when {name} asks.
         </p>
       </header>
-      <SpikeCall character={parsed.data} name={name} />
-    </>
+    </TalkStage>
   );
 }
 

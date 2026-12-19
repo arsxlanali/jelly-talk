@@ -22,6 +22,7 @@ const serverMessageSchema = z.object({
         })
         .optional(),
       inputTranscription: textSchema.optional(),
+      interimInputTranscription: textSchema.optional(),
       outputTranscription: textSchema.optional(),
       interrupted: z.boolean().optional(),
       turnComplete: z.boolean().optional(),
@@ -51,7 +52,20 @@ export function parseServerMessage(raw: string): ServerMessage | undefined {
 /** Durations arrive as protobuf JSON strings such as "12.5s". */
 const parseSeconds = (duration: string | undefined) => Number.parseFloat(duration ?? "0") || 0;
 
-function contentEvents(content: NonNullable<ServerMessage["serverContent"]>): VoiceEvent[] {
+type ServerContent = NonNullable<ServerMessage["serverContent"]>;
+
+function transcriptEvents(content: ServerContent): VoiceEvent[] {
+  const sources = [
+    { text: content.inputTranscription?.text, speaker: "user", interim: false },
+    { text: content.interimInputTranscription?.text, speaker: "user", interim: true },
+    { text: content.outputTranscription?.text, speaker: "character", interim: false },
+  ] as const;
+  return sources.flatMap(({ text, speaker, interim }): VoiceEvent[] =>
+    text ? [{ type: "transcript", speaker, text, ...(interim ? { interim } : {}) }] : [],
+  );
+}
+
+function contentEvents(content: ServerContent): VoiceEvent[] {
   const events: VoiceEvent[] = [];
   if (content.interrupted) events.push({ type: "interrupted" });
   for (const part of content.modelTurn?.parts ?? []) {
@@ -59,10 +73,7 @@ function contentEvents(content: NonNullable<ServerMessage["serverContent"]>): Vo
       events.push({ type: "audio", pcm: base64ToBytes(part.inlineData.data) });
     }
   }
-  const heard = content.inputTranscription?.text;
-  if (heard) events.push({ type: "transcript", speaker: "user", text: heard });
-  const said = content.outputTranscription?.text;
-  if (said) events.push({ type: "transcript", speaker: "character", text: said });
+  events.push(...transcriptEvents(content));
   if (content.turnComplete) events.push({ type: "turn_complete" });
   return events;
 }
@@ -89,13 +100,9 @@ export const setupMessage = (model: string) => JSON.stringify({ setup: { model: 
 export const audioMessage = (base64Pcm: string, mimeType: string) =>
   JSON.stringify({ realtimeInput: { audio: { data: base64Pcm, mimeType } } });
 
-/** A text turn that makes the character open the call; audio-only input would otherwise wait for the user. */
-export const openingMessage = () =>
-  JSON.stringify({
-    clientContent: {
-      turns: [
-        { role: "user", parts: [{ text: "The learner has just joined the call. Say hello and start." }] },
-      ],
-      turnComplete: true,
-    },
-  });
+/** A text turn from the app. The model answers it, so it is used to open the call and to ask for the wrap-up. */
+export const noteMessage = (text: string) =>
+  JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text }] }], turnComplete: true } });
+
+/** Audio-only input would otherwise wait for the user to speak first. */
+export const openingMessage = () => noteMessage("The learner has just joined the call. Say hello and start.");

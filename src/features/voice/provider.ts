@@ -27,7 +27,8 @@ export type CloseReason =
 
 export type VoiceEvent =
   | { type: "audio"; pcm: Uint8Array }
-  | { type: "transcript"; speaker: Speaker; text: string }
+  /** `interim`: a fast, provisional transcript of the user while they are still speaking. */
+  | { type: "transcript"; speaker: Speaker; text: string; interim?: boolean }
   /** The user talked over the character: drop any audio still queued. */
   | { type: "interrupted" }
   | { type: "turn_complete" }
@@ -39,6 +40,8 @@ export type VoiceEvent =
 export interface VoiceConnection {
   /** 16 kHz 16-bit little-endian mono PCM. */
   sendAudio(pcm: Uint8Array): void;
+  /** A short instruction from the app (not the user), e.g. "time is nearly up, wrap up". */
+  sendNote(text: string): void;
   close(): void;
 }
 

@@ -1,8 +1,7 @@
 "use client";
 
-import type { CharacterId } from "@/features/characters/cast";
 import type { TranscriptLine } from "../call-log";
-import { useLiveCall, type CallFailure, type CallStatus } from "../hooks/use-live-call";
+import type { CallFailure, CallStatus, LiveCall } from "../hooks/use-live-call";
 
 const failureCopy: Record<CallFailure, string> = {
   mic_denied: "Your microphone is blocked. Allow it for this site in your browser settings, then try again.",
@@ -47,8 +46,8 @@ const buttonClass =
  * Bare harness for the voice spike: proves mic → Gemini Live → speaker on real devices. The designed talk screen
  * (jelly, chips, timer ring) replaces it in the talk-screen slice.
  */
-export function SpikeCall({ character, name }: { character: CharacterId; name: string }) {
-  const { status, failure, lines, secondsLeft, start, end } = useLiveCall(character);
+export function SpikeCall({ call, name }: { call: LiveCall; name: string }) {
+  const { status, failure, lines, secondsLeft, start, end } = call;
   const inCall = status === "starting" || status === "live";
 
   return (

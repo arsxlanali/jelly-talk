@@ -12,10 +12,16 @@ import { JellyPoster } from "./jelly-poster";
 type Props = {
   character: CharacterId;
   mood?: Mood;
-  /** The character's own voice loudness (0–1), read every frame; opens the mouth while it talks. */
+  /** In a call: the character keeps eye contact and follows the turns. */
+  inCall?: boolean;
+  /** The character's own voice loudness (RMS 0–1) as it plays, read every frame: mouth and rhythm. */
   voiceLevel?: () => number;
+  /** The user's microphone loudness (RMS 0–1), read every frame: listening, nodding, thinking. */
+  userLevel?: () => number;
   className?: string;
 };
+
+type Levels = { voice: () => number; user: () => number };
 
 const silent = () => 0;
 
@@ -30,7 +36,7 @@ function mountJelly(
   canvas: HTMLCanvasElement,
   look: CharacterLook,
   brainRef: RefObject<JellyBrain | undefined>,
-  voiceRef: RefObject<() => number>,
+  levelsRef: RefObject<Levels>,
   onLive: () => void,
 ): () => void {
   const renderer = createJellyRenderer(canvas, look, backdropOf(canvas));
@@ -52,7 +58,8 @@ function mountJelly(
     canvas,
     renderer,
     brain,
-    voiceLevel: () => voiceRef.current(),
+    voiceLevel: () => levelsRef.current.voice(),
+    userLevel: () => levelsRef.current.user(),
     onFirstFrame: onLive,
   });
   return () => {
@@ -69,27 +76,38 @@ function mountJelly(
  * A living jelly character: 3D, breathing, blinking, turning to watch the pointer, squishy when poked (click, tap,
  * or Enter/Space), and stretchy when grabbed and pulled. Shows a still poster until the first WebGL frame, and keeps it where WebGL2 is missing.
  */
-export function Jelly({ character, mood = "neutral", voiceLevel = silent, className = "" }: Props) {
+export function Jelly({
+  character,
+  mood = "neutral",
+  inCall = false,
+  voiceLevel = silent,
+  userLevel = silent,
+  className = "",
+}: Props) {
   const { look, name } = cast[character];
   const posterId = useId();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const brainRef = useRef<JellyBrain>(undefined);
-  const voiceRef = useRef(voiceLevel);
+  const levelsRef = useRef<Levels>({ voice: voiceLevel, user: userLevel });
   const [live, setLive] = useState(false);
 
   useEffect(() => {
-    voiceRef.current = voiceLevel;
-  }, [voiceLevel]);
+    levelsRef.current = { voice: voiceLevel, user: userLevel };
+  }, [voiceLevel, userLevel]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    return mountJelly(canvas, look, brainRef, voiceRef, () => setLive(true));
+    return mountJelly(canvas, look, brainRef, levelsRef, () => setLive(true));
   }, [look]);
 
   useEffect(() => {
     brainRef.current?.setMood(mood);
   }, [mood]);
+
+  useEffect(() => {
+    brainRef.current?.setInCall(inCall);
+  }, [inCall]);
 
   const pointAt = (event: { clientX: number; clientY: number }) => {
     const canvas = canvasRef.current;

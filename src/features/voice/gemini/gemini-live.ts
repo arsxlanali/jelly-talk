@@ -1,6 +1,13 @@
 import { bytesToBase64, INPUT_MIME_TYPE } from "../audio/pcm";
 import type { CloseReason, VoiceConnection, VoiceProvider, VoiceSessionGrant } from "../provider";
-import { audioMessage, openingMessage, parseServerMessage, setupMessage, toVoiceEvents } from "./protocol";
+import {
+  audioMessage,
+  noteMessage,
+  openingMessage,
+  parseServerMessage,
+  setupMessage,
+  toVoiceEvents,
+} from "./protocol";
 
 const HOST = "wss://generativelanguage.googleapis.com";
 
@@ -33,6 +40,9 @@ export const geminiLiveProvider: VoiceProvider = {
         sendAudio: (pcm) => {
           if (socket.readyState === WebSocket.OPEN)
             socket.send(audioMessage(bytesToBase64(pcm), INPUT_MIME_TYPE));
+        },
+        sendNote: (text) => {
+          if (socket.readyState === WebSocket.OPEN) socket.send(noteMessage(text));
         },
         close: () => {
           closedByUs = true;
