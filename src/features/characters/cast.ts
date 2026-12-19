@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { CharacterLook } from "@/features/jelly/look";
 
 /**
  * The cast: single source of truth for who the characters are. Safe for the browser: the voice prompts live in
@@ -13,8 +14,34 @@ export type Character = {
   name: string;
   mode: string;
   tier: "free" | "plus";
+  look: CharacterLook;
+};
+
+/** Pip: a round drop of peach jelly, soft and bouncy. */
+const pipLook: CharacterLook = {
+  parts: [{ shape: "roundCone", at: [0, -0.2, 0], bottomRadius: 0.62, topRadius: 0.07, height: 1, blend: 0 }],
+  floorY: -0.82,
+  hitArea: { x: 0, y: -0.05, radiusX: 0.68, radiusY: 0.9 },
+  colors: {
+    light: "#ffc9ae",
+    base: "#ff9f7a",
+    deep: "#e2693f",
+    ink: "#4a1e12",
+    blush: "#f2704f",
+    mouth: "#8a2f1d",
+  },
+  face: { eyeSpacing: 0.2, eyeY: -0.1, eyeWidth: 0.072, eyeHeight: 0.1, mouthY: -0.33, mouthWidth: 0.15 },
+  personality: {
+    springiness: 1,
+    wobble: 1,
+    breathSeconds: 3.2,
+    blinkEvery: [2.2, 5.5],
+    hop: 1,
+    voicePitch: 1,
+  },
+  posterPath: "M60 16 C68 34 95 52 95 76 A35 35 0 0 1 25 76 C25 52 52 34 60 16 Z",
 };
 
 export const cast: Record<CharacterId, Character> = {
-  pip: { id: "pip", name: "Pip", mode: "Everyday conversation", tier: "free" },
+  pip: { id: "pip", name: "Pip", mode: "Everyday conversation", tier: "free", look: pipLook },
 };
