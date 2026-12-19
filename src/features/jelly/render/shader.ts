@@ -33,6 +33,7 @@ uniform float uDensity;              // how strongly the jelly absorbs light
 uniform vec4 uFace;                  // eye spacing, eye y, eye half-width, eye half-height
 uniform vec3 uFaceExtra;             // eye depth (z), mouth y, mouth half-width
 uniform mat3 uToBody;                // undoes tilt, lean and turn
+uniform vec2 uShift;                 // the whole body slid sideways or up (drag, knock)
 uniform vec4 uSquash;                // squash x, squash y, bounce, -
 uniform vec4 uMotion;                // wobble amount, wobble phase, -, -
 uniform vec4 uDent;                  // x, y, radius, depth
@@ -83,6 +84,7 @@ float sdPart(int i, vec3 p) {
 // A world point in the body's own space: undo the hop, turn and squash about the floor, then the wobble, the poke
 // dent and the pull of a drag. Shape and face both live here, so the face squashes, turns and stretches with the jelly.
 vec3 toBody(vec3 p) {
+  p.xy -= uShift;
   p.y -= uSquash.z + uFloor;
   p = uToBody * p;
   p.xz /= uSquash.x;
@@ -246,6 +248,7 @@ vec3 shadeEye(vec3 p, vec3 rd) {
 // Under the body: a soft shadow, with light focused through the jelly into a warm spot near its front (a caustic).
 vec4 floorUnder(vec2 world) {
   float lift = clamp(1.0 - uSquash.z * 2.5, 0.25, 1.0);
+  world.x -= uShift.x;
   float d = length((world - vec2(0.0, uFloor)) / vec2(0.6 * uSquash.x, 0.08));
   float shadow = (1.0 - smoothstep(0.2, 1.0, d)) * 0.26 * lift;
   vec2 fromSpot = (world - vec2(0.05, uFloor - 0.015)) / vec2(0.28, 0.045);

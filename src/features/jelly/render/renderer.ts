@@ -189,6 +189,7 @@ export function createJellyRenderer(
     },
     draw(pose) {
       gl.uniformMatrix3fv(at("uToBody"), true, toBodyMatrix(pose.tilt, pose.lean, pose.yaw));
+      gl.uniform2f(at("uShift"), pose.shiftX, Math.max(0, pose.shiftY) + Math.min(0, pose.shiftY) * 0.3);
       gl.uniform4f(at("uSquash"), pose.squashX, pose.squashY, pose.bounce, 0);
       gl.uniform4f(at("uMotion"), pose.wobbleAmount, pose.wobblePhase, 0, 0);
       gl.uniform4f(at("uDent"), pose.dentX, pose.dentY, pose.dentRadius, pose.dentDepth);

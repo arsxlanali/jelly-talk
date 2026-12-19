@@ -10,6 +10,9 @@ export type Pose = {
   tilt: number;
   lean: number;
   yaw: number;
+  /** Where the whole body has slid to (dragged, knocked by a hit), in body units. */
+  shiftX: number;
+  shiftY: number;
   /** Lift off the floor. */
   bounce: number;
   wobbleAmount: number;

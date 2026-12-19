@@ -35,7 +35,7 @@ describe("JellyBrain", () => {
   it("dents, squashes and giggles when poked, then recovers", () => {
     const b = brain();
     run(b, 1);
-    expect(b.poke(centre)).toBe(true);
+    expect(b.poke(centre)).toBe("poke");
     const reaction = run(b, 0.25);
     expect(Math.max(...reaction.map((p) => p.dentDepth))).toBeGreaterThan(0.05);
     expect(Math.min(...reaction.map((p) => p.squashY))).toBeLessThan(0.97);
@@ -48,7 +48,7 @@ describe("JellyBrain", () => {
 
   it("ignores a poke that misses the body", () => {
     const b = brain();
-    expect(b.poke({ x: 1.1, y: 1.1 })).toBe(false);
+    expect(b.poke({ x: 1.1, y: 1.1 })).toBeUndefined();
     expect(last(run(b, 0.3)).dentDepth).toBe(0);
   });
 
@@ -142,6 +142,46 @@ describe("JellyBrain", () => {
     expect(last(run(b, 1.5)).yaw).toBeGreaterThan(0.2);
     b.setPointer({ x: -1.2, y: look.face.eyeY });
     expect(last(run(b, 1.5)).yaw).toBeLessThan(-0.2);
+  });
+
+  it("takes a fast poke as a hit: knocked sideways, eyes squeezed shut, then a glare", () => {
+    const b = brain();
+    run(b, 0.5);
+    expect(b.poke(centre, 1, { x: 1, y: 0 })).toBe("hit");
+    const hit = run(b, 0.3);
+    expect(Math.max(...hit.map((p) => p.shiftX))).toBeGreaterThan(0.08);
+    expect(Math.min(...hit.map((p) => p.eyeOpen))).toBeLessThan(0.15);
+    const glare = last(run(b, 0.6));
+    expect(glare.eyeOpen).toBeLessThan(0.7);
+    expect(glare.smile).toBeLessThan(0);
+    expect(Math.abs(last(run(b, 3)).shiftX)).toBeLessThan(0.02);
+  });
+
+  it("reports a pester after many pokes in a row", () => {
+    const b = brain();
+    const reactions = [0, 1, 2, 3].map(() => {
+      run(b, 0.2);
+      return b.poke(centre);
+    });
+    expect(reactions).toEqual(["poke", "poke", "poke", "pester"]);
+  });
+
+  it("slides the whole body with a drag, lagging behind the grabbed spot", () => {
+    const b = brain();
+    b.grab(centre);
+    b.pull({ x: centre.x + 0.4, y: centre.y });
+    const pose = last(run(b, 0.6));
+    expect(pose.shiftX).toBeGreaterThan(0.05);
+    expect(pose.shiftX).toBeLessThan(pose.pullX);
+    expect(b.release()).toBe("stretch");
+  });
+
+  it("squashes under a pinch and pops back after, reporting the pinch", () => {
+    const b = brain();
+    b.pinch(0.6);
+    expect(last(run(b, 0.4)).squashY).toBeLessThan(0.7);
+    expect(b.pinch(undefined)).toBe("pinch");
+    expect(last(run(b, 2)).squashY).toBeGreaterThan(0.95);
   });
 
   describe("in a call", () => {

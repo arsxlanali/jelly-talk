@@ -2,7 +2,7 @@
 export type Mood = "neutral" | "happy" | "listening" | "thinking" | "surprised" | "encouraging";
 
 /** Short reactions the brain plays over the mood (a poke, too many pokes), and the face it pulls while held. */
-export type Reaction = "giggle" | "startled" | "stretched";
+export type Reaction = "giggle" | "startled" | "stretched" | "ouch" | "annoyed" | "squished";
 
 /** Targets the face and body springs move towards. */
 export type Expression = {
@@ -36,5 +36,18 @@ export const expressions: Record<Mood | Reaction, Expression> = {
   encouraging: { smile: 0.8, happy: 0.6, eyeOpen: 1.05, mouthOpen: 0.1, blush: 0.55, tilt: 0.18, lean: 0.12 },
   giggle: { smile: 1, happy: 1, eyeOpen: 1, mouthOpen: 0.38, blush: 0.9, tilt: 0, lean: 0 },
   startled: { smile: -0.25, happy: 0, eyeOpen: 1.4, mouthOpen: 0.3, blush: 0.5, tilt: 0, lean: -0.12 },
+  // A hard hit: eyes squeezed shut, then a glare straight at whoever did it (a double take, Maximus-style).
+  ouch: { smile: -0.45, happy: 0, eyeOpen: 0.04, mouthOpen: 0.4, blush: 0.95, tilt: 0, lean: -0.18 },
+  annoyed: {
+    smile: -0.35,
+    happy: 0,
+    eyeOpen: 0.5,
+    mouthOpen: 0,
+    blush: 0.65,
+    tilt: -0.1,
+    lean: 0.08,
+    gaze: [0, 0],
+  },
+  squished: { smile: 0.4, happy: 0.85, eyeOpen: 0.3, mouthOpen: 0.25, blush: 1, tilt: 0, lean: 0 },
   stretched: { smile: 0.2, happy: 0, eyeOpen: 1.25, mouthOpen: 0.22, blush: 0.6, tilt: 0, lean: 0 },
 };

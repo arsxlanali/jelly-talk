@@ -24,6 +24,17 @@ const POKE_WINDOW = 2;
 
 type Point = { x: number; y: number };
 
+/** What a touch did, so the page can answer it (a quip, a voice clip, or a line in the call). */
+export type TouchReaction = "poke" | "hit" | "pester" | "stretch" | "tear" | "pinch";
+
+/** A poke this strong (0–1, from how fast the pointer was moving) is a hit. */
+const HIT_STRENGTH = 0.5;
+const OUCH_SECONDS = 0.45;
+const ANNOYED_SECONDS = 1.6;
+/** The whole body slides with the drag, heavier than the grabbed spot, so it lags and wobbles. */
+const SHIFT: readonly [number, number] = [70, 8];
+const SHIFT_FOLLOW = 0.45;
+
 /**
  * Turns what is happening (pointer, pokes, drags, mood, and both voices in a call) into a Pose every frame. Plain TypeScript with an
  * injectable random source, so behaviour is unit-tested without a browser (ADR 0007).
@@ -31,7 +42,8 @@ type Point = { x: number; y: number };
 export class JellyBrain {
   private time = 0;
   private mood: Mood = "neutral";
-  private reaction: { name: Reaction; until: number } | undefined;
+  private reaction: { name: Reaction; until: number; then?: Reaction } | undefined;
+  private pinchScale: number | undefined;
   private pointer: Point | undefined;
   private glance: Point & { next: number } = { x: 0, y: 0, next: 0 };
   private voiceLevel = 0;
@@ -51,6 +63,8 @@ export class JellyBrain {
     tilt: spring(0),
     lean: spring(0),
     yaw: spring(0),
+    shiftX: spring(0),
+    shiftY: spring(0),
     bounce: spring(0),
     dent: spring(0),
     eyeOpen: spring(1),
@@ -116,48 +130,62 @@ export class JellyBrain {
   }
 
   /** The pointer moved while holding: the grabbed spot stretches after it, and a hard pull tears a piece off. */
-  pull(point: Point): void {
-    if (!this.drag.move(point)) return;
+  pull(point: Point): TouchReaction | undefined {
+    if (!this.drag.move(point)) return undefined;
     this.react("startled", STARTLED_SECONDS);
-    if (this.calm) return;
+    if (this.calm) return "tear";
     this.wobble.amount = Math.max(this.wobble.amount, 0.06 * this.look.personality.wobble);
     this.springs.squash.velocity -= 1.5;
+    return "tear";
   }
 
-  /** Pointer up after holding: the jelly springs back and giggles. */
-  release(): void {
-    if (!this.drag.holding) return;
+  /** Pointer up after holding: the jelly springs back and giggles. Reports a stretch when it was really pulled. */
+  release(): TouchReaction | undefined {
+    if (!this.drag.holding) return undefined;
     const { pullX, pullY } = this.drag.values();
     this.drag.release();
-    if (Math.hypot(pullX, pullY) < 0.05) return;
+    if (Math.hypot(pullX, pullY) < 0.05) return undefined;
     this.react("giggle", GIGGLE_SECONDS);
     if (!this.calm) this.wobble.amount = Math.max(this.wobble.amount, 0.03 * this.look.personality.wobble);
+    return Math.hypot(pullX, pullY) > 0.15 ? "stretch" : undefined;
   }
 
-  /** A poke at a point in body units. Returns false (and does nothing) when it misses the body. */
-  poke(point: Point): boolean {
-    if (!this.touches(point)) return false;
+  /**
+   * Two fingers on the body: `scale` is their distance now over their distance at the start. Pinching in squashes,
+   * spreading stretches. `undefined` lets go; reports a pinch when it was a real one.
+   */
+  pinch(scale: number | undefined): TouchReaction | undefined {
+    const was = this.pinchScale;
+    this.pinchScale = scale === undefined ? undefined : Math.min(1.35, Math.max(0.55, scale));
+    if (this.pinchScale !== undefined || was === undefined) return undefined;
+    this.react("giggle", GIGGLE_SECONDS);
+    if (!this.calm) this.wobble.amount = Math.max(this.wobble.amount, 0.07 * this.look.personality.wobble);
+    return Math.abs(was - 1) > 0.1 ? "pinch" : undefined;
+  }
 
+  /**
+   * A poke at a point in body units. `strength` (0–1) is how fast the pointer came in, `direction` where it was
+   * going: a fast one is a hit that knocks the body away and gets an "ouch", then a glare. Undefined on a miss.
+   */
+  poke(point: Point, strength = 0, direction: Point = { x: 0, y: 0 }): TouchReaction | undefined {
+    if (!this.touches(point)) return undefined;
     this.pokeTimes = [...this.pokeTimes.filter((t) => this.time - t < POKE_WINDOW), this.time];
-    const startled = this.pokeTimes.length >= POKES_TO_STARTLE;
-    this.react(startled ? "startled" : "giggle", startled ? STARTLED_SECONDS : GIGGLE_SECONDS);
+    const hit = strength >= HIT_STRENGTH;
+    const pester = !hit && this.pokeTimes.length >= POKES_TO_STARTLE;
+    if (hit) this.react("ouch", OUCH_SECONDS, "annoyed");
+    else this.react(pester ? "startled" : "giggle", pester ? STARTLED_SECONDS : GIGGLE_SECONDS);
 
     this.dentAt = point;
-    this.springs.dent.velocity += this.calm ? 0.6 : 2.4;
-    if (this.calm) return true;
-    const { hop, wobble } = this.look.personality;
-    this.springs.squash.velocity -= 2.6 * hop;
-    this.springs.bounce.velocity += 1.1 * hop;
-    this.springs.tilt.velocity -= point.x * 1.8;
-    this.wobble.amount = Math.max(this.wobble.amount, 0.045 * wobble);
-    return true;
+    this.springs.dent.velocity += this.calm ? 0.6 : 2.4 + 2.5 * strength;
+    if (!this.calm) this.knock(point, strength, direction);
+    return hit ? "hit" : pester ? "pester" : "poke";
   }
 
   /** Advances by `dt` seconds and returns the pose to draw. */
   step(dt: number): Pose {
     const delta = Math.min(dt, 0.1);
     this.time += delta;
-    if (this.reaction && this.time >= this.reaction.until) this.reaction = undefined;
+    if (this.reaction && this.time >= this.reaction.until) this.endReaction();
     const beat = this.call.step(delta, this.inCall, this.voiceLevel, this.userLevel);
     this.beat = beat;
     const expression = expressions[this.expressionName(beat)];
@@ -176,6 +204,7 @@ export class JellyBrain {
 
   /** Being held beats a reaction, a reaction beats the call, and listening or thinking beat the mood. */
   private expressionName(beat: CallBeat): Mood | Reaction {
+    if (this.pinchScale !== undefined) return this.pinchScale < 0.92 ? "squished" : "stretched";
     if (this.drag.holding) return "stretched";
     if (this.reaction) return this.reaction.name;
     if (beat.phase === "listening" || beat.phase === "thinking") return beat.phase;
@@ -187,8 +216,25 @@ export class JellyBrain {
     return ((point.x - x) / radiusX) ** 2 + ((point.y - y) / radiusY) ** 2 <= 1;
   }
 
-  private react(name: Reaction, seconds: number): void {
-    this.reaction = { name, until: this.time + seconds };
+  /** The body's response to a poke: squash, hop and tilt, and for a hit, a shove away from the blow. */
+  private knock(point: Point, strength: number, direction: Point): void {
+    const { hop, wobble } = this.look.personality;
+    this.springs.squash.velocity -= (2.6 + 3 * strength) * hop;
+    this.springs.bounce.velocity += (1.1 + 0.8 * strength) * hop;
+    this.springs.tilt.velocity -= point.x * 1.8 + direction.x * 3 * strength;
+    this.springs.shiftX.velocity += direction.x * 2.4 * strength;
+    this.springs.shiftY.velocity += direction.y * 1.2 * strength;
+    this.wobble.amount = Math.max(this.wobble.amount, (0.045 + 0.06 * strength) * wobble);
+  }
+
+  /** Plays a reaction; `then` follows it for ANNOYED_SECONDS (an "ouch" becomes a glare). */
+  private react(name: Reaction, seconds: number, then?: Reaction): void {
+    this.reaction = { name, until: this.time + seconds, then };
+  }
+
+  private endReaction(): void {
+    const next = this.reaction?.then;
+    this.reaction = next ? { name: next, until: this.time + ANNOYED_SECONDS } : undefined;
   }
 
   private stepBody(expression: Expression, dt: number): void {
@@ -198,7 +244,12 @@ export class JellyBrain {
     const breath = this.calm ? 0 : Math.sin((this.time * 2 * Math.PI) / personality.breathSeconds) * 0.018;
     const talking = this.calm ? 0 : (this.beat?.mouthOpen ?? 0) * 0.06;
 
-    stepSpring(this.springs.squash, 1 + breath + talking, stiffness, c, dt);
+    if (this.pinchScale !== undefined) stepSpring(this.springs.squash, this.pinchScale, 300, 26, dt);
+    else stepSpring(this.springs.squash, 1 + breath + talking, stiffness, c, dt);
+    const { pullX: followX, pullY: followY } = this.drag.values();
+    const held = this.drag.holding ? SHIFT_FOLLOW : 0;
+    stepSpring(this.springs.shiftX, followX * held, SHIFT[0], SHIFT[1], dt);
+    stepSpring(this.springs.shiftY, followY * held, SHIFT[0], SHIFT[1], dt);
     // Being pulled sideways tips the body towards the pull.
     const pulled = this.drag.values().pullX;
     stepSpring(this.springs.tilt, expression.tilt - pulled * 0.35, stiffness * 0.5, c + 3, dt);
@@ -267,6 +318,8 @@ export class JellyBrain {
       tilt: s.tilt.value,
       lean: s.lean.value,
       yaw: s.yaw.value,
+      shiftX: s.shiftX.value,
+      shiftY: s.shiftY.value,
       bounce: Math.max(0, s.bounce.value),
       wobbleAmount: this.wobble.amount,
       wobblePhase: this.wobble.phase,
