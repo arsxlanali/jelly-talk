@@ -58,3 +58,11 @@ export function base64ToBytes(base64: string): Uint8Array {
   const binary = atob(base64);
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
+
+/** Root-mean-square level of a frame, 0 (silence) to 1 (full scale). Drives speech detection and the jelly mouth. */
+export function rms(samples: Float32Array): number {
+  if (samples.length === 0) return 0;
+  let sum = 0;
+  for (const sample of samples) sum += sample * sample;
+  return Math.sqrt(sum / samples.length);
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { base64ToBytes, bytesToBase64, decodePcm16, downsample, encodePcm16 } from "./pcm";
+import { base64ToBytes, bytesToBase64, decodePcm16, downsample, encodePcm16, rms } from "./pcm";
 
 describe("downsample", () => {
   it("averages each window for an integer ratio (48 kHz to 16 kHz)", () => {
@@ -44,5 +44,13 @@ describe("base64", () => {
   it("round-trips arbitrary bytes", () => {
     const bytes = Uint8Array.from([0, 1, 127, 128, 255]);
     expect(Array.from(base64ToBytes(bytesToBase64(bytes)))).toEqual(Array.from(bytes));
+  });
+});
+
+describe("rms", () => {
+  it("is 0 for silence and an empty frame, and the amplitude for a square wave", () => {
+    expect(rms(new Float32Array(0))).toBe(0);
+    expect(rms(new Float32Array(4))).toBe(0);
+    expect(rms(Float32Array.from([0.5, -0.5, 0.5, -0.5]))).toBeCloseTo(0.5, 6);
   });
 });
