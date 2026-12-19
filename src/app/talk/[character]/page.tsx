@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { cast, characterIdSchema } from "@/features/characters/cast";
+import { Jelly } from "@/features/jelly/components/jelly";
 import { SpikeCall } from "@/features/voice/components/spike-call";
 
 // Cache Components needs at least one known param; any other value is resolved at request time and 404s below.
@@ -26,6 +27,7 @@ async function Talk({ params }: Pick<PageProps<"/talk/[character]">, "params">) 
 
   return (
     <>
+      <Jelly character={parsed.data} className="size-72 self-center" />
       <header className="flex flex-col gap-2">
         <p className="text-sm font-semibold text-world-muted">{mode}</p>
         <h1 className="font-display text-3xl">Talk to {name}</h1>

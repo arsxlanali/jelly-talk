@@ -51,3 +51,20 @@ test.describe("with a working microphone", () => {
     await expect(page.getByRole("button", { name: "Talk to Pip" })).toBeVisible();
   });
 });
+
+test("Pip can be poked by pointer and keyboard without any console errors", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.goto("/talk/pip");
+  const pip = page.getByRole("button", { name: "Poke Pip" });
+  await expect(pip).toBeVisible();
+  await pip.click();
+  await pip.focus();
+  await page.keyboard.press("Enter");
+
+  expect(errors).toEqual([]);
+});
