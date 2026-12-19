@@ -13,7 +13,8 @@ const NOTE_EVERY_SECONDS = 8;
  * gets its answer, even right after the poke that started it.
  */
 const LINE_EVERY_SECONDS = 1.4;
-const BUBBLE_SECONDS = 2.4;
+/** Long enough for the longest clip, so the words stay up while they are being said. */
+const BUBBLE_SECONDS = 3.5;
 
 type Options = {
   character: CharacterId;
