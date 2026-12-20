@@ -1,11 +1,19 @@
 "use client";
 
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import type { JellyBrain, TouchReaction } from "../brain/jelly-brain";
-import { screenToBody } from "../render/frame-loop";
-import { VIEW_HALF } from "../render/shader";
 
 type Point = { x: number; y: number };
+
+/**
+ * What a touch landed on: the character's brain, how to turn a screen point into its body units (kept for the whole
+ * gesture, so a drag keeps pulling the same character), and how many body units a screen pixel is.
+ */
+export type TouchTarget = {
+  brain: JellyBrain;
+  at: (clientX: number, clientY: number) => Point;
+  unitsPerPixel: number;
+};
 type Sample = { t: number; x: number; y: number };
 
 /** Pointer speed (body units per second) below which a touch is gentle, and above which it is a full hit. */
@@ -35,12 +43,12 @@ function velocityOf(samples: Sample[], unitsPerPixel: number): { speed: number; 
  * stretch, two fingers to pinch. Every outcome is reported through `onReaction`, so the page can answer it.
  */
 export function useJellyTouch(
-  brainRef: RefObject<JellyBrain | undefined>,
-  canvasRef: RefObject<HTMLCanvasElement | null>,
+  find: (clientX: number, clientY: number) => TouchTarget | undefined,
   onReaction: (reaction: TouchReaction) => void,
 ) {
   const samples = useRef<Sample[]>([]);
   const pointers = useRef(new Map<number, Point>());
+  const target = useRef<TouchTarget | undefined>(undefined);
   const press = useRef<{ at: Point; startedAt: number } | undefined>(undefined);
   const pinchFrom = useRef<number | undefined>(undefined);
   const report = (reaction: TouchReaction | undefined) => reaction && onReaction(reaction);
@@ -58,12 +66,8 @@ export function useJellyTouch(
     return () => window.removeEventListener("pointermove", track);
   }, []);
 
-  const unitsPerPixel = () => {
-    const height = canvasRef.current?.getBoundingClientRect().height ?? 0;
-    return height > 0 ? (2 * VIEW_HALF) / height : 0;
-  };
   const bodyPoint = (event: { clientX: number; clientY: number }) =>
-    canvasRef.current ? screenToBody(canvasRef.current, event.clientX, event.clientY) : undefined;
+    target.current?.at(event.clientX, event.clientY);
   const spread = () => {
     const [a, b] = [...pointers.current.values()];
     return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
@@ -75,9 +79,12 @@ export function useJellyTouch(
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
-    const brain = brainRef.current;
-    const point = bodyPoint(event);
-    if (!brain || !point) return;
+    // A second finger pinches whoever the first one is holding.
+    const found = pointers.current.size === 0 ? find(event.clientX, event.clientY) : target.current;
+    if (!found) return;
+    target.current = found;
+    const { brain } = found;
+    const point = found.at(event.clientX, event.clientY);
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     event.currentTarget.setPointerCapture(event.pointerId);
     if (pointers.current.size === 2) {
@@ -85,13 +92,13 @@ export function useJellyTouch(
       pinchFrom.current = spread();
       return;
     }
-    const { speed, direction } = velocityOf(samples.current, unitsPerPixel());
+    const { speed, direction } = velocityOf(samples.current, found.unitsPerPixel);
     report(brain.poke(point, strengthOf(speed), direction));
     if (brain.grab(point)) press.current = { at: point, startedAt: performance.now() };
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
-    const brain = brainRef.current;
+    const brain = target.current?.brain;
     if (!brain || !pointers.current.has(event.pointerId)) return;
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pinchFrom.current) {
@@ -103,9 +110,11 @@ export function useJellyTouch(
   };
 
   const onPointerEnd = (event: ReactPointerEvent<HTMLElement>) => {
-    const brain = brainRef.current;
+    const found = target.current;
+    const brain = found?.brain;
     pointers.current.delete(event.pointerId);
-    if (!brain) return;
+    if (pointers.current.size === 0) target.current = undefined;
+    if (!found || !brain) return;
     if (pinchFrom.current) {
       if (pointers.current.size < 2) {
         pinchFrom.current = undefined;
@@ -114,7 +123,7 @@ export function useJellyTouch(
       return;
     }
     const stretch = brain.release();
-    const slap = slapOf(press.current, velocityOf(samples.current, unitsPerPixel()));
+    const slap = slapOf(press.current, velocityOf(samples.current, found.unitsPerPixel));
     press.current = undefined;
     report(slap ? brain.poke(slap.at, slap.strength, slap.direction) : stretch);
   };

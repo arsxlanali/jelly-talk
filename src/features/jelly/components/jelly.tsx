@@ -122,7 +122,16 @@ export function Jelly({
     brainRef.current?.setInCall(inCall);
   }, [inCall]);
 
-  const touch = useJellyTouch(brainRef, canvasRef, onReaction);
+  const touch = useJellyTouch(() => {
+    const [brain, canvas] = [brainRef.current, canvasRef.current];
+    if (!brain || !canvas) return undefined;
+    const height = canvas.getBoundingClientRect().height;
+    return {
+      brain,
+      at: (x, y) => screenToBody(canvas, x, y),
+      unitsPerPixel: height > 0 ? (2 * VIEW_HALF) / height : 0,
+    };
+  }, onReaction);
 
   return (
     <button
