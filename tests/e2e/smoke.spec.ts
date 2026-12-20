@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("a stranger lands on Pip, scrolls past the Plus cast and the prices, and gets to the call in one tap", async ({
   page,

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("the talk page for Pip loads, and an unknown character shows the not-found page", async ({ page }) => {
   const response = await page.goto("/talk/pip");
