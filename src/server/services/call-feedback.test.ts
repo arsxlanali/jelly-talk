@@ -53,7 +53,13 @@ function deps(
   };
 }
 
-const finish = { sessionId: "s-1", userId: "u-1", requestId: "r-1", transcript: [enoughWords] };
+const finish = {
+  sessionId: "s-1",
+  userId: "u-1",
+  requestId: "r-1",
+  transcript: [enoughWords],
+  fullReport: false,
+};
 
 describe("finishCall", () => {
   it("writes feedback once, adds the counted fillers, and adds the model's cost to today's spend", async () => {
@@ -70,6 +76,12 @@ describe("finishCall", () => {
         feedback: { ...modelFeedback, fillers: [{ word: "um", count: 1 }], report: null },
       },
     });
+  });
+
+  it("returns the full report to Plus", async () => {
+    const d = deps({ ok: true, transcript: [enoughWords], characterId: "pip" });
+    const result = await finishCall({ ...finish, fullReport: true }, d);
+    expect(result).toMatchObject({ ok: true, result: { feedback: { report: modelFeedback.report } } });
   });
 
   it(`skips the model when the learner said under ${MIN_LEARNER_WORDS} words`, async () => {
@@ -111,6 +123,6 @@ describe("getCallResult", () => {
   it("says not found for a call that isn't the visitor's", async () => {
     const read = vi.fn(() => Promise.resolve({ ok: true as const, row: undefined }));
     const d = { ...deps({ ok: false, reason: "not_claimable" }), read };
-    expect(await getCallResult("s-1", "someone-else", d)).toEqual({ ok: false, reason: "not_found" });
+    expect(await getCallResult("s-1", "someone-else", false, d)).toEqual({ ok: false, reason: "not_found" });
   });
 });

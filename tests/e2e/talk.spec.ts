@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("the talk page for Pip loads, and an unknown character shows the not-found page", async ({ page }) => {
   const response = await page.goto("/talk/pip");
@@ -84,7 +84,7 @@ test.describe("with a working microphone", () => {
 
     await expect(page.getByRole("alert").filter({ hasText: "today's free call used" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "See Plus" })).toHaveAttribute("href", "/#start");
+    await expect(page.getByRole("link", { name: "See Plus" })).toHaveAttribute("href", "/plus?from=cap");
   });
 });
 

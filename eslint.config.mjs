@@ -64,6 +64,8 @@ const eslintConfig = defineConfig([
     "src/server/db/types.ts",
     "playwright-report/**",
     "test-results/**",
+    // The Vercel CLI's local link and pulled env: not source, and may hold secrets.
+    ".vercel/**",
   ]),
 ]);
 

@@ -4,7 +4,13 @@ import { clientIp, hashIp, IP_CALLS_PER_DAY, startVoiceCall, WORST_USD_PER_MINUT
 import type { VoiceSession } from "./voice-session";
 
 const now = new Date("2026-12-20T12:00:00.000Z");
-const caller = { character: "pip", userId: "user-1", ip: "203.0.113.7", requestId: "req-1" } as const;
+const caller = {
+  character: "pip",
+  userId: "user-1",
+  plan: "free",
+  ip: "203.0.113.7",
+  requestId: "req-1",
+} as const;
 const minted: VoiceSession = {
   ok: true,
   token: "auth_tokens/abc",
@@ -69,6 +75,16 @@ describe("startVoiceCall", () => {
       usdPerSecond: WORST_USD_PER_MINUTE / 60,
       ceilingUsd: 5,
     });
+  });
+
+  it("asks for a longer call and half an hour a day on Plus", async () => {
+    const d = deps({ ok: true, seconds: 600, usd: 1 });
+    await startVoiceCall({ ...caller, plan: "plus" }, d, now);
+    expect(d.reserve).toHaveBeenCalledWith(
+      "user-1",
+      expect.any(String),
+      expect.objectContaining({ wantSeconds: 600, userCapSeconds: 1800, ipCapCalls: 40 }),
+    );
   });
 
   it("mints a token for exactly the seconds the database granted", async () => {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { planOf } from "@/server/services/entitlements";
 import { finishCall } from "@/server/services/call-feedback";
 import { signedInVisitor } from "@/server/services/visitor";
 
@@ -32,6 +33,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/sessions/[i
     userId: visitor.userId,
     transcript: parsed.data.transcript,
     requestId,
+    fullReport: (await planOf(visitor.userId)) === "plus",
   });
   return finished.ok
     ? json(finished.result, 200)

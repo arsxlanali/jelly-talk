@@ -11,6 +11,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { usePlan } from "@/features/billing/hooks/use-plan";
 import { cast, castIds, lockedIds, type CastId } from "@/features/characters/cast";
 import { JellyStage, LockGlyph } from "@/features/jelly/components/jelly-stage";
 import { SpeechBubble } from "@/features/jelly/components/speech-bubble";
@@ -89,7 +90,15 @@ function useRollCall(scene: { beat: Beat; spotlight: CastId | undefined }) {
   return { beat, spotlight, choose };
 }
 
-const SpotlightContext = createContext<{ lit: CastId | undefined; choose: (id: CastId) => void }>({
+/** Nobody locked: a Plus visitor. One array, so the stage sees the same value every render. */
+const noneLocked: readonly CastId[] = [];
+
+const SpotlightContext = createContext<{
+  lit: CastId | undefined;
+  choose: (id: CastId) => void;
+  plus: boolean;
+}>({
+  plus: false,
   lit: undefined,
   choose: () => undefined,
 });
@@ -99,7 +108,7 @@ const SpotlightContext = createContext<{ lit: CastId | undefined; choose: (id: C
  * practises. Solid to the cast, like every card.
  */
 export function RollCall() {
-  const { lit, choose } = useContext(SpotlightContext);
+  const { lit, choose, plus } = useContext(SpotlightContext);
   const shown = cast[lit ?? "pip"];
   return (
     <div
@@ -118,7 +127,7 @@ export function RollCall() {
                 className={buttonClass({ kind: on ? "jelly" : "quiet", size: "sm" })}
               >
                 {cast[id].name}
-                {cast[id].tier === "plus" && <LockGlyph className="hidden size-3.5 md:block" />}
+                {cast[id].tier === "plus" && !plus && <LockGlyph className="hidden size-3.5 md:block" />}
               </button>
             </li>
           );
@@ -213,6 +222,7 @@ export function LandingStory({ children }: { children: ReactNode }) {
   const story = useRef<HTMLDivElement>(null);
   const { beat, spotlight, choose } = useRollCall(useActiveScene(story));
   const touch = useTouchAnswers({ character: "pip", inCall: false, sendNote: noCall });
+  const plus = usePlan().plan === "plus";
   return (
     <div
       ref={story}
@@ -223,7 +233,7 @@ export function LandingStory({ children }: { children: ReactNode }) {
       <JellyStage
         beat={beat}
         spotlight={spotlight}
-        locked={lockedIds}
+        locked={plus ? noneLocked : lockedIds}
         onSelect={choose}
         aroundStar={<SpeechBubble bubble={touch.bubble} />}
         onReaction={(reaction, who) => {
@@ -231,7 +241,7 @@ export function LandingStory({ children }: { children: ReactNode }) {
         }}
       />
       <StoryNav world={beat.world} soundOn={touch.soundOn} onSound={touch.toggleSound} />
-      <SpotlightContext value={{ lit: spotlight, choose }}>
+      <SpotlightContext value={{ lit: spotlight, choose, plus }}>
         {/* Click-through like each chapter: only the text takes touches, so the cast behind can be poked. */}
         <main className="pointer-events-none relative z-10">{children}</main>
       </SpotlightContext>

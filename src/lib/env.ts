@@ -53,8 +53,6 @@ export const supabaseEnvSchema = z.object({
 export const stripeEnvSchema = z.object({
   STRIPE_SECRET_KEY: z.string().startsWith("sk_"),
   STRIPE_WEBHOOK_SECRET: z.string().startsWith("whsec_"),
-  STRIPE_PRICE_PLUS_MONTHLY: z.string().startsWith("price_"),
-  STRIPE_PRICE_PLUS_YEARLY: z.string().startsWith("price_"),
 });
 
 export const guardEnvSchema = z.object({

@@ -3,6 +3,7 @@ import { characterIdSchema } from "@/features/characters/cast";
 import { voiceSwitch } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { clientIp, startVoiceCall, type CallStart } from "@/server/services/voice-call";
+import { planOf } from "@/server/services/entitlements";
 import { currentVisitor } from "@/server/services/visitor";
 
 const bodySchema = z.object({ character: characterIdSchema });
@@ -15,6 +16,7 @@ type Refused = Extract<CallStart, { ok: false }>["reason"];
 const statusOf: Record<Refused, number> = {
   cap_reached: 429,
   ip_limited: 429,
+  not_entitled: 403,
   spend_ceiling: 503,
   unavailable: 503,
 };
@@ -42,6 +44,7 @@ export async function POST(request: Request) {
   const start = await startVoiceCall({
     character: parsed.data.character,
     userId: visitor.userId,
+    plan: await planOf(visitor.userId),
     ip: clientIp(request.headers),
     requestId,
   });

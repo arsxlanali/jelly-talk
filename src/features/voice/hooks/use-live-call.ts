@@ -28,6 +28,7 @@ export type CallFailure =
   | "ip_limited"
   /** The site's daily AI budget is spent. */
   | "spend_ceiling"
+  | "not_entitled"
   | "unavailable"
   | "lost"
   | "expired";
@@ -148,7 +149,7 @@ const micFailure = (error: unknown): CallFailure => {
 
 /** Refusals the server explains; anything else is "unavailable". */
 const refusalSchema = z.object({
-  error: z.enum(["voice_disabled", "cap_reached", "ip_limited", "spend_ceiling"]),
+  error: z.enum(["voice_disabled", "cap_reached", "ip_limited", "spend_ceiling", "not_entitled"]),
 });
 
 async function requestGrant(character: CharacterId): Promise<VoiceSessionGrant | CallFailure> {

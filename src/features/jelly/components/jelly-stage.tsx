@@ -240,13 +240,13 @@ const register = (map: RefObject<Map<CastId, HTMLElement>>, id: CastId) => (elem
   else map.current.delete(id);
 };
 
-type OverlayProps = Overlays & { still: boolean; locks: boolean; children: ReactNode };
+type OverlayProps = Overlays & { still: boolean; locked: readonly CastId[]; children: ReactNode };
 
 /**
  * What rides along with the bodies, moved every frame by `placeOverlays`: the star's box (its bubble, ring and poke
  * button: `children`), and without a GPU the still posters standing in for the bodies.
  */
-function StageOverlays({ star, posters, badges, still, locks, children }: OverlayProps) {
+function StageOverlays({ star, posters, badges, still, locked, children }: OverlayProps) {
   return (
     <div className="pointer-events-none fixed top-0 left-0 z-20">
       {still &&
@@ -255,18 +255,17 @@ function StageOverlays({ star, posters, badges, still, locks, children }: Overla
             <JellyPoster id={`still-${id}`} look={cast[id].look} className="size-full" />
           </div>
         ))}
-      {locks &&
-        CAST_IDS.filter((id) => cast[id].tier === "plus").map((id) => (
-          <span
-            key={id}
-            ref={register(badges, id)}
-            aria-hidden
-            data-world={id}
-            className="absolute top-0 left-0 grid size-9 place-items-center rounded-full border-2 border-white bg-world-ink text-world-card opacity-0 shadow-raised transition-opacity duration-base"
-          >
-            <LockGlyph />
-          </span>
-        ))}
+      {locked.map((id) => (
+        <span
+          key={id}
+          ref={register(badges, id)}
+          aria-hidden
+          data-world={id}
+          className="absolute top-0 left-0 grid size-9 place-items-center rounded-full border-2 border-white bg-world-ink text-world-card opacity-0 shadow-raised transition-opacity duration-base"
+        >
+          <LockGlyph />
+        </span>
+      ))}
       <div ref={star} className="absolute top-0 left-0">
         {children}
       </div>
@@ -472,7 +471,11 @@ export function JellyStage(props: Props) {
         className={`fixed top-0 left-0 size-full touch-pan-y transition-opacity duration-slow ease-standard ${state === "live" ? "" : "opacity-0"}`}
         {...touch}
       />
-      <StageOverlays {...overlays} still={state === "still"} locks={spotlight !== undefined}>
+      <StageOverlays
+        {...overlays}
+        still={state === "still"}
+        locked={spotlight === undefined ? noneLocked : locked}
+      >
         {aroundStar}
         {pokeButton && (
           <button

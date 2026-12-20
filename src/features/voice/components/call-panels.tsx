@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Offer } from "@/components/ui/offer";
+import { PLUS_SECONDS_PER_DAY } from "@/features/billing/plans";
 import type { TranscriptLine } from "../call-log";
 import type { CallFailure } from "../hooks/use-live-call";
 
@@ -14,6 +15,7 @@ const failureCopy: Record<CallFailure, string> = {
   voice_disabled: "Voice calls aren't switched on for this site yet.",
   cap_reached: "That's today's free call used.",
   ip_limited: "Today's free calls on this network are used up.",
+  not_entitled: "This friend comes with Plus. Start the free trial to call them.",
   spend_ceiling: "Pip has had so many calls today it needs a rest. Calls open again tomorrow.",
   unavailable: "Couldn't reach the voice service. Try again in a minute.",
   lost: "The call dropped. Check your connection and start again.",
@@ -55,7 +57,26 @@ export function MicPrimer({ name, invite, failure, connecting, onStart }: StartP
 }
 
 /** The daily free call is used: no retry button that would only fail again, but the way to more time. */
-export function DailyCapOffer({ name, failure }: { name: string; failure: "cap_reached" | "ip_limited" }) {
+type CapProps = { name: string; failure: "cap_reached" | "ip_limited"; plus: boolean };
+
+export function DailyCapOffer({ name, failure, plus }: CapProps) {
+  if (plus)
+    return (
+      <Offer
+        card={
+          <p role="alert">
+            That’s today’s {PLUS_SECONDS_PER_DAY / 60} minutes used.{" "}
+            <span className="text-world-muted">{name} will be here tomorrow.</span>
+          </p>
+        }
+        action={
+          <Link href="/talk" className={buttonClass({ size: "lg" })}>
+            Back to the cast
+          </Link>
+        }
+        note="Your minutes come back every day."
+      />
+    );
   return (
     <Offer
       card={
@@ -67,7 +88,7 @@ export function DailyCapOffer({ name, failure }: { name: string; failure: "cap_r
         </p>
       }
       action={
-        <Link href="/#start" className={buttonClass({ size: "lg" })}>
+        <Link href="/plus?from=cap" className={buttonClass({ size: "lg" })}>
           See Plus
         </Link>
       }
