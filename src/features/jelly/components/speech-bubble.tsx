@@ -2,13 +2,19 @@
  * What the character says back to a touch, popping out above its head. Spoken words are also announced to
  * screen readers through the polite live region, since the clip itself is not.
  */
-export function SpeechBubble({ bubble }: { bubble: { line: { text: string }; id: number } | undefined }) {
+type Props = {
+  bubble: { line: { text: string }; id: number } | undefined;
+  /** Room for a sentence (a friend's pitch) in two lines rather than four. */
+  wide?: boolean;
+};
+
+export function SpeechBubble({ bubble, wide = false }: Props) {
   return (
     <div aria-live="polite" className="pointer-events-none absolute inset-x-0 -top-4 flex justify-center">
       {bubble && (
         <p
           key={bubble.id}
-          className="relative max-w-64 pop-in rounded-md border-2 border-world-rim bg-world-card px-4 py-2 text-center font-display text-lg font-semibold text-world-ink shadow-raised"
+          className={`relative ${wide ? "max-w-72 md:max-w-sm" : "max-w-64"} pop-in rounded-md border-2 border-world-rim bg-world-card px-4 py-2 text-center font-display text-lg font-semibold text-world-ink shadow-raised`}
         >
           {bubble.line.text}
           <span

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
+import { NamePlate } from "@/components/ui/name-plate";
 import { Offer } from "@/components/ui/offer";
 import { usePlan } from "@/features/billing/hooks/use-plan";
 import { TRIAL_DAYS } from "@/features/billing/plans";
@@ -17,7 +18,7 @@ import {
 import { INTERVIEW_STEPS, questionReached } from "@/features/characters/interview";
 import type { Mood } from "@/features/jelly/brain/expressions";
 import { moodFromLine } from "@/features/jelly/brain/mood-from-line";
-import { JellyStage, LockGlyph } from "@/features/jelly/components/jelly-stage";
+import { JellyStage, LockGlyph, PlusPadlock } from "@/features/jelly/components/jelly-stage";
 import { SpeechBubble } from "@/features/jelly/components/speech-bubble";
 import { useTouchAnswers } from "@/features/jelly/hooks/use-touch-answers";
 import type { Beat } from "@/features/jelly/stage/director";
@@ -423,54 +424,18 @@ function Picker({ picked, onStep, hint, plus }: PickerProps) {
   const { name, mode, tier } = cast[picked];
   const locked = tier === "plus" && !plus;
   return (
-    <div className="flex w-full max-w-md items-center justify-between gap-3">
-      <Button kind="quiet" size="icon" aria-label="Previous character" onClick={() => onStep(-1)}>
-        <Arrow towards="left" />
-      </Button>
-      <div className="flex flex-col items-center text-center" aria-live="polite">
-        <div className="flex items-center gap-2">
-          <h1 className="font-display text-4xl font-semibold md:text-5xl">{name}</h1>
-          {locked && (
-            <span className="grid size-8 place-items-center rounded-full bg-world-ink text-world-card">
-              <LockGlyph />
-              <span className="sr-only">Locked: comes with Plus</span>
-            </span>
-          )}
-        </div>
-        <p className="md:text-lg">
+    <NamePlate
+      as="h1"
+      name={name}
+      onStep={onStep}
+      detail={
+        <>
           {mode} · <span className="font-semibold">{tier === "free" ? "Free" : "Plus"}</span>
-        </p>
-        {/* Keeps its space once it has gone, so the plate never shifts. */}
-        <p
-          aria-hidden={!hint}
-          className={`mt-1 text-sm font-semibold text-world-muted transition-opacity duration-slow ${hint ? "" : "opacity-0"}`}
-        >
-          Tap a friend to meet them
-        </p>
-      </div>
-      <Button kind="quiet" size="icon" aria-label="Next character" onClick={() => onStep(1)}>
-        <Arrow towards="right" />
-      </Button>
-    </div>
-  );
-}
-
-function Arrow({ towards }: { towards: "left" | "right" }) {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 24 24"
-      className="size-6"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-    >
-      <path
-        d={towards === "left" ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+        </>
+      }
+      badge={locked && <PlusPadlock />}
+      hint={{ text: "Tap a friend to meet them", shown: hint }}
+    />
   );
 }
 

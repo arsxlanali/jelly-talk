@@ -41,8 +41,10 @@ export const beats: readonly Beat[] = [
     cast: ["pip", "sterling", "bloop", "miso"],
     world: "pip",
     word: "Plus",
-    wide: { x: 0, y: 0.08, size: 0.32 },
-    narrow: { x: 0, y: 0.09, size: 0.21 },
+    // Low enough that the picked friend's pitch bubble clears the subtitle.
+    wide: { x: 0, y: -0.04, size: 0.32 },
+    // Low and large on a phone: the name plate sits just under the podium, with no card between.
+    narrow: { x: 0, y: -0.06, size: 0.25 },
     mood: "happy",
   },
   {

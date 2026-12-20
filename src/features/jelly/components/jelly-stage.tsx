@@ -266,7 +266,8 @@ function StageOverlays({ star, posters, badges, still, locked, children }: Overl
           <LockGlyph />
         </span>
       ))}
-      <div ref={star} className="absolute top-0 left-0">
+      {/* Above the padlocks (z 200, set per frame): the star's bubble must never sit under a badge. */}
+      <div ref={star} className="absolute top-0 left-0 z-300">
         {children}
       </div>
     </div>
@@ -287,6 +288,16 @@ export function LockGlyph({ className = "size-4" }: { className?: string }) {
       <rect x="3" y="7" width="10" height="7" rx="2" />
       <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" strokeLinecap="round" />
     </svg>
+  );
+}
+
+/** The padlock as a round ink badge beside a friend's name, with words for screen readers. */
+export function PlusPadlock() {
+  return (
+    <span className="grid size-8 place-items-center rounded-full bg-world-ink text-world-card">
+      <LockGlyph />
+      <span className="sr-only">Locked: comes with Plus</span>
+    </span>
   );
 }
 

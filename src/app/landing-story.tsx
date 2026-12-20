@@ -13,11 +13,12 @@ import {
 } from "react";
 import { usePlan } from "@/features/billing/hooks/use-plan";
 import { cast, castIds, lockedIds, type CastId } from "@/features/characters/cast";
-import { JellyStage, LockGlyph } from "@/features/jelly/components/jelly-stage";
+import { JellyStage, PlusPadlock } from "@/features/jelly/components/jelly-stage";
 import { SpeechBubble } from "@/features/jelly/components/speech-bubble";
 import { useTouchAnswers } from "@/features/jelly/hooks/use-touch-answers";
 import type { Beat } from "@/features/jelly/stage/director";
 import { Button, buttonClass } from "@/components/ui/button";
+import { NamePlate } from "@/components/ui/name-plate";
 import { SoundIcon, SoundOffIcon } from "@/features/voice/components/icons";
 import { beats, openingBeat } from "./landing-beats";
 
@@ -104,44 +105,35 @@ const SpotlightContext = createContext<{
 });
 
 /**
- * The roll call's card: a button for each friend (the one picked in its own jelly colour) and what the picked one
- * practises. Solid to the cast, like every card.
+ * Under the roll call's podium: the picked friend's name plate between two arrows (what they practise, and a padlock
+ * if they come with Plus). The friend pitches itself in a bubble on stage, so there is no card here.
  */
 export function RollCall() {
   const { lit, choose, plus } = useContext(SpotlightContext);
   const shown = cast[lit ?? "pip"];
+  const step = (by: number) => {
+    const next = castIds[(castIds.indexOf(shown.id) + by + castIds.length) % castIds.length];
+    if (next) choose(next);
+  };
   return (
-    <div
-      data-jelly-obstacle
-      className="jelly-surface flex w-full jelly-press flex-col gap-3 p-3 jelly-card jelly-panel md:p-4"
-    >
-      <ol aria-label="The cast" className="flex flex-wrap justify-center gap-1 md:gap-2">
-        {castIds.map((id) => {
-          const on = id === lit;
-          return (
-            <li key={id} data-world={id} aria-current={on ? "true" : undefined}>
-              <button
-                type="button"
-                aria-pressed={on}
-                onClick={() => choose(id)}
-                className={buttonClass({ kind: on ? "jelly" : "quiet", size: "sm" })}
-              >
-                {cast[id].name}
-                {cast[id].tier === "plus" && !plus && <LockGlyph className="hidden size-3.5 md:block" />}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      <p key={shown.id} className="pop-in px-2 text-lg text-pretty">
-        <span className="font-semibold">
-          {shown.mode} · {shown.tier === "free" ? "Free" : "Plus"}.
-        </span>{" "}
-        {shown.pitch}
-      </p>
+    <div data-jelly-obstacle className="pointer-events-auto flex w-full justify-center">
+      <NamePlate
+        as="p"
+        name={shown.name}
+        onStep={step}
+        detail={
+          <>
+            {shown.mode} · <span className="font-semibold">{shown.tier === "free" ? "Free" : "Plus"}</span>
+          </>
+        }
+        badge={shown.tier === "plus" && !plus && <PlusPadlock />}
+      />
     </div>
   );
 }
+
+/** What the picked friend says about itself in the roll call, as a bubble that stays while it is picked. */
+const pitchBubble = (id: CastId) => ({ line: { text: cast[id].pitch }, id: castIds.indexOf(id) });
 
 /** Cycles Pip's topics while Pip leads; holds still for people who asked for less motion. */
 function usePipTopic(cycling: boolean) {
@@ -235,7 +227,10 @@ export function LandingStory({ children }: { children: ReactNode }) {
         spotlight={spotlight}
         locked={plus ? noneLocked : lockedIds}
         onSelect={choose}
-        aroundStar={<SpeechBubble bubble={touch.bubble} />}
+        // A poke's answer wins; otherwise, in the roll call, the picked friend pitches itself.
+        aroundStar={
+          <SpeechBubble bubble={touch.bubble ?? (spotlight && pitchBubble(spotlight))} wide={!touch.bubble} />
+        }
         onReaction={(reaction, who) => {
           if (who === "pip") touch.onReaction(reaction);
         }}

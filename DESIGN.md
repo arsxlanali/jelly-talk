@@ -171,13 +171,15 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   cast (joined by goo while they move) and melts them back; the new wall colour floods in from behind it in a
   wobbling ring, and a pale word the width of the screen sits behind the cast, bent by the jelly in front of it.
   Loose drops orbit the lead. Text sits on the side opposite the character on wide screens and below it on a phone.
-  **Chapters hold still**: each one pins (`chapter`, about two screens; `chapter-long`, about four, for the cast) so
-  the jelly can act before the next beat. On desktop the page snaps to chapters (`proximity`); on a phone it does
-  not, because snapping pulled the Talk button away mid-swipe. **Text pushes the jelly**: headings and cards are
+  **Chapters hold still**: each one pins (`chapter`, about two screens; `chapter-long`, one screen per friend plus
+  one, for the cast) so the jelly can act before the next beat. On desktop the page snaps to chapters (`proximity`);
+  on a phone it does not, because snapping pulled the Talk button away mid-swipe. The roll call has a stop per friend
+  at every width (`roll-stop`, `scroll-snap-stop: always`), so a fast flick can't fly past one. **Text pushes the jelly**: headings and cards are
   obstacles (`data-jelly-obstacle`). A character they touch is shoved aside on a spring (capped below its radius),
   squashed along the push, looks at the text and wobbles back when it leaves. The card gives a little where it is
   pressed, and the giant word fades behind text. **The roll call is a character select**: scrolling the cast chapter
-  walks through the friends, and a tap on a body or on a name in the card picks one. The cast stands on a ring seen
+  walks through the friends, and a tap on a body or the arrows of the name plate under the podium picks one. No card:
+  the picked friend pitches itself in a speech bubble over its head. The cast stands on a ring seen
   from a little above, each friend on its own podium: a pale top with a bright rim, a shaded side, and a soft shadow
   under the character. The pick is at the front, big, on a raised podium with a glowing lip, in a soft beam of light
   from above, with the drops orbiting it; the wall floods to its colour behind its word. Round the ring the others get

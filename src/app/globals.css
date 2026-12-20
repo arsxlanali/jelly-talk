@@ -193,17 +193,32 @@
  */
 @utility chapter {
   min-height: 170svh;
-  scroll-snap-align: start;
-}
-@utility chapter-long {
-  min-height: 420svh;
-  scroll-snap-align: start;
-}
-/* Wide screens only: on a phone the last chapter is taller than the screen, and snapping yanked its button away. */
-@media (min-width: 48rem) {
-  html:has([data-story]) {
-    scroll-snap-type: y proximity;
+  /* Wide screens only: on a phone the last chapter is taller than the screen, and snapping yanked its button away. */
+  @media (min-width: 48rem) {
+    scroll-snap-align: start;
   }
+}
+/* The roll call: one screen of scrolling per friend, plus the screen it is pinned on. */
+@utility chapter-long {
+  position: relative;
+  min-height: 500svh;
+  @media (min-width: 48rem) {
+    scroll-snap-align: start;
+  }
+}
+/*
+ * A stop in the roll call, one per friend, at the middle of its stretch: a fling stops at each friend instead of
+ * flying past one (a trackpad skipped a friend in one flick). At every width, since it never yanks a button.
+ */
+@utility roll-stop {
+  position: absolute;
+  inset-inline: 0;
+  height: 1px;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+html:has([data-story]) {
+  scroll-snap-type: y proximity;
 }
 
 /*
