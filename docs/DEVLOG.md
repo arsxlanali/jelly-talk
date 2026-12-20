@@ -261,3 +261,16 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   across four repeats.
 - **A test that passed by accident.** The drag test dragged in a few milliseconds. It only passed because the frozen
   page then took one giant spring step. It now holds the stretch for 300 ms, as a person would.
+
+### 2026-12-20: Picking a friend like a game
+
+- **Engineer's feedback:** the roll call's row hung at the bottom of the screen with Pip cut in half, the friend
+  being talked about barely stood out, and the talk page (one Pip on a pale backdrop) looked bland next to the
+  landing. Locked friends were invisible there, and the buttons came in three shapes. Agreed: one character select
+  used on both pages, `/talk` as its address, and one button module.
+- **Name tags fought the text.** The first pass kept a name tag under each body. In the select they landed on the
+  card and the name plate, and repeated names both already show, so they went. On a phone the friends' row moved
+  above the pick, into the free space under the heading, instead of onto the card.
+- **A commit that would not build.** `git rm` had already staged the old jelly component's deletion, so it rode
+  into the button commit. Checking each commit alone (stash the rest, typecheck, lint, test) caught it. The
+  unpushed commit was amended to keep the file, and the deletion went into the talk-page commit.

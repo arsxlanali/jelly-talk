@@ -70,15 +70,19 @@ world's `ink` and `muted` (tested). The page takes the wall of the chapter in vi
 ## 4. Space, layout, shape
 
 - Spacing: a 4 px base. Use `1 2 3 4 6 8 12 16 24` (×4 px). Vertical rhythm between sections is `16` or `24`.
-- Layout: mobile first (375), content column ≤ 640 px for reading screens; the talk screen is full-bleed with the
-  character centred and the controls in the thumb zone. Desktop: centre column + generous margins, not a dashboard.
+- Layout: mobile first (375), content column ≤ 640 px for reading screens; the talk screen is a full-bleed character
+  select on the landing's stage, with the name plate, the call button and the controls in the thumb zone. Desktop: centre column + generous margins, not a dashboard.
 - Radius: `sm 8px` (inputs, chips) · `md 16px` (buttons, sheets) · `full` (avatars, the mic button). Characters have their own organic shapes.
 - Elevation: two levels only, for sheets and dialogs (the jelly material has its own depth). `raised` = `0 1px 2px rgb(29 28 51 / .06), 0 4px 12px rgb(29 28 51 / .06)` for
   sheets; `overlay` = `0 12px 40px rgb(29 28 51 / .18)` for dialogs. No other shadows.
 - Icons: one outline set (Lucide), 1.5 px stroke, 20/24 px; decorative icons `aria-hidden`.
 - **The jelly material** (`.jelly` in `globals.css`): a top-to-bottom fill (`fill-light` → `fill` → `fill-deep`), a
   2 px `rim`, a white highlight streak with a dot near the top, an inner shade at the bottom and a soft drop in the
-  rim colour. Used for primary buttons only. Quiet buttons are flat `soft` pills; bubbles are `card` with a `soft` rim.
+  rim colour. Used for primary buttons and the cards. Bubbles are `card` with a `soft` rim.
+- **Buttons** are all one shape, a capsule. An icon-only button is the same capsule with equal sides, so it reads
+  as a circle. Every button's shape, size (`sm` 44 px, `md` 48, `lg` 56, `icon`, `icon-lg`), kind (`jelly` for a
+  screen's main action, then `quiet`, `soft`, `danger`) and motion lives in `src/components/ui/button.css`;
+  `button.tsx` (`<Button>`, `buttonClass()` for links) only picks among them. Change buttons there, nowhere else.
 - **Jelly cards** (`jelly-card jelly-panel`): the pale material at radius `md`, holding the landing's paragraphs so
   they read on any wall. `jelly-press` lets a card give way where a character presses into it (`--press`, 0–1).
 
@@ -133,9 +137,13 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   not, because snapping pulled the Talk button away mid-swipe. **Text pushes the jelly**: headings and cards are
   obstacles (`data-jelly-obstacle`). A character they touch is shoved aside on a spring (capped below its radius),
   squashed along the push, looks at the text and wobbles back when it leaves. The card gives a little where it is
-  pressed, and the giant word fades behind text. **The roll call**: in the cast chapter, scrolling spotlights each
-  friend in turn. That friend grows a little and pops, the others look at it, and its row in the card lights up in
-  the world colour.
+  pressed, and the giant word fades behind text. **The roll call is a character select**: scrolling the cast chapter
+  walks through the friends, and a tap on a body or on a name in the card picks one. The pick steps into the middle,
+  big, with the drops orbiting it, and the wall floods to its colour behind its word. The rest stand at half size
+  beside it in cast order (above it on a phone) and look at it, and the bottom bar offers the pick.
+- **The talk screen is the same select** (`/talk`, or `/talk/<name>` to open on someone): arrows, the arrow keys or
+  a tap flip through the cast, and the row slides along. Pip has the call button. A locked friend stays visible and
+  shows its pitch, the trial and the price, with "Unlock _name_". In a call the friends shrink back to watch.
   A pale jelly nav pill (`jelly-card`) at the top and a dark jelly bar (`jelly-ink`) at the bottom ("Practise
   _topic_ with Pip", topics cycling) keep a call one tap away. Without a GPU the cast stands as still drawings.
 - **Page changes:** the View Transitions API between talk and result where supported, otherwise an instant swap.
