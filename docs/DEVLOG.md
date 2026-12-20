@@ -405,3 +405,10 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
 - **Lint vs untyped RPC.** No generated DB types until the project is linked, so `rpc()` returns `any`. Typing the
   destructured value as `unknown` still tripped `no-unsafe-assignment`; assigning the property to an `unknown`
   variable and parsing it with zod didn't.
+- **Against the real project.** Two setup errors came first, both only visible as "unavailable" to the user: the
+  dashboard's `/rest/v1/` URL ("Invalid path specified in request URL", now refused at startup by env validation)
+  and anonymous sign-ins being off by default. Then the route did what the tests mocked: visitor A got 180 s, A
+  again got `cap_reached`, new visitors were let in until the 6th start from the same IP got `ip_limited`. The rows
+  agreed: 900 s, 5 IP starts, $1.50 reserved; only the service role may run `reserve_voice_call`.
+- **Local requests share one IP.** Without `X-Forwarded-For` every local request is `unknown`, so a few test calls
+  use up the local per-IP limit for the day. On Vercel the header is always set.
