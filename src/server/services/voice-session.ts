@@ -1,7 +1,7 @@
 import "server-only";
 import { type CreateAuthTokenConfig, GoogleGenAI, Modality } from "@google/genai";
 import type { CharacterId } from "@/features/characters/cast";
-import { characterPrompts } from "./character-prompts";
+import { characterPrompts, characterVoices } from "./character-prompts";
 import { voiceEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
@@ -25,7 +25,7 @@ const secondsFrom = (now: Date, seconds: number) => new Date(now.getTime() + sec
 
 /**
  * Token config. Everything set under liveConnectConstraints.config is locked for sessions using the token,
- * so a client cannot swap the model, Pip's instructions or the modality to run its own workload on our bill.
+ * so a client cannot swap the model, the character's instructions and voice, or the modality to run its own workload on our bill.
  */
 export function buildTokenConfig(character: CharacterId, now: Date): CreateAuthTokenConfig {
   return {
@@ -37,6 +37,7 @@ export function buildTokenConfig(character: CharacterId, now: Date): CreateAuthT
       config: {
         responseModalities: [Modality.AUDIO],
         systemInstruction: characterPrompts[character],
+        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: characterVoices[character] } } },
         inputAudioTranscription: {},
         outputAudioTranscription: {},
       },

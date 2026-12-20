@@ -20,11 +20,13 @@ type Loop = {
   renderer: JellyRenderer;
   brain: JellyBrain;
   voiceLevel: () => number;
+  userLevel: () => number;
   onFirstFrame: () => void;
 };
 
 /** Runs the brain and renderer every frame while the canvas is on screen and the tab visible. Returns `stop`. */
-export function startFrameLoop({ canvas, renderer, brain, voiceLevel, onFirstFrame }: Loop): () => void {
+export function startFrameLoop(loop: Loop): () => void {
+  const { canvas, renderer, brain, voiceLevel, userLevel, onFirstFrame } = loop;
   let frame = 0;
   let last = 0;
   let averageDt = 1 / 60;
@@ -50,6 +52,7 @@ export function startFrameLoop({ canvas, renderer, brain, voiceLevel, onFirstFra
     const dt = last === 0 ? 1 / 60 : (now - last) / 1000;
     last = now;
     brain.setVoiceLevel(voiceLevel());
+    brain.setUserLevel(userLevel());
     renderer.draw(brain.step(dt));
     if (!drawn) {
       drawn = true;
