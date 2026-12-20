@@ -1,6 +1,7 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { Button, buttonClass } from "@/components/ui/button";
 import { Offer } from "@/components/ui/offer";
 import type { TranscriptLine } from "../call-log";
 import type { CallFailure } from "../hooks/use-live-call";
@@ -11,6 +12,9 @@ const failureCopy: Record<CallFailure, string> = {
   mic_unavailable: "No microphone found. Connect one, or try another browser.",
   mic_insecure: "Voice needs a secure connection. Open this page from its https:// address and try again.",
   voice_disabled: "Voice calls aren't switched on for this site yet.",
+  cap_reached: "That's today's free call used.",
+  ip_limited: "Today's free calls on this network are used up.",
+  spend_ceiling: "Pip has had so many calls today it needs a rest. Calls open again tomorrow.",
   unavailable: "Couldn't reach the voice service. Try again in a minute.",
   lost: "The call dropped. Check your connection and start again.",
   expired: "The voice service closed the call (time limit or a long silence). Start again when you're ready.",
@@ -46,6 +50,28 @@ export function MicPrimer({ name, invite, failure, connecting, onStart }: StartP
         </Button>
       }
       note={`Your browser will ask for the microphone. ${name} only listens during the call.`}
+    />
+  );
+}
+
+/** The daily free call is used: no retry button that would only fail again, but the way to more time. */
+export function DailyCapOffer({ name, failure }: { name: string; failure: "cap_reached" | "ip_limited" }) {
+  return (
+    <Offer
+      card={
+        <p role="alert">
+          {failureCopy[failure]}{" "}
+          <span className="text-world-muted">
+            {name} will be here tomorrow, or keep talking now with Plus.
+          </span>
+        </p>
+      }
+      action={
+        <Link href="/#start" className={buttonClass({ size: "lg" })}>
+          See Plus
+        </Link>
+      }
+      note="Your free call comes back every day."
     />
   );
 }

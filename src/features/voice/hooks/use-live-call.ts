@@ -19,7 +19,18 @@ import {
 
 export type CallStatus = "idle" | "starting" | "live" | "ended" | "failed";
 export type CallFailure =
-  "mic_denied" | "mic_unavailable" | "mic_insecure" | "voice_disabled" | "unavailable" | "lost" | "expired";
+  | "mic_denied"
+  | "mic_unavailable"
+  | "mic_insecure"
+  | "voice_disabled"
+  /** Today's free seconds are used (per visitor, or per network: the server's usage guards). */
+  | "cap_reached"
+  | "ip_limited"
+  /** The site's daily AI budget is spent. */
+  | "spend_ceiling"
+  | "unavailable"
+  | "lost"
+  | "expired";
 type Outcome = CallFailure | "ended";
 
 /** Mic level above which a chunk counts as speech (after the browser's noise suppression and gain control). */
@@ -135,7 +146,10 @@ const micFailure = (error: unknown): CallFailure => {
   return error instanceof DOMException && error.name === "NotAllowedError" ? "mic_denied" : "mic_unavailable";
 };
 
-const refusalSchema = z.object({ error: z.string() });
+/** Refusals the server explains; anything else is "unavailable". */
+const refusalSchema = z.object({
+  error: z.enum(["voice_disabled", "cap_reached", "ip_limited", "spend_ceiling"]),
+});
 
 async function requestGrant(character: CharacterId): Promise<VoiceSessionGrant | CallFailure> {
   try {
@@ -147,7 +161,7 @@ async function requestGrant(character: CharacterId): Promise<VoiceSessionGrant |
     const body: unknown = await response.json();
     if (!response.ok) {
       const refusal = refusalSchema.safeParse(body);
-      return refusal.success && refusal.data.error === "voice_disabled" ? "voice_disabled" : "unavailable";
+      return refusal.success ? refusal.data.error : "unavailable";
     }
     const grant = voiceSessionGrantSchema.safeParse(body);
     return grant.success ? grant.data : "unavailable";
