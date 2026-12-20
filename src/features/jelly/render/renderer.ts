@@ -1,7 +1,6 @@
 import { logger } from "@/lib/logger";
 import { MAX_PARTS, type CharacterLook, type JellyPart } from "../look";
 import type { Pose } from "../pose";
-import { drawScene, isScene, WORD_ASPECT } from "./scenes";
 import {
   BODY_STRIDE,
   MAX_BODIES,
@@ -46,8 +45,7 @@ export type PodiumFrame = {
 /** At most one podium per body. */
 const MAX_PODIUMS = 4;
 
-/** Where a wall print (a giant word or a scene) sits on the wall: its centre and half size, in wall units. */
-export type WordPlace = { x: number; y: number; halfWidth: number; halfHeight: number };
+export type WordPlace = { x: number; y: number; halfWidth: number };
 
 /** The landing's wall: the colour on it, the colour flooding over it, and the giant word on each. */
 export type WallFrame = {
@@ -102,6 +100,7 @@ function isSoftware(gl: WebGL2RenderingContext): boolean {
 
 const SHAPE_CODE: Record<JellyPart["shape"], number> = { sphere: 0, roundCone: 1, roundBox: 2 };
 /** The word texture is four times as wide as it is tall. */
+const WORD_ASPECT = 4;
 
 function hexToRgb(hex: string): [number, number, number] {
   const value = Number.parseInt(hex.slice(1), 16);
@@ -326,27 +325,17 @@ function packBody(out: Float32Array, index: number, body: BodyFrame, looks: read
   rows.forEach((row, k) => out.set(row, (index * BODY_STRIDE + k) * 4));
 }
 
-/** The wall's prints, drawn once each and kept as textures: giant words in the display face, and scenes. */
+/** The giant words on the landing's wall, drawn once each in the display face and kept as textures. */
 function createWords(gl: WebGL2RenderingContext) {
   const cache = new Map<string, WebGLTexture>();
   const family =
     getComputedStyle(document.documentElement).getPropertyValue("--font-fredoka").trim() || "sans-serif";
   const draw = (word: string, texture: WebGLTexture) => {
-    const canvas = isScene(word) ? drawScene(word) : drawWord(word);
-    if (!canvas) return;
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  };
-  const drawWord = (word: string): HTMLCanvasElement | undefined => {
     const canvas = document.createElement("canvas");
     canvas.width = 2048;
     canvas.height = 2048 / WORD_ASPECT;
     const context = canvas.getContext("2d");
-    if (!context) return undefined;
+    if (!context) return;
     context.font = `700 400px ${family}`;
     const fit = Math.min(1, (canvas.width * 0.96) / Math.max(context.measureText(word).width, 1));
     context.font = `700 ${Math.round(400 * fit)}px ${family}`;
@@ -354,7 +343,12 @@ function createWords(gl: WebGL2RenderingContext) {
     context.textBaseline = "middle";
     context.fillStyle = "#fff";
     context.fillText(word, canvas.width / 2, canvas.height * 0.54);
-    return canvas;
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   };
   // The display face may still be loading: draw the words again once it is in.
   void document.fonts.ready.then(() => cache.forEach((texture, word) => draw(word, texture)));
@@ -382,9 +376,8 @@ function uploadWall(
   gl.uniform3f(at("uBackdrop"), ...hexToRgb(wall.to));
   gl.uniform4f(at("uFlood"), wall.flood.x, wall.flood.y, wall.flood.radius, 0);
   const { from, to } = wall.wordAt;
-  gl.uniform4f(at("uWordFromRect"), from.x, from.y, from.halfWidth, from.halfHeight);
-  gl.uniform4f(at("uWordToRect"), to.x, to.y, to.halfWidth, to.halfHeight);
-  gl.uniform2f(at("uWordRelief"), isScene(wall.words.from) ? 1 : 0, isScene(wall.words.to) ? 1 : 0);
+  gl.uniform4f(at("uWordFromRect"), from.x, from.y, from.halfWidth, from.halfWidth / WORD_ASPECT);
+  gl.uniform4f(at("uWordToRect"), to.x, to.y, to.halfWidth, to.halfWidth / WORD_ASPECT);
   const quiet = wall.quiet.slice(0, MAX_QUIET);
   gl.uniform1i(at("uQuietCount"), quiet.length);
   if (quiet.length > 0) gl.uniform4fv(at("uQuiet"), quiet.flat());
