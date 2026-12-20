@@ -320,7 +320,7 @@ function packBody(out: Float32Array, index: number, body: BodyFrame, looks: read
     [...greyed(look.colors.base, body.grey ?? 0), 0],
     [...look.colors.ink, 0],
     [...greyed(look.colors.blush, body.grey ?? 0), 0],
-    [...look.colors.mouth, 0],
+    [...look.colors.mouth, pose.mouthShape],
   ];
   rows.forEach((row, k) => out.set(row, (index * BODY_STRIDE + k) * 4));
 }

@@ -70,7 +70,7 @@ out vec4 outColor;
 //  15 brows: raise, slant, sly; middle x      16 ears: left base, right base, left tip, right tip
 //  17 ear shape: root x, y, length, radius    18 face: eye spacing, eye y, eye half-width, eye half-height
 //  19 eye depth, mouth y, mouth half-width; middle y
-//  20 jelly colour   21 ink   22 cheeks   23 inside of the mouth
+//  20 jelly colour   21 ink   22 cheeks   23 inside of the mouth; .w the lips' shape (−1 round, +1 wide)
 
 uniform vec2 uResolution;
 uniform vec2 uLens;                    // half the view height at z = 0, camera distance
@@ -478,13 +478,26 @@ vec4 paint(int i, vec3 q, vec3 bodyNormal, float pixel) {
   vec2 arcCentre = vec2(0.0, radius * sign(smile + 1e-4));
   float arc = max(abs(length(m - arcCentre) - radius) - w * 0.13, abs(m.x) - w * 0.6);
   arc = max(arc, (m.y - arcCentre.y) * sign(smile + 1e-4));
-  vec3 ovalSize = vec3(w * (0.45 + 0.3 * open), w * 0.95 * open + 0.004, 1.0);
-  float oval = sdEllipsoid(vec3(m + vec2(0.0, w * 0.2 * open), 0.0), ovalSize);
+  // Talking, the lips take the voice's shape: wider and flatter for "ee", narrower and rounder for "oo".
+  float shape = B(i, 23).w, wide = max(shape, 0.0), round = max(-shape, 0.0);
+  vec3 ovalSize = vec3(
+    w * (0.42 + 0.28 * open) * (1.0 + 0.4 * wide - 0.22 * round),
+    (w * 0.8 * open + 0.004) * (1.0 - 0.35 * wide - 0.2 * round),
+    1.0);
+  vec2 inMouth = m + vec2(0.0, w * 0.2 * open);
+  float oval = sdEllipsoid(vec3(inMouth, 0.0), ovalSize);
   oval = mix(oval, max(oval, m.y + w * 0.2 * open), smoothstep(0.6, 0.95, smile));
   float openness = smoothstep(0.04, 0.18, open);
   float mouth = mix(arc, oval, openness);
   float cover = 1.0 - smoothstep(-pixel, pixel, mouth);
-  col = mix(col, vec4(mix(ink, B(i, 23).rgb, openness), 1.0), cover);
+  // Inside: the top teeth as a band under the upper lip (deeper when wide), and the tongue low in an open mouth.
+  vec3 inside = B(i, 23).rgb;
+  float tongue = sdEllipsoid(vec3(inMouth - vec2(0.0, -ovalSize.y * 0.8), 0.0), vec3(ovalSize.x * 0.62, ovalSize.y * 0.5, 1.0));
+  inside = mix(inside, mix(inside, B(i, 22).rgb, 0.75),
+    (1.0 - smoothstep(-pixel, pixel, tongue)) * smoothstep(0.3, 0.6, open) * (1.0 - round));
+  float teeth = smoothstep(-pixel, pixel, inMouth.y - ovalSize.y * (0.7 - 0.25 * wide));
+  inside = mix(inside, vec3(1.0, 0.97, 0.93), teeth * smoothstep(0.12, 0.3, open) * (1.0 - 0.7 * round));
+  col = mix(col, vec4(mix(ink, inside, openness), 1.0), cover);
   return vec4(col.rgb, col.a * facing);
 }
 

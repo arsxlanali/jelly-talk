@@ -1,4 +1,4 @@
-import { SpeechEnvelope, TurnTracker, type CallPhase } from "./talk";
+import { SpeechEnvelope, TurnTracker, VowelShape, type CallPhase } from "./talk";
 
 type Point = { x: number; y: number };
 
@@ -7,6 +7,8 @@ export type CallBeat = {
   phase: CallPhase;
   /** Mouth openness from the character's own voice, 0–1. */
   mouthOpen: number;
+  /** The lips' shape from the voice's brightness: −1 round, +1 wide. */
+  mouthShape: number;
   /** Kick to the lean spring: a nod. */
   nod: number;
   /** Kick to the squash spring: positive stretches up (an inhale, a stressed syllable). */
@@ -45,6 +47,7 @@ const NUDGE_EVERY_SECONDS = 6;
  */
 export class CallBehaviour {
   private readonly voice = new SpeechEnvelope();
+  private readonly vowel = new VowelShape();
   private readonly user = new SpeechEnvelope();
   private readonly turns = new TurnTracker();
   private phase: CallPhase = "idle";
@@ -62,9 +65,10 @@ export class CallBehaviour {
     private readonly random: () => number,
   ) {}
 
-  step(dt: number, inCall: boolean, voiceRms: number, userRms: number): CallBeat {
+  step(dt: number, inCall: boolean, voiceSound: { rms: number; hz: number }, userRms: number): CallBeat {
     this.time += dt;
-    const voice = this.voice.step(voiceRms, dt);
+    const voice = this.voice.step(voiceSound.rms, dt);
+    const mouthShape = this.vowel.step(voiceSound.hz, voice.open > 0.05, dt);
     const user = this.user.step(userRms, dt);
     const phase = this.turns.step(inCall, user, voice);
     const entered = phase !== this.phase ? phase : undefined;
@@ -73,6 +77,7 @@ export class CallBehaviour {
     const beat: CallBeat = {
       phase,
       mouthOpen: voice.open,
+      mouthShape,
       nod: 0,
       stretch: 0,
       hop: 0,

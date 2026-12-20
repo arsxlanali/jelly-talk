@@ -15,6 +15,8 @@ export type StarVoice = {
   mood: Mood;
   inCall: boolean;
   voiceLevel: () => number;
+  /** How bright the character's voice sounds (Hz): shapes its lips. */
+  voiceTone: () => number;
   userLevel: () => number;
 };
 
@@ -202,6 +204,7 @@ function mountStage({ canvas, director, overlays, voice, onLive, onStill }: Moun
     const star = director.starPlacement();
     if (star && voice.current) {
       director.brainOf(star.id).setVoiceLevel(voice.current.voiceLevel());
+      director.brainOf(star.id).setVoiceTone(voice.current.voiceTone());
       director.brainOf(star.id).setUserLevel(voice.current.userLevel());
     }
     const scene = director.step(dt);

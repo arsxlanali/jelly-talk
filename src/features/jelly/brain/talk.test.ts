@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SpeechEnvelope, TurnTracker, type SpeechFrame } from "./talk";
+import { SpeechEnvelope, TurnTracker, VowelShape, type SpeechFrame } from "./talk";
 
 const FRAME = 1 / 60;
 const LOUD = 0.2;
@@ -33,10 +33,13 @@ describe("SpeechEnvelope", () => {
     expect(last(closing).open).toBeLessThan(0.01); // a real pause shuts the mouth
   });
 
-  it("keeps the mouth a little open across a dip shorter than a pause", () => {
+  it("closes the lips over a dip (an m, b or p) without snapping shut like a pause", () => {
     const envelope = new SpeechEnvelope();
     feed(envelope, LOUD, 0.3);
-    expect(last(feed(envelope, QUIET, 0.08)).open).toBeGreaterThan(0.05);
+    const dip = feed(envelope, QUIET, 0.1);
+    expect(dip[1]?.open).toBeGreaterThan(0.5);
+    expect(last(dip).open).toBeLessThan(0.45);
+    expect(last(dip).talking).toBe(true);
   });
 
   it("marks syllable onsets with a cooldown, and every fourth as stressed", () => {
@@ -52,6 +55,31 @@ describe("SpeechEnvelope", () => {
     feed(envelope, LOUD, 0.3);
     expect(last(feed(envelope, QUIET, 0.3)).talking).toBe(true);
     expect(last(feed(envelope, QUIET, 0.3)).talking).toBe(false);
+  });
+});
+
+describe("VowelShape", () => {
+  const speak = (shape: VowelShape, hz: number, seconds: number, talking = true) => {
+    let value = 0;
+    for (let t = 0; t < seconds; t += FRAME) value = shape.step(hz, talking, FRAME);
+    return value;
+  };
+
+  it("rounds the lips on a dark vowel and widens them on a bright one, around the voice's own average", () => {
+    const shape = new VowelShape();
+    speak(shape, 1000, 1);
+    expect(speak(shape, 600, 0.1)).toBeLessThan(-0.5);
+    expect(speak(shape, 1700, 0.1)).toBeGreaterThan(0.5);
+  });
+
+  it("settles back to neutral on a steady voice, and when it goes quiet", () => {
+    const shape = new VowelShape();
+    speak(shape, 1000, 1);
+    expect(speak(shape, 1700, 0.1)).toBeGreaterThan(0.5);
+    // The average catches up with a voice that stays bright, so the lips relax.
+    expect(Math.abs(speak(shape, 1700, 8))).toBeLessThan(0.1);
+    speak(shape, 600, 0.2);
+    expect(Math.abs(speak(shape, 0, 0.3, false))).toBeLessThan(0.05);
   });
 });
 

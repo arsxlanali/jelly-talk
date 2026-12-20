@@ -11,9 +11,8 @@ const START_PEAK_DB = -24;
 /** The mouth opens fast (about 30 ms) and closes slower (about 100 ms), which removes the chatter. */
 const ATTACK_SECONDS = 0.03;
 const RELEASE_SECONDS = 0.1;
-/** Quiet for this long is a real pause: the mouth shuts completely. Shorter dips keep it slightly open. */
+/** Quiet for this long is a real pause: the mouth shuts at once. Shorter dips (m, b, p) close it at release speed. */
 const PAUSE_SECONDS = 0.12;
-const MIN_OPEN_WHILE_TALKING = 0.08;
 /** A syllable stands out when the level jumps this much (dB) within ONSET_WINDOW seconds. */
 const ONSET_RISE_DB = 6;
 const ONSET_WINDOW = 0.06;
@@ -58,7 +57,7 @@ export class SpeechEnvelope {
     this.quietFor = sounding ? 0 : this.quietFor + dt;
 
     const paused = this.quietFor > PAUSE_SECONDS;
-    const target = paused ? 0 : Math.max(level ** 0.6, MIN_OPEN_WHILE_TALKING);
+    const target = sounding ? level ** 0.6 : 0;
     // Once the pause is certain, close at attack speed: a lips-together mouth, not a slowly sagging jaw.
     const tau = target > this.open || paused ? ATTACK_SECONDS : RELEASE_SECONDS;
     this.open += (target - this.open) * (1 - Math.exp(-dt / tau));
@@ -81,6 +80,39 @@ export class SpeechEnvelope {
     this.lastOnset = this.time;
     this.onsets += 1;
     return true;
+  }
+}
+
+/** The voice's own average brightness follows it this slowly, so the shape is relative to how this voice sounds. */
+const MEAN_SECONDS = 2;
+/** This far above or below the average (in octaves) is a fully wide or fully round mouth. */
+const SPREAD_OCTAVES = 0.5;
+/** How quickly the lips follow from one vowel to the next. */
+const SHAPE_SECONDS = 0.05;
+
+/**
+ * The shape of the lips from how bright the voice sounds (its spectral centroid, in Hz): −1 round ("oo", "o"),
+ * +1 wide ("ee", "s"), 0 in between or when quiet. Back vowels put their energy low and front vowels and hissing
+ * high, so brightness tells them apart without recognising speech (a cheap stand-in for visemes;
+ * docs/research/character-call-ux.md). Relative to the voice's own average, so a low or high voice both use the
+ * whole range.
+ */
+export class VowelShape {
+  private meanOctave: number | undefined;
+  private shape = 0;
+
+  step(hz: number, talking: boolean, dt: number): number {
+    let target = 0;
+    if (talking && hz > 0) {
+      const octave = Math.log2(hz);
+      this.meanOctave =
+        this.meanOctave === undefined
+          ? octave
+          : this.meanOctave + (octave - this.meanOctave) * (1 - Math.exp(-dt / MEAN_SECONDS));
+      target = Math.min(1, Math.max(-1, (octave - this.meanOctave) / SPREAD_OCTAVES));
+    }
+    this.shape += (target - this.shape) * (1 - Math.exp(-dt / SHAPE_SECONDS));
+    return this.shape;
   }
 }
 

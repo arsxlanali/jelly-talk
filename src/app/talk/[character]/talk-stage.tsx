@@ -178,7 +178,13 @@ export function TalkStage({ initial }: { initial: CastId }) {
         spotlight={picked}
         locked={lockedIds}
         onSelect={busy ? undefined : pick}
-        voice={{ mood, inCall: live, voiceLevel: call.voiceLevel, userLevel: call.micLevel }}
+        voice={{
+          mood,
+          inCall: live,
+          voiceLevel: call.voiceLevel,
+          voiceTone: call.voiceTone,
+          userLevel: call.micLevel,
+        }}
         pokeButton
         aroundStar={
           <>

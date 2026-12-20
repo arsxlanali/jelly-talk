@@ -281,6 +281,7 @@ export function useLiveCall(character: CharacterId, provider: VoiceProvider = ge
 /** Read every animation frame by the character, outside React: stable functions over whatever call is live. */
 function useCallLevels(callRef: RefObject<Call | undefined>) {
   const voiceLevel = useCallback(() => callRef.current?.player.level() ?? 0, [callRef]);
+  const voiceTone = useCallback(() => callRef.current?.player.toneHz() ?? 0, [callRef]);
   const micLevel = useCallback(() => {
     const call = callRef.current;
     return call && performance.now() - call.micLevelAt < MIC_LEVEL_TTL_MS ? call.micLevel : 0;
@@ -290,7 +291,7 @@ function useCallLevels(callRef: RefObject<Call | undefined>) {
     const call = callRef.current;
     return call?.caption?.at(call.player.playedSeconds());
   }, [callRef]);
-  return { voiceLevel, micLevel, caption };
+  return { voiceLevel, voiceTone, micLevel, caption };
 }
 
 /**

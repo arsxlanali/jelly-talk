@@ -57,6 +57,7 @@ export class JellyBrain {
   private pointer: Point | undefined;
   private glance: Point & { next: number } = { x: 0, y: 0, next: 0 };
   private voiceLevel = 0;
+  private voiceTone = 0;
   private userLevel = 0;
   private inCall = false;
   private beat: CallBeat | undefined;
@@ -134,6 +135,11 @@ export class JellyBrain {
   /** Loudness (RMS) of the character's own voice as it plays: drives the mouth and the rhythm of its body. */
   setVoiceLevel(level: number): void {
     this.voiceLevel = Math.min(1, Math.max(0, level));
+  }
+
+  /** How bright the character's voice sounds (spectral centroid, Hz; 0 when silent): the shape of its lips. */
+  setVoiceTone(hz: number): void {
+    this.voiceTone = Math.max(0, hz);
   }
 
   /** Loudness (RMS) of the user's microphone in a call: the character listens, nods and knows when to think. */
@@ -240,7 +246,12 @@ export class JellyBrain {
     const delta = Math.min(dt, 0.1);
     this.time += delta;
     if (this.reaction && this.time >= this.reaction.until) this.endReaction();
-    const beat = this.call.step(delta, this.inCall, this.voiceLevel, this.userLevel);
+    const beat = this.call.step(
+      delta,
+      this.inCall,
+      { rms: this.voiceLevel, hz: this.voiceTone },
+      this.userLevel,
+    );
     this.beat = beat;
     const expression = expressions[this.expressionName(beat)];
 
@@ -452,6 +463,7 @@ export class JellyBrain {
       lookY: s.lookY.value,
       happy: Math.min(1, Math.max(0, s.happy.value)),
       mouthOpen: Math.max(0, s.mouth.value, (this.beat?.mouthOpen ?? 0) * 0.95),
+      mouthShape: this.beat?.mouthShape ?? 0,
       smile: s.smile.value,
       blush: Math.max(0, s.blush.value),
       browRaise: s.browRaise.value,
