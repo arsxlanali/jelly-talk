@@ -67,7 +67,7 @@
 
 /*
  * Character worlds (DESIGN.md §2, ADR 0006). Utilities such as bg-world-tint resolve against the nearest
- * data-world ancestor, so one attribute re-themes a whole page. src/app/globals.test.ts checks every pair for AA.
+ * data-world ancestor, so one attribute re-themes a whole page. palette.test.ts checks every pair for AA.
  */
 @theme inline {
   --color-world-tint: var(--world-tint);
@@ -86,62 +86,7 @@
   --font-sans: var(--font-atkinson), system-ui, sans-serif;
 }
 
-:root,
-[data-world="pip"] {
-  --world-tint: #ffede3;
-  --world-ink: #4a1e12;
-  --world-muted: #7a3e2c;
-  --world-card: #fff8f4;
-  --world-soft: #ffd9c7;
-  --world-fill-light: #ffc4a8;
-  --world-fill: #ff9f7a;
-  --world-fill-deep: #f2875f;
-  --world-rim: #d45a31;
-  --world-on-fill: #4a1e12;
-  --world-wall: #ffd36b;
-}
-
-[data-world="sterling"] {
-  --world-tint: #ecebf8;
-  --world-ink: #1e1d47;
-  --world-muted: #46457a;
-  --world-card: #f8f8fd;
-  --world-soft: #d9d8f0;
-  --world-fill-light: #6f6eb8;
-  --world-fill: #4b4a8f;
-  --world-fill-deep: #3d3c7a;
-  --world-rim: #2f2e66;
-  --world-on-fill: #ffffff;
-  --world-wall: #c7c4f5;
-}
-
-[data-world="bloop"] {
-  --world-tint: #f3f9e4;
-  --world-ink: #23330a;
-  --world-muted: #3b4c17;
-  --world-card: #fbfdf5;
-  --world-soft: #e1f0bd;
-  --world-fill-light: #d4ef93;
-  --world-fill: #b8e05a;
-  --world-fill-deep: #a2cc45;
-  --world-rim: #5d8519;
-  --world-on-fill: #23330a;
-  --world-wall: #f9a8c9;
-}
-
-[data-world="miso"] {
-  --world-tint: #e4f6f4;
-  --world-ink: #0f3a36;
-  --world-muted: #285a54;
-  --world-card: #f6fcfb;
-  --world-soft: #c4ebe6;
-  --world-fill-light: #78d6cc;
-  --world-fill: #3cc2b4;
-  --world-fill-deep: #2fab9e;
-  --world-rim: #1d7b71;
-  --world-on-fill: #0f3a36;
-  --world-wall: #f6c9a0;
-}
+/* The world values themselves are generated from each character's palette: see src/features/characters/palette.ts. */
 
 /*
  * Tailwind's duration-* utility only takes numbers, so the duration tokens need their own utilities. They set

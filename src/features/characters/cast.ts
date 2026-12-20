@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { CharacterLook } from "@/features/jelly/look";
+import { bodyColours, type PaletteSeed } from "./palette";
 
 /**
  * The cast: single source of truth for who the characters are. Safe for the browser: the voice prompts live in
@@ -29,7 +30,20 @@ export type Character = {
    */
   invite: { line: string; aside: string };
   look: CharacterLook;
+  /** Body and wall colours: the seed for everything else on their page and their body. */
+  palette: PaletteSeed;
 };
+
+/**
+ * Every character's colours, from two values each: their body and their wall (palette.ts derives the rest, for the
+ * page and the 3D body, with contrast enforced). Retune a character here and nowhere else.
+ */
+const palettes = {
+  pip: { body: "#ff9a70", wall: "#ffd36b" },
+  sterling: { body: "#7473c8", wall: "#c7c4f5" },
+  bloop: { body: "#b8e05a", wall: "#bfe2f6" },
+  miso: { body: "#3cc2b4", wall: "#f6c9a0" },
+} satisfies Record<CastId, PaletteSeed>;
 
 /**
  * Pip: a squat peach gummy on stubby feet, with two long floppy ears that do most of its acting (perked when it
@@ -44,14 +58,7 @@ const pipLook: CharacterLook = {
   floorY: -0.82,
   // Tall enough to take in the ears: touching one flicks it.
   hitArea: { x: 0, y: -0.02, radiusX: 0.72, radiusY: 0.95 },
-  colors: {
-    light: "#ffd0b8",
-    base: "#ff9a70",
-    deep: "#e0582b",
-    ink: "#4a1e12",
-    blush: "#f2704f",
-    mouth: "#8a2f1d",
-  },
+  colors: bodyColours(palettes.pip),
   face: {
     eyeSpacing: 0.21,
     eyeY: -0.1,
@@ -90,14 +97,7 @@ const sterlingLook: CharacterLook = {
   ],
   floorY: -0.76,
   hitArea: { x: 0, y: -0.08, radiusX: 0.55, radiusY: 0.75 },
-  colors: {
-    light: "#9998dc",
-    base: "#7473c8",
-    deep: "#3d3c7a",
-    ink: "#15143a",
-    blush: "#a57fd0",
-    mouth: "#2a1f4f",
-  },
+  colors: bodyColours(palettes.sterling),
   face: {
     eyeSpacing: 0.18,
     eyeY: 0.3,
@@ -129,14 +129,7 @@ const bloopLook: CharacterLook = {
   ],
   floorY: -0.78,
   hitArea: { x: 0, y: -0.3, radiusX: 0.8, radiusY: 0.55 },
-  colors: {
-    light: "#e0f5a8",
-    base: "#b8e05a",
-    deep: "#7fa82a",
-    ink: "#23330a",
-    blush: "#f08a6a",
-    mouth: "#4b2a14",
-  },
+  colors: bodyColours(palettes.bloop),
   face: {
     eyeSpacing: 0.26,
     eyeY: -0.2,
@@ -169,14 +162,7 @@ const misoLook: CharacterLook = {
   ],
   floorY: -0.82,
   hitArea: { x: 0, y: -0.45, radiusX: 0.8, radiusY: 0.45 },
-  colors: {
-    light: "#9be4dc",
-    base: "#3cc2b4",
-    deep: "#1f7f75",
-    ink: "#0f3a36",
-    blush: "#f2907a",
-    mouth: "#3b1c18",
-  },
+  colors: bodyColours(palettes.miso),
   face: {
     eyeSpacing: 0.2,
     eyeY: -0.36,
@@ -211,6 +197,7 @@ export const cast: Record<CastId, Character> = {
     word: "Chit-chat",
     invite: { line: "I need ears. Yours, specifically.", aside: "Three minutes, out loud, about your day." },
     look: pipLook,
+    palette: palettes.pip,
   },
   sterling: {
     id: "sterling",
@@ -224,6 +211,7 @@ export const cast: Record<CastId, Character> = {
       aside: "Let me out and we start.",
     },
     look: sterlingLook,
+    palette: palettes.sterling,
   },
   bloop: {
     id: "bloop",
@@ -234,6 +222,7 @@ export const cast: Record<CastId, Character> = {
     word: "Th-th-think",
     invite: { line: "That “th” you swallow? We’ll make it sing.", aside: "Let me out and we start." },
     look: bloopLook,
+    palette: palettes.bloop,
   },
   miso: {
     id: "miso",
@@ -247,6 +236,7 @@ export const cast: Record<CastId, Character> = {
       aside: "Let me out and we’ll order that coffee together.",
     },
     look: misoLook,
+    palette: palettes.miso,
   },
 };
 
