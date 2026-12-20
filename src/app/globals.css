@@ -195,7 +195,7 @@
 @utility jelly-surface {
   position: relative;
   border: 2px solid var(--world-rim);
-  border-radius: 9999px;
+  border-radius: var(--jelly-radius, 9999px);
   color: var(--world-on-fill);
   background: linear-gradient(
     180deg,
@@ -244,6 +244,42 @@
   --world-fill: var(--world-card);
   --world-fill-deep: var(--world-soft);
   --world-on-fill: var(--world-ink);
+}
+
+/* The jelly material with a card's corners, for paragraphs on the landing's walls. */
+@utility jelly-panel {
+  --jelly-radius: var(--radius-md);
+}
+
+/*
+ * A box the cast bumps into gives a little too: the stage sets `--press` (0–1) where it presses into a body, and the
+ * box squashes and springs back with it.
+ */
+@utility jelly-press {
+  transform: scale(calc(1 + var(--press, 0) * 0.04), calc(1 - var(--press, 0) * 0.07));
+  transition: transform var(--duration-spring) var(--ease-spring);
+  @media (prefers-reduced-motion: reduce) {
+    transform: none;
+  }
+}
+
+/*
+ * The landing's chapters (DESIGN.md §5): long enough that the text holds still while the cast acts, and the roll
+ * call long enough for each friend to step forward in turn. On wide screens scrolling settles on each chapter's start.
+ */
+@utility chapter {
+  min-height: 170svh;
+  scroll-snap-align: start;
+}
+@utility chapter-long {
+  min-height: 420svh;
+  scroll-snap-align: start;
+}
+/* Wide screens only: on a phone the last chapter is taller than the screen, and snapping yanked its button away. */
+@media (min-width: 48rem) {
+  html:has([data-story]) {
+    scroll-snap-type: y proximity;
+  }
 }
 
 /*

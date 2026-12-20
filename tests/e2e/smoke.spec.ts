@@ -12,6 +12,19 @@ test("a stranger lands on Pip, scrolls past the Plus cast and the prices, and ge
   const response = await page.goto("/");
   expect(response?.status()).toBe(200);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Say it out loud. Pip’s listening.");
+  // The test jumps to the bottom of the story in a few hundred milliseconds, faster than any reader can scroll, so it
+  // waits for the stage to mount (the story is hydrated) before tapping anything.
+  await expect(page.locator("canvas[data-stage]")).not.toHaveAttribute("data-stage", "starting");
+
+  // The roll call holds while the reader scrolls; the friend it has reached lights up.
+  const rollCall = page.getByRole("list", { name: "The cast" });
+  await rollCall.scrollIntoViewIfNeeded();
+  await expect(rollCall.getByRole("listitem")).toHaveCount(4);
+  await page.evaluate(() => {
+    const chapter = document.getElementById("cast");
+    if (chapter) window.scrollTo(0, chapter.offsetTop + (chapter.offsetHeight - innerHeight) * 0.95);
+  });
+  await expect(rollCall.locator('[aria-current="true"]')).toContainText("Miso");
 
   // The story: each Plus character gets its own chapter, then the prices from the plans.
   for (const name of ["Sterling", "Bloop", "Miso"]) {

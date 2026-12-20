@@ -1,7 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { cast, type CastId } from "@/features/characters/cast";
 import { JellyStage } from "@/features/jelly/components/jelly-stage";
 import { SpeechBubble } from "@/features/jelly/components/speech-bubble";
@@ -16,21 +24,45 @@ const TOPIC_EVERY_MS = 2600;
 
 const noCall = () => undefined;
 
+/** The roll call's order: Pip first, then the friends Plus brings. */
+const ROLL_CALL: readonly CastId[] = ["pip", "sterling", "bloop", "miso"];
+/** The share of the roll call chapter spent letting the row form before the first friend steps forward. */
+const ROW_FORMS = 0.1;
+
+/** Which friend the roll call has reached, from how far through its chapter the reader has scrolled (0–1). */
+function rollCallAt(progress: number): CastId | undefined {
+  if (progress < ROW_FORMS) return undefined;
+  const step = Math.floor(((progress - ROW_FORMS) / (1 - ROW_FORMS)) * ROLL_CALL.length);
+  return ROLL_CALL[Math.min(ROLL_CALL.length - 1, step)];
+}
+
+/** How far the reader has scrolled through a chapter that is taller than the screen: 0 at its top, 1 at its end. */
+function progressThrough(section: HTMLElement): number {
+  const rect = section.getBoundingClientRect();
+  return Math.min(1, Math.max(0, -rect.top / Math.max(rect.height - innerHeight, 1)));
+}
+
+type Scene = { id: string; spotlight: CastId | undefined };
+
 /**
- * The beat on stage: the last section whose top has scrolled above the middle of the screen. Read once a frame at
- * most, from the sections' `data-beat`, so the story's order lives in the markup.
+ * The beat on stage: the last section whose top has scrolled above the middle of the screen, and in the roll call
+ * the friend it has reached. Read once a frame at most, from the sections' `data-beat`, so the story's order lives
+ * in the markup; state only changes when one of them does.
  */
-function useActiveBeat(story: RefObject<HTMLElement | null>): Beat {
-  const [id, setId] = useState(openingBeat.id);
+function useActiveScene(story: RefObject<HTMLElement | null>): { beat: Beat; spotlight: CastId | undefined } {
+  const [scene, setScene] = useState<Scene>({ id: openingBeat.id, spotlight: undefined });
   useEffect(() => {
     let frame = 0;
     const read = () => {
       frame = 0;
-      let active: string | undefined;
+      let active: HTMLElement | undefined;
       for (const section of story.current?.querySelectorAll<HTMLElement>("[data-beat]") ?? []) {
-        if (section.getBoundingClientRect().top < innerHeight * 0.5) active = section.dataset.beat;
+        if (section.getBoundingClientRect().top < innerHeight * 0.5) active = section;
       }
-      setId(active ?? openingBeat.id);
+      const id = active?.dataset.beat ?? openingBeat.id;
+      const spotlight =
+        active && "rollCall" in active.dataset ? rollCallAt(progressThrough(active)) : undefined;
+      setScene((was) => (was.id === id && was.spotlight === spotlight ? was : { id, spotlight }));
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(read);
@@ -44,7 +76,43 @@ function useActiveBeat(story: RefObject<HTMLElement | null>): Beat {
       window.removeEventListener("resize", schedule);
     };
   }, [story]);
-  return beats.find((beat) => beat.id === id) ?? openingBeat;
+  return { beat: beats.find((beat) => beat.id === scene.id) ?? openingBeat, spotlight: scene.spotlight };
+}
+
+const SpotlightContext = createContext<CastId | undefined>(undefined);
+
+/**
+ * The roll call's card: the four of them with what each practises. As the chapter scrolls, the friend stepping
+ * forward on stage lights up here in its own colour.
+ */
+export function RollCall() {
+  const lit = useContext(SpotlightContext);
+  return (
+    <ol
+      data-jelly-obstacle
+      aria-label="The cast"
+      className="jelly-surface flex jelly-press flex-col gap-1 p-3 jelly-card jelly-panel"
+    >
+      {ROLL_CALL.map((id) => {
+        const character = cast[id];
+        const on = id === lit;
+        return (
+          <li
+            key={id}
+            data-world={id}
+            aria-current={on ? "true" : undefined}
+            className={`flex items-baseline gap-3 rounded-sm px-3 py-1 transition-colors duration-base md:py-2 ${on ? "bg-world-fill text-world-on-fill" : ""}`}
+          >
+            <span className="w-20 font-display text-lg font-semibold md:w-24 md:text-xl">
+              {character.name}
+            </span>
+            <span className="flex-1 md:text-lg">{character.mode}</span>
+            <span className="text-sm font-semibold">{character.tier === "free" ? "Free" : "Plus"}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
 /** Cycles Pip's topics while Pip leads; holds still for people who asked for less motion. */
@@ -134,23 +202,27 @@ function StoryBar({ beat }: { beat: Beat }) {
  */
 export function LandingStory({ children }: { children: ReactNode }) {
   const story = useRef<HTMLDivElement>(null);
-  const beat = useActiveBeat(story);
+  const { beat, spotlight } = useActiveScene(story);
   const touch = useTouchAnswers({ character: "pip", inCall: false, sendNote: noCall });
   return (
     <div
       ref={story}
+      data-story
       data-world={beat.world}
       className="relative flex-1 bg-world-wall text-world-ink transition-colors duration-slow"
     >
       <JellyStage
         beat={beat}
+        spotlight={spotlight}
         bubble={<SpeechBubble bubble={touch.bubble} />}
         onReaction={(reaction, who) => {
           if (who === "pip") touch.onReaction(reaction);
         }}
       />
       <StoryNav world={beat.world} soundOn={touch.soundOn} onSound={touch.toggleSound} />
-      <main className="relative z-10">{children}</main>
+      <SpotlightContext value={spotlight}>
+        <main className="relative z-10">{children}</main>
+      </SpotlightContext>
       <StoryBar beat={beat} />
     </div>
   );
