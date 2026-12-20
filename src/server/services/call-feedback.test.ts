@@ -1,0 +1,116 @@
+import { describe, expect, it, vi } from "vitest";
+import type { ModelFeedback } from "@/features/feedback/schema";
+import type { Claim, FeedbackOutcome, SessionRow } from "@/server/db/sessions";
+import { finishCall, getCallResult, MIN_LEARNER_WORDS } from "./call-feedback";
+import type { ModelRun } from "./feedback-model";
+
+const user = (text: string) => ({ speaker: "user" as const, text });
+const enoughWords = user(
+  "Yesterday I go to the market with my sister and we buyed many vegetables for the dinner, um, it was very fun",
+);
+const tooFew = user("Hello, I am fine thanks.");
+
+const modelFeedback: ModelFeedback = {
+  fixes: [{ said: "I go to the market", better: "I went to the market", why: "It happened yesterday." }],
+  bestSentence: "It was very fun",
+  report: {
+    fluency: "Good pace.",
+    grammar: "Watch past tenses.",
+    vocabulary: "Nice range.",
+    nextTime: "Past tense.",
+  },
+};
+
+function deps(
+  claim: Claim,
+  run: ModelRun = {
+    ok: true,
+    feedback: modelFeedback,
+    costUsd: 0.002,
+    tokens: { input: 900, output: 400 },
+    ms: 1800,
+  },
+) {
+  let row: SessionRow = {
+    character_id: "pip",
+    feedback_status: "writing",
+    feedback_attempts: 1,
+    feedback: null,
+  };
+  return {
+    claim: vi.fn(() => Promise.resolve(claim)),
+    write: vi.fn(() => Promise.resolve(run)),
+    addSpend: vi.fn(() => Promise.resolve(true)),
+    save: vi.fn((_id: string, outcome: FeedbackOutcome) => {
+      row = {
+        ...row,
+        feedback_status: outcome.status,
+        feedback: outcome.status === "ready" ? outcome.feedback : null,
+      };
+      return Promise.resolve(true);
+    }),
+    read: vi.fn(() => Promise.resolve({ ok: true as const, row })),
+  };
+}
+
+const finish = { sessionId: "s-1", userId: "u-1", requestId: "r-1", transcript: [enoughWords] };
+
+describe("finishCall", () => {
+  it("writes feedback once, adds the counted fillers, and adds the model's cost to today's spend", async () => {
+    const d = deps({ ok: true, transcript: [enoughWords], characterId: "pip" });
+    const result = await finishCall(finish, d);
+    expect(d.write).toHaveBeenCalledOnce();
+    expect(d.addSpend).toHaveBeenCalledWith(0.002);
+    expect(result).toEqual({
+      ok: true,
+      result: {
+        status: "ready",
+        characterId: "pip",
+        // The full report stays on the server for a free visitor.
+        feedback: { ...modelFeedback, fillers: [{ word: "um", count: 1 }], report: null },
+      },
+    });
+  });
+
+  it(`skips the model when the learner said under ${MIN_LEARNER_WORDS} words`, async () => {
+    const d = deps({ ok: true, transcript: [tooFew], characterId: "pip" });
+    const result = await finishCall({ ...finish, transcript: [tooFew] }, d);
+    expect(d.write).not.toHaveBeenCalled();
+    expect(d.addSpend).not.toHaveBeenCalled();
+    expect(result).toEqual({ ok: true, result: { status: "too_short", characterId: "pip" } });
+  });
+
+  it("gives the feedback from the stored transcript, not the one sent now (a retry can't swap the words)", async () => {
+    const d = deps({ ok: true, transcript: [enoughWords], characterId: "pip" });
+    await finishCall(
+      { ...finish, transcript: [user("something else entirely, said only on the retry request")] },
+      d,
+    );
+    expect(d.write).toHaveBeenCalledWith([enoughWords], "Pip");
+  });
+
+  it("doesn't run the model for a call it can't claim (someone else's, already written, or out of attempts)", async () => {
+    const d = deps({ ok: false, reason: "not_claimable" });
+    await finishCall(finish, d);
+    expect(d.write).not.toHaveBeenCalled();
+  });
+
+  it("records a failed run, still charges what it cost, and offers a retry", async () => {
+    const d = deps(
+      { ok: true, transcript: [enoughWords], characterId: "pip" },
+      { ok: false, cause: "feedback did not match the schema", costUsd: 0.001, ms: 2000 },
+    );
+    const result = await finishCall(finish, d);
+    expect(d.addSpend).toHaveBeenCalledWith(0.001);
+    expect(d.save).toHaveBeenCalledWith("s-1", { status: "failed", costUsd: 0.001 });
+    expect(result).toEqual({ ok: true, result: { status: "failed", characterId: "pip", canRetry: true } });
+  });
+});
+
+describe("getCallResult", () => {
+  it("says not found for a call that isn't the visitor's", async () => {
+    const read = vi.fn(() => Promise.resolve({ ok: true as const, row: undefined }));
+    const d = { ...deps({ ok: false, reason: "not_claimable" }), read };
+    expect(await getCallResult("s-1", "someone-else", d)).toEqual({ ok: false, reason: "not_found" });
+  });
+});
