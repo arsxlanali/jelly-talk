@@ -221,3 +221,22 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
 - **Fix:** re-measure the distance after settling the hit, so real hits are opaque and only true near misses at
   the outline get partial alpha. My earlier claim (commit 7c4b9a6) that halving the inner march's last step
   removed the rings was wrong; that change, a later over-stepping march and a dither were all reverted.
+
+### 2026-12-20: The landing comes alive (one stage, a story)
+
+- **Engineer's feedback:** the landing felt blank; they sent a recording of the reference site and asked for that
+  level of life. Plan agreed: one full-screen stage behind a scroll story, not motion bolted onto cards (ADR 0008).
+- **A seam along every word.** A faint line ran across the wall at the top of each giant word's box, past where
+  the letters end. The texture was sampled only inside the box, so 2×2 pixel quads on its border had broken
+  derivatives and the GPU picked the smallest mip (the whole word averaged). Sampling everywhere and masking after
+  removed it.
+- **The word was placed for the wrong screen.** On a phone the first word showed as a huge "H" behind the headline:
+  its place was computed when the beat started, before the stage knew the viewport. Places are now computed every
+  frame from the beat. The same pass caught "Hello!" reading as "Hell" with Pip covering "o!"; it is "Speak up!".
+- **Goo fused the row.** Bloop and Miso stayed joined after the split. Goo now follows motion: strong while bodies
+  split, travel or melt, gone 0.8 s after they stand still.
+- **e2e froze, then flaked.** Four canvases had timed out; one stage at full screen ran at ~1 fps in software GL and
+  took ~11 s to step its resolution down, frozen the whole time. Software GL (SwiftShader, llvmpipe) is now detected
+  and the stage shows still drawings; a slow real GPU drops to low resolution after three crawling frames. The smoke
+  test still failed 1 in 6 runs: the renderer had been compiling its big shader before the software check, stalling
+  the click on "Talk to Pip". Checking before compiling fixed it (12/12, smoke 8/8 repeated).

@@ -18,7 +18,8 @@ before they are brave enough to talk to it.
 - **One world per screen**: the active character's tint, ink and jelly. Paying for Plus is visible: Sterling's plum
   world replaces Pip's peach one.
 - Speak like a kind tutor: short sentences, second person, no jargon, never shaming ("Try 'I went', not 'I goed'").
-- Show, don't explain: the first screen shows Pip and one button, not a feature list.
+- Show, don't explain: the first screen shows Pip and one button, not a feature list. The landing tells the rest as a
+  short story the cast acts out (§5, "The landing stage"), not as feature cards.
 
 **We avoid** the common AI-generated defaults: cream with a terracotta accent, purple gradients, frosted-glass blur,
 rows of identical cards with grey shadows, all-caps eyebrow labels, emoji as icons, "→" on every button, centred walls
@@ -46,6 +47,10 @@ Every text pair passes AA; `src/app/globals.test.ts` checks it.
 Shared: `success #1A7A50` (corrected sentences), `danger #C2412D` (errors, text and icons only), `focus #2F6FEB`
 (2 px ring, 2 px offset). Bloop (`#B8E05A`) and Miso (`#3CC2B4`) have worlds too, built the same way in
 `globals.css`, so the landing can show each locked character in its own colour.
+
+**Walls** (`wall`: Pip `#FFD36B`, Sterling `#C7C4F5`, Bloop `#F9A8C9`, Miso `#F6C9A0`) are the landing's saturated,
+full-screen backgrounds. Each contrasts with its character's body so the jelly pops, and each passes AA with the
+world's `ink` and `muted` (tested). The page takes the wall of the chapter in view.
 
 ## 3. Typography
 
@@ -92,7 +97,7 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
 - **UI** uses CSS transitions on `transform` and `opacity` only, never `transition: all`.
 - **Every button moves like jelly** (`squish`): it swells a little under a mouse, sinks fast when pressed
   (`duration-fast`) and springs back past rest when let go (`ease-spring`). Touch screens skip the hover.
-- **Primary jelly buttons** (`jelly`) rise under a mouse with their highlight sliding along, squash wider and
+- **Primary jelly buttons** (`jelly-surface jelly`: the glossy material, then its motion) rise under a mouse with their highlight sliding along, squash wider and
   shorter when pressed, and wobble back with `ease-spring`.
 - **The characters** are real-time 3D jelly (ADR 0007): a WebGL2 signed-distance-field renderer driven by a small
   "brain" of springs. They breathe, blink, follow the pointer with their eyes, dent and wobble when poked, and change
@@ -114,9 +119,17 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   this is cut off. Outside a call the character
   answers in a speech bubble (`pop-in`: `duration-slow`, `ease-emphasised`, a fade under reduced motion) and a short
   clip in its own call voice; in a call the live model answers out loud.
+- **The landing stage** (ADR 0008): one full-screen jelly scene behind the page; the text scrolls over it in
+  chapters, each a beat (who is on stage, where, the wall colour, a giant word). Between beats the lead travels on
+  springs and lags behind like a carried jelly, morphs into the next character, pinches off pieces that grow into the
+  cast (joined by goo while they move) and melts them back; the new wall colour floods in from behind it in a
+  wobbling ring, and a pale word the width of the screen sits behind the cast, bent by the jelly in front of it.
+  Loose drops orbit the lead. Text sits on the side opposite the character on wide screens and below it on a phone.
+  A pale jelly nav pill (`jelly-card`) at the top and a dark jelly bar (`jelly-ink`) at the bottom ("Practise
+  _topic_ with Pip", topics cycling) keep a call one tap away. Without a GPU the cast stands as still drawings.
 - **Page changes:** the View Transitions API between talk and result where supported, otherwise an instant swap.
 - **Loading:** skeletons shaped like the content, with a gentle shimmer; Pip "thinking" while feedback generates.
-- **`prefers-reduced-motion`:** the jelly keeps blinking and changing expression but drops breathing, wobble and bounce; no button squish, shimmer or view transitions.
+- **`prefers-reduced-motion`:** the jelly keeps blinking and changing expression but drops breathing, wobble and bounce; no button squish, shimmer or view transitions. On the landing, characters, colours and words change in place (no travel, morph or flood) and the bar's topics hold still.
 
 ## 6. States (every screen)
 
