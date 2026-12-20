@@ -387,3 +387,21 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
 - **Fix:** the wrapper is click-through too. A new e2e test presses beside the text and expects the canvas there;
   it failed on phone and desktop before the fix. Nothing had caught it because the only poke test runs on `/talk`,
   where a poke button sits on top of the stage.
+
+### Caps and spend guards, so voice can go on in production
+
+- **Why now:** after the stack was merged, production had no voice env, on purpose: ADR 0005 keeps voice off on
+  the public URL until free use is capped. Reviewers must be able to call Pip on the live URL, so the caps moved
+  ahead of the money path.
+- **The accounting the architecture had planned didn't hold.** It counted a call's seconds when the call finished.
+  Gemini tokens can't be revoked, so a client could say "finished" at once, get the seconds back, keep talking on
+  the same token, and repeat. Now seconds and worst-case cost are reserved in one Postgres transaction before the
+  token exists, and given back only if no token was issued (ADR 0009). Cost: free is one 3-minute call a day, even
+  if you hang up early, which is what the landing says.
+- **No proxy.** The plan had a `proxy.ts` to refresh the Supabase session. Next 16's docs call proxy a last resort,
+  and route handlers can write cookies, so the voice route gets or creates the anonymous user itself.
+- **The IP header.** Checked Vercel's docs instead of guessing: the leftmost `X-Forwarded-For` is the client,
+  because Vercel overwrites what the client sends; `x-real-ip` has no such guarantee.
+- **Lint vs untyped RPC.** No generated DB types until the project is linked, so `rpc()` returns `any`. Typing the
+  destructured value as `unknown` still tripped `no-unsafe-assignment`; assigning the property to an `unknown`
+  variable and parsing it with zod didn't.
