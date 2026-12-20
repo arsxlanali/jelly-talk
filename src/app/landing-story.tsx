@@ -162,9 +162,12 @@ function StoryNav({ world, soundOn, onSound }: NavProps) {
         <a href="#cast" className={`hidden md:inline-flex ${buttonClass({ kind: "quiet", size: "sm" })}`}>
           The cast
         </a>
-        <a href="#start" className={buttonClass({ kind: "quiet", size: "sm" })}>
+        <a href="#start" className={`hidden md:inline-flex ${buttonClass({ kind: "quiet", size: "sm" })}`}>
           Plus
         </a>
+        <Link href="/practice" className={buttonClass({ kind: "quiet", size: "sm" })}>
+          Your practice
+        </Link>
         <Button
           kind="quiet"
           size="icon"

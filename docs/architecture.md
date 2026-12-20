@@ -3,6 +3,10 @@
 The scope and the reasons behind it are in [AGENTS.md](../AGENTS.md#brief). This document covers how the product is built.
 Decisions with real alternatives have an ADR in [decisions/](decisions/).
 
+## Google-first account recovery and saved practice
+
+See [Google authentication setup and flow](engineering/google-auth.md). `/practice` reads bounded owner-scoped session summaries through `/api/practice`; full reports retain the existing entitlement checks. Permanent accounts are recognized from verified Supabase identity and are never prompted for another email. Guest Google linking preserves UUID; callback cookie writes are committed only after owner verification. Existing-account conflicts preserve the guest instead of merging automatically. A result can offer a self-guided phrase recall exercise; it does not record a pronunciation or mastery score.
+
 ## 1. System
 
 ```mermaid

@@ -6,7 +6,7 @@ import { supabaseEnv } from "@/lib/env";
 export type Visitor = { ok: true; userId: string } | { ok: false; cause: string };
 
 /** A Supabase client on this request's cookies: a refreshed session goes back to the browser in the response. */
-async function sessionClient() {
+export async function sessionClient() {
   const env = supabaseEnv();
   const cookieStore = await cookies();
   return createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
