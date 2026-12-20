@@ -36,13 +36,14 @@ export type Character = {
 
 /**
  * Every character's colours, from two values each: their body and their wall (palette.ts derives the rest, for the
- * page and the 3D body, with contrast enforced). Retune a character here and nowhere else.
+ * page and the 3D body, with contrast enforced). Retune a character here and nowhere else. Walls are the body's own
+ * hue, tone on tone (body ~60% towards white in OKLab; DESIGN.md §2).
  */
 const palettes = {
-  pip: { body: "#ff9a70", wall: "#ffd36b" },
-  sterling: { body: "#7473c8", wall: "#c7c4f5" },
-  bloop: { body: "#b8e05a", wall: "#bfe2f6" },
-  miso: { body: "#3cc2b4", wall: "#f6c9a0" },
+  pip: { body: "#ff9a70", wall: "#ffd8c6" },
+  sterling: { body: "#7473c8", wall: "#c4c6eb" },
+  bloop: { body: "#b8e05a", wall: "#e2f4c3" },
+  miso: { body: "#3cc2b4", wall: "#bce7e0" },
 } satisfies Record<CastId, PaletteSeed>;
 
 /**
@@ -69,7 +70,7 @@ const pipLook: CharacterLook = {
     mouthWidth: 0.15,
   },
   ears: { root: [0.24, 0.34], length: 0.64, radius: 0.16 },
-  density: 1.5,
+  density: 2.4,
   personality: {
     springiness: 1,
     wobble: 1,
@@ -107,7 +108,7 @@ const sterlingLook: CharacterLook = {
     mouthY: 0.13,
     mouthWidth: 0.12,
   },
-  density: 1.1,
+  density: 2.0,
   personality: {
     springiness: 1.3,
     wobble: 0.6,
@@ -139,7 +140,7 @@ const bloopLook: CharacterLook = {
     mouthY: -0.42,
     mouthWidth: 0.16,
   },
-  density: 1.3,
+  density: 2.1,
   personality: {
     springiness: 0.8,
     wobble: 1.4,
@@ -172,7 +173,7 @@ const misoLook: CharacterLook = {
     mouthY: -0.56,
     mouthWidth: 0.13,
   },
-  density: 1.3,
+  density: 2.1,
   personality: {
     springiness: 0.7,
     wobble: 1.1,

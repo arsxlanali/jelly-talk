@@ -34,10 +34,10 @@ cards); utilities read it (`bg-world-tint`, `text-world-ink`).
 
 | Character | `body` (the jelly) | `wall` (full-screen background) |
 | --------- | ------------------ | ------------------------------- |
-| Pip       | `#FF9A70`          | `#FFD36B`                       |
-| Sterling  | `#7473C8`          | `#C7C4F5`                       |
-| Bloop     | `#B8E05A`          | `#BFE2F6`                       |
-| Miso      | `#3CC2B4`          | `#F6C9A0`                       |
+| Pip       | `#FF9A70`          | `#FFD8C6`                       |
+| Sterling  | `#7473C8`          | `#C4C6EB`                       |
+| Bloop     | `#B8E05A`          | `#E2F4C3`                       |
+| Miso      | `#3CC2B4`          | `#BCE7E0`                       |
 
 `src/features/characters/palette.ts` derives everything else by mixing in OKLab (`src/lib/colour.ts`), and the root
 layout writes the result as one `[data-world]` rule per character:
@@ -54,8 +54,11 @@ layout writes the result as one `[data-world]` rule per character:
 
 Contrast is enforced while deriving and checked again by `palette.test.ts` (every AA text pair, 3:1 for rims).
 **Retuning a character means editing its two values.** Walls must stay light: page text sits directly on them, and
-a wall too dark for dark ink fails the test. Pick a wall that contrasts with the body's hue; the jelly reflects its
-wall, so a clashing wall muddies the body (Bloop on pink turned olive). The page takes the wall of the chapter in view.
+a wall too dark for dark ink fails the test. Each wall is the character's own hue, tone on tone: the body mixed about
+60% towards white in OKLab. Contrasting walls were tried first (Pip on yellow, Bloop on sky blue, Sterling on a
+cooler lilac); the jelly shows its wall through it, and a wall of another hue muddied the body (Bloop on pink turned
+olive). The bodies are dense enough (`density` per character in `cast.ts`, milkiness in the shader) that they read
+as solid jelly in front of their own colour. The page takes the wall of the chapter in view.
 
 Shared, not per character: `success #1A7A50` (corrected sentences), `danger #C2412D` (errors, text and icons only),
 `focus #2F6FEB` (2 px ring, 2 px offset).

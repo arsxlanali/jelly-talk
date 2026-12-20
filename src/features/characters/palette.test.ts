@@ -28,7 +28,7 @@ describe("character worlds", () => {
   it("writes one rule per character, Pip's also the page default", () => {
     const css = worldCss(Object.fromEntries(castIds.map((id) => [id, cast[id].palette])));
     expect(css.split("\n")).toHaveLength(castIds.length);
-    expect(css).toMatch(/^:root,\[data-world="pip"\]\{--world-wall:#ffd36b;/);
+    expect(css).toMatch(/^:root,\[data-world="pip"\]\{--world-wall:#ffd8c6;/);
     expect(css.match(/--world-[a-z-]+:#[0-9a-f]{6};/g)).toHaveLength(castIds.length * 11);
   });
 });
