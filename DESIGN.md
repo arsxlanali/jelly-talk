@@ -93,11 +93,12 @@ world's `ink` and `muted` (tested). The page takes the wall of the chapter in vi
   in the last 30 s. The controls sit in the landing's dark jelly bar (`jelly-ink`, `ink` toggles), and the
   transcript is a jelly card: a sheet above the bar on a phone, a side panel on desktop. No ring around the
   character: it fought the character for attention.
-- **The caller's corner.** In a call the giant word gives way to the caller's room, raised in clay in the wall's own
-  colour: shaded from the top left with a soft shadow, painted only lighter or darker, never a new hue. Pip's
-  corner has a round window right behind its head, a shelf of jars, a framed heart, a hanging plant, a clock and
-  bunting. It covers the wall: a desktop sees nearly all of it, a phone the window. It fades under text like the
-  word does. Drawn once per character in `src/features/jelly/render/scenes.ts`.
+- **The caller's room.** In a call the giant word leaves and the caller's furniture pops in, made of the same
+  see-through jelly as the characters (gloss, refraction, deeper colour where thick) but without a face. Pip has
+  a shelf of jars, a glowing globe lamp swinging on its cord (it lights a warm pool on the wall) and a potted
+  plant. Pale tints of the caller's colour, so the caller stays the strongest thing on screen; the leaves are the
+  one green. Fewer, smaller pieces on a phone. Set out in `src/features/jelly/stage/furniture.ts`. A flat clay
+  drawing was tried first and read as 2D wallpaper next to the 3D jelly.
 
 ## 5. Motion
 

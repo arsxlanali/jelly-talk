@@ -345,3 +345,21 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   format.
 - **A commit with a lint error.** The check and the commit were chained with `;`, so the commit ran anyway. Fixed
   by splitting the method, amended before any push.
+
+### 2026-12-20: From clay wallpaper to jelly furniture
+
+- **Engineer's feedback:** the clay corner looked 2D and didn't match the app. Right: it was an embossed
+  drawing on one plane, matte, with no depth, next to a glossy ray-traced character. Offered a 3D room of matte
+  shapes, depth and floating drops, or furniture made of jelly. The engineer chose jelly furniture, the most
+  on-brand and the costliest to draw. The clay commit was reverted, not edited away.
+- **Furniture without a face.** Bodies carry a brain, a face and morphing between characters; furniture needs none
+  of that. It's a separate list of up to 12 jelly shapes (sphere, round cone, round box), grouped into pieces that
+  melt within themselves but never into the characters. It's shaded by the same rules (refraction, absorption,
+  fresnel, glints), and each piece tints the wall behind it. A ray only marches where it can meet a body, a drop
+  or a piece of furniture.
+- **Two shapes that lied.** A round cone with a wide bottom is a ball, so the lamp shade was a sphere; it became a
+  globe with a cap. The plant's tall cone pot blended its colour into the leaves and looked like a carrot; the
+  pot became a rounded box, and the leaves are their own piece. The first plant also had 13 shapes for 12 slots,
+  so a test now checks every room fits.
+- **Cost:** measured 61 fps in the select and in a call with furniture, at 1280 px (2x) and 375 px (3x), on this
+  Mac's GPU. Not yet measured on a real phone.
