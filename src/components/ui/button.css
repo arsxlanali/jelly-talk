@@ -57,7 +57,8 @@
 
 /*
  * Kinds. `jelly` is the glossy material in the world's colour (pair it with `jelly-surface`): the main action of a
- * screen. The rest are flat: `quiet` (nav links, icon buttons), `soft` (toggles; dark when pressed), `danger` (ending a call).
+ * screen. The rest are flat: `quiet` (nav links, icon buttons), `soft` (toggles; dark when pressed), `ink` (toggles on a
+ * dark `jelly-ink` bar; light when pressed), `danger` (ending a call).
  */
 @utility button-quiet {
   @media (hover: hover) {
@@ -72,6 +73,14 @@
   &[aria-pressed="true"] {
     background-color: var(--world-ink);
     color: var(--world-tint);
+  }
+}
+@utility button-ink {
+  background-color: color-mix(in oklab, var(--world-card) 16%, transparent);
+  color: var(--world-card);
+  &[aria-pressed="true"] {
+    background-color: var(--world-card);
+    color: var(--world-ink);
   }
 }
 @utility button-danger {

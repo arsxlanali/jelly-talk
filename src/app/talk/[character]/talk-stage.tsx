@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Offer } from "@/components/ui/offer";
 import { TRIAL_DAYS } from "@/features/billing/plans";
@@ -19,11 +19,10 @@ import { JellyStage, LockGlyph } from "@/features/jelly/components/jelly-stage";
 import { SpeechBubble } from "@/features/jelly/components/speech-bubble";
 import { useTouchAnswers } from "@/features/jelly/hooks/use-touch-answers";
 import type { Beat } from "@/features/jelly/stage/director";
+import { CallBubble, CallTurn } from "@/features/voice/components/call-bubble";
 import { CallDock } from "@/features/voice/components/call-dock";
 import { CallEnded, MicPrimer, TranscriptPanel } from "@/features/voice/components/call-panels";
-import { CaptionStrip } from "@/features/voice/components/caption-strip";
 import { SoundIcon, SoundOffIcon } from "@/features/voice/components/icons";
-import { TimeRing } from "@/features/voice/components/time-ring";
 import { useLiveCall, type LiveCall } from "@/features/voice/hooks/use-live-call";
 
 /** A mood read from the character's words fades back to neutral after this long. */
@@ -97,6 +96,19 @@ const pickedBeat = (id: CastId): Beat => ({
 });
 
 /**
+ * A call is just the two of you: the friends and the podiums leave, the giant word goes, and the caller stands alone
+ * in the middle, bigger, with its speech bubble hanging under it (DESIGN.md §6).
+ */
+const callBeat = (id: CharacterId): Beat => ({
+  id: `call-${id}`,
+  cast: [id],
+  world: id,
+  word: "",
+  wide: { x: 0, y: 0.4, size: 0.4 },
+  narrow: { x: 0, y: 0.52, size: 0.3 },
+});
+
+/**
  * Who is picked, starting from the address; picking another rewrites the address (no navigation), so a shared link
  * opens on the same friend.
  */
@@ -136,8 +148,8 @@ function useArrowKeys(step: (by: number) => void, enabled: boolean) {
 
 /**
  * The talk screen is a character select: the whole cast on the picked friend's wall, the picked one big in the
- * middle with drops orbiting it. Pip can be called; a Plus friend shows what Plus gives. In a call the friends shrink
- * back to watch, the caption sits under the character and the controls in the thumb zone.
+ * middle with drops orbiting it. Pip can be called; a Plus friend shows what Plus gives. In a call the others leave:
+ * the caller alone with its speech bubble, whose turn it is, and the controls in the thumb zone.
  */
 export function TalkStage({ initial }: { initial: CastId }) {
   const { picked, pick, step, explored } = usePicked(initial);
@@ -149,6 +161,7 @@ export function TalkStage({ initial }: { initial: CastId }) {
   const [panels, setPanels] = useState<Panels>({ captions: true, transcript: false });
   const live = call.status === "live";
   const busy = live || call.status === "starting";
+  const transcriptOpen = panels.transcript && live;
   useCallShortcuts(call, live, setPanels);
   useArrowKeys(step, !busy);
   const touch = useTouchAnswers({ character: caller, inCall: live, sendNote: call.sendNote });
@@ -158,10 +171,10 @@ export function TalkStage({ initial }: { initial: CastId }) {
     // On desktop the open transcript takes the right edge.
     <div
       data-world={picked}
-      className={`flex min-h-dvh flex-col bg-world-wall text-world-ink transition-colors duration-slow ${panels.transcript && live ? "lg:pr-96" : ""}`}
+      className={`flex min-h-dvh flex-col bg-world-wall text-world-ink transition-colors duration-slow ${transcriptOpen ? "lg:pr-104" : ""}`}
     >
       <JellyStage
-        beat={pickedBeat(picked)}
+        beat={busy ? callBeat(caller) : pickedBeat(picked)}
         spotlight={picked}
         locked={lockedIds}
         onSelect={busy ? undefined : pick}
@@ -169,7 +182,7 @@ export function TalkStage({ initial }: { initial: CastId }) {
         pokeButton
         aroundStar={
           <>
-            <CallClock call={call} />
+            {live && panels.captions && <CallBubble call={call} userLine={latestUserLine(call)} />}
             <SpeechBubble bubble={touch.bubble} />
           </>
         }
@@ -180,18 +193,19 @@ export function TalkStage({ initial }: { initial: CastId }) {
       <TalkNav live={live} name={name} soundOn={touch.soundOn} onSound={touch.toggleSound} />
       <CallStatus status={call.status} name={name} />
 
-      {/* A fixed height, so the name plate stands in the same place for every friend. */}
-      <section className="relative z-10 mt-auto flex min-h-96 flex-col items-center gap-5 px-6 pb-8 md:min-h-80">
-        {!busy && <Picker picked={picked} onStep={step} hint={!explored} />}
-        {callable.success ? (
-          <CallBody call={call} caller={caller} captions={panels.captions} />
-        ) : (
-          <UnlockOffer id={picked} />
-        )}
-      </section>
-
-      {busy && <CallControls call={call} panels={panels} setPanels={setPanels} />}
-      <TranscriptPanel lines={call.lines} name={name} open={panels.transcript && live} />
+      {busy ? (
+        <>
+          <section className="relative z-10 mt-auto flex flex-col items-center px-6 pb-8">
+            <CallBody call={call} caller={caller} />
+          </section>
+          <CallControls call={call} panels={panels} setPanels={setPanels} />
+        </>
+      ) : (
+        <SelectBody picked={picked} onStep={step} hint={!explored}>
+          {callable.success ? <CallBody call={call} caller={caller} /> : <UnlockOffer id={picked} />}
+        </SelectBody>
+      )}
+      <TranscriptPanel lines={call.lines} name={name} open={transcriptOpen} />
     </div>
   );
 }
@@ -206,10 +220,10 @@ function CallStatus({ status, name }: { status: LiveCall["status"]; name: string
   );
 }
 
-/** Time left, as a ring around the character, while a call is live. */
-function CallClock({ call }: { call: LiveCall }) {
-  if (call.status !== "live" || !call.clock) return null;
-  return <TimeRing secondsLeft={call.clock.left} totalSeconds={call.clock.total} />;
+/** What the user is saying now: the last line, if it is theirs (the character has not answered it yet). */
+function latestUserLine({ lines }: LiveCall): string | undefined {
+  const latest = lines.at(-1);
+  return latest?.speaker === "user" ? latest.text : undefined;
 }
 
 type ControlsProps = { call: LiveCall; panels: Panels; setPanels: (update: (p: Panels) => Panels) => void };
@@ -254,6 +268,16 @@ function TalkNav({ name, live, soundOn, onSound }: NavProps) {
         )}
       </div>
     </nav>
+  );
+}
+
+/** Under the select: the name plate, then the friend's offer. A fixed height, so the plate never moves. */
+function SelectBody({ children, ...picker }: PickerProps & { children: ReactNode }) {
+  return (
+    <section className="relative z-10 mt-auto flex min-h-96 flex-col items-center gap-5 px-6 pb-8 md:min-h-80">
+      <Picker {...picker} />
+      {children}
+    </section>
   );
 }
 
@@ -342,15 +366,11 @@ function UnlockOffer({ id }: { id: CastId }) {
 const isStartFailure = (failure: LiveCall["failure"]) =>
   failure !== undefined && failure !== "lost" && failure !== "expired";
 
-type BodyProps = { call: LiveCall; caller: CharacterId; captions: boolean };
-
-/** What sits under the character: the caption in a call, the ask before it, the handoff after it. */
-function CallBody({ call, caller, captions }: BodyProps) {
+/** What sits under the character: whose turn it is in a call, the ask before it, the handoff after it. */
+function CallBody({ call, caller }: { call: LiveCall; caller: CharacterId }) {
   const { name, invite } = cast[caller];
   const start = () => void call.start();
-  const lastUserLine = call.lines.findLast((line) => line.speaker === "user")?.text;
-  if (call.status === "live")
-    return captions ? <CaptionStrip call={call} name={name} userLine={lastUserLine} /> : null;
+  if (call.status === "live") return <CallTurn call={call} name={name} />;
   if (call.status === "ended" || (call.status === "failed" && !isStartFailure(call.failure)))
     return <CallEnded name={name} failure={call.failure} onAgain={start} />;
   return (

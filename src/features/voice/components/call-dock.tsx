@@ -14,7 +14,7 @@ type Props = {
   onEnd: () => void;
 };
 
-/** A quiet round toggle. The shortcut letter shows on desktop, where there is a keyboard. */
+/** A round toggle on the dark bar, light when on. The shortcut letter shows on desktop, where there is a keyboard. */
 function Toggle(props: {
   label: string;
   on: boolean;
@@ -24,7 +24,7 @@ function Toggle(props: {
 }) {
   return (
     <Button
-      kind="soft"
+      kind="ink"
       size="icon-lg"
       aria-label={props.label}
       aria-pressed={props.on}
@@ -40,12 +40,12 @@ function Toggle(props: {
 }
 
 /**
- * The call controls, in the thumb zone on a phone and a pill at the bottom centre on desktop (DESIGN.md §4).
- * Ending is the big, unmistakable one; everything else is a quiet toggle.
+ * The call controls in the landing's dark jelly bar, in the thumb zone on a phone and at the bottom centre on desktop
+ * (DESIGN.md §4). Ending is the big, unmistakable one; everything else is a round toggle.
  */
 export function CallDock(props: Props) {
   return (
-    <div className="flex items-center justify-center gap-2 rounded-full bg-world-card p-2 shadow-raised lg:gap-4 lg:p-3">
+    <div className="jelly-surface flex items-center justify-center gap-2 p-2 jelly-ink lg:gap-4 lg:p-3">
       <Toggle
         label="Captions"
         on={props.captions}

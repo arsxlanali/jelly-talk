@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from "react";
 
 /** What a button is for. The looks themselves live in `button.css`. */
-export type ButtonKind = "jelly" | "quiet" | "soft" | "danger";
+export type ButtonKind = "jelly" | "quiet" | "soft" | "ink" | "danger";
 export type ButtonSize = "sm" | "md" | "lg" | "icon" | "icon-lg";
 export type ButtonLook = { kind?: ButtonKind; size?: ButtonSize };
 
@@ -10,6 +10,7 @@ const kinds: Record<ButtonKind, string> = {
   jelly: "jelly-surface jelly",
   quiet: "button-quiet squish",
   soft: "button-soft squish",
+  ink: "button-ink squish",
   danger: "button-danger squish",
 };
 const sizes: Record<ButtonSize, string> = {

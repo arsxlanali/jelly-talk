@@ -82,8 +82,8 @@ export function CallEnded({
 }
 
 /**
- * Every line of the call so far: a sheet from the bottom on a phone, a side panel on desktop. Closed by default:
- * the point of the call is speaking, not reading (docs/research/character-call-ux.md).
+ * Every line of the call so far, on a jelly card: a sheet above the controls on a phone, a side panel on desktop.
+ * Closed by default: the point of the call is speaking, not reading (docs/research/character-call-ux.md).
  */
 export function TranscriptPanel({
   lines,
@@ -98,21 +98,28 @@ export function TranscriptPanel({
     <aside
       aria-label="Transcript"
       hidden={!open}
-      className="fixed inset-x-0 bottom-0 z-10 flex max-h-1/2 flex-col gap-3 overflow-y-auto rounded-t-md bg-world-card p-6 shadow-overlay lg:inset-y-0 lg:right-0 lg:left-auto lg:max-h-none lg:w-96 lg:rounded-none"
+      className="fixed inset-x-0 bottom-24 z-20 px-4 lg:inset-y-4 lg:right-4 lg:left-auto lg:w-96 lg:px-0"
     >
-      <h2 className="font-display text-xl font-semibold">Transcript</h2>
-      {lines.length === 0 ? (
-        <p className="text-world-muted">Nothing yet. Say hi to {name}.</p>
-      ) : (
-        <ol role="log" aria-live="polite" className="flex flex-col gap-3">
-          {lines.map((line, index) => (
-            <li key={index} className={line.speaker === "user" ? "text-world-muted" : ""}>
-              <p className="text-sm font-semibold">{line.speaker === "user" ? "You" : name}</p>
-              <p>{line.text}</p>
-            </li>
-          ))}
-        </ol>
-      )}
+      <div className="jelly-surface flex max-h-96 flex-col gap-3 overflow-y-auto p-6 jelly-card jelly-panel lg:h-full lg:max-h-none">
+        <h2 className="font-display text-xl font-semibold">Transcript</h2>
+        {lines.length === 0 ? (
+          <p className="text-world-muted">Nothing yet. Say hi to {name}.</p>
+        ) : (
+          <ol role="log" aria-live="polite" className="flex flex-col gap-3">
+            {lines.map((line, index) => (
+              <li
+                key={index}
+                className={line.speaker === "user" ? "self-end rounded-md bg-world-soft px-3 py-2" : ""}
+              >
+                <p className="text-sm font-semibold text-world-muted">
+                  {line.speaker === "user" ? "You" : name}
+                </p>
+                <p>{line.text}</p>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
     </aside>
   );
 }
