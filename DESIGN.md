@@ -79,6 +79,8 @@ world's `ink` and `muted` (tested). The page takes the wall of the chapter in vi
 - **The jelly material** (`.jelly` in `globals.css`): a top-to-bottom fill (`fill-light` → `fill` → `fill-deep`), a
   2 px `rim`, a white highlight streak with a dot near the top, an inner shade at the bottom and a soft drop in the
   rim colour. Used for primary buttons only. Quiet buttons are flat `soft` pills; bubbles are `card` with a `soft` rim.
+- **Jelly cards** (`jelly-card jelly-panel`): the pale material at radius `md`, holding the landing's paragraphs so
+  they read on any wall. `jelly-press` lets a card give way where a character presses into it (`--press`, 0–1).
 
 ## 5. Motion
 
@@ -102,7 +104,8 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
 - **The characters** are real-time 3D jelly (ADR 0007): a WebGL2 signed-distance-field renderer driven by a small
   "brain" of springs. They breathe, blink, follow the pointer with their eyes, dent and wobble when poked, and change
   expression (happy, listening, thinking, surprised, encouraging). While talking, the mouth follows the voice level.
-  A still poster of the same character shows before WebGL starts and wherever it can't run.
+  A still poster of the same character shows before WebGL starts and wherever it can't run (on software GL too: the
+  poster still answers pokes).
 - **Brows and ears carry the feeling** at phone size, where the mouth is a few pixels wide. Painted brows lift,
   frown, worry or go sly, and the upper lids follow them (a frown is a glare, a worried brow droops the outer
   corner). Pip is a squat gummy on stubby feet with two long floppy ears (same jelly, blended in). Each ear has a
@@ -125,6 +128,14 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   cast (joined by goo while they move) and melts them back; the new wall colour floods in from behind it in a
   wobbling ring, and a pale word the width of the screen sits behind the cast, bent by the jelly in front of it.
   Loose drops orbit the lead. Text sits on the side opposite the character on wide screens and below it on a phone.
+  **Chapters hold still**: each one pins (`chapter`, about two screens; `chapter-long`, about four, for the cast) so
+  the jelly can act before the next beat. On desktop the page snaps to chapters (`proximity`); on a phone it does
+  not, because snapping pulled the Talk button away mid-swipe. **Text pushes the jelly**: headings and cards are
+  obstacles (`data-jelly-obstacle`). A character they touch is shoved aside on a spring (capped below its radius),
+  squashed along the push, looks at the text and wobbles back when it leaves. The card gives a little where it is
+  pressed, and the giant word fades behind text. **The roll call**: in the cast chapter, scrolling spotlights each
+  friend in turn. That friend grows a little and pops, the others look at it, and its row in the card lights up in
+  the world colour.
   A pale jelly nav pill (`jelly-card`) at the top and a dark jelly bar (`jelly-ink`) at the bottom ("Practise
   _topic_ with Pip", topics cycling) keep a call one tap away. Without a GPU the cast stands as still drawings.
 - **Page changes:** the View Transitions API between talk and result where supported, otherwise an instant swap.

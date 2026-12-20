@@ -240,3 +240,24 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   and the stage shows still drawings; a slow real GPU drops to low resolution after three crawling frames. The smoke
   test still failed 1 in 6 runs: the renderer had been compiling its big shader before the software check, stalling
   the click on "Talk to Pip". Checking before compiling fixed it (12/12, smoke 8/8 repeated).
+
+### 2026-12-20: The cast flashed by; text slid over the jelly
+
+- **Engineer's feedback:** the cast chapter was gone in a flick of the thumb, text floated over the characters
+  without touching them, and paragraphs were hard to read on the moving wall. Chosen: chapters that hold still, a
+  roll call that spotlights each friend, text that pushes the jelly, bigger type on jelly cards, snapping.
+- **A card shoved Sterling off screen.** The push had no limit, and a full-height card kept pushing. It is now capped
+  at most of a body's radius, so the body squashes instead of leaving.
+- **A black frame mid-scroll.** I suspected NaN in the director and wrote a seeded fuzz test (5 seeds × 3000 frames
+  of random beats, viewports and boxes). It found nothing. The real cause: the frame loop resized the canvas after
+  drawing, and resizing clears it. It now adapts before it draws.
+- **The smoke test failed about 1 run in 6, and I chased the wrong cause three times.** Scroll snapping, a tap
+  during momentum scroll, hydration. Each fix was real UX or harmless, but none fixed it. Tracing the main thread
+  showed it: after the click the URL changed in about 100 ms, then the talk page blocked for about 9.5 s compiling
+  the jelly shader in SwiftShader. Playwright's `toHaveURL` reads the URL from inside the page, so it saw the old "/".
+  Fixes: the wall code is compiled out of the talk shader (`#define WALL`), linking waits on
+  `KHR_parallel_shader_compile` (SwiftShader lacks it, real GPUs have it), and the talk page's Pip keeps its poster
+  on software GL with its brain still answering pokes. No main-thread block over 200 ms remains. Full e2e: 48/48
+  across four repeats.
+- **A test that passed by accident.** The drag test dragged in a few milliseconds. It only passed because the frozen
+  page then took one giant spring step. It now holds the stretch for 300 ms, as a person would.
