@@ -412,3 +412,21 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   agreed: 900 s, 5 IP starts, $1.50 reserved; only the service role may run `reserve_voice_call`.
 - **Local requests share one IP.** Without `X-Forwarded-For` every local request is `unknown`, so a few test calls
   use up the local per-IP limit for the day. On Vercel the header is always set.
+
+### The first production deploy (it had never happened)
+
+- **What we found:** the plan said "a live URL from the first hours", and merges to `main` were assumed to deploy.
+  When we went to check the live site, `jelly-talk.vercel.app` was 404, the Vercel account had no project for this
+  repo, and GitHub had zero deployment records. Nothing had ever been deployed; the assumption was never checked.
+- **Fix:** created the `jelly-talk` project with the Vercel CLI, linked the folder, and the engineer copied
+  `.env.local` into Production with a one-line loop that runs on their machine, so secrets never passed through
+  the agent. `vercel link` also wrote a `VERCEL_OIDC_TOKEN` into `.env.local`; the loop skips `VERCEL_*` so it
+  wasn't copied to Production.
+- **A deploy that was "Ready" and served nothing.** `vercel project add` (deprecated for `project create`) left
+  the framework preset on **Other**: `next build` ran and printed its routes, then Vercel served the empty `public`
+  folder, and every path was `NOT_FOUND`. Setting the preset to Next.js with `vercel project update --framework
+nextjs` and redeploying fixed it.
+- **Checked live:** the 18 e2e tests pass against https://jelly-talk.vercel.app, and one real token request
+  reserved 180 s and $0.30 in Supabase.
+- **Open:** `vercel git connect` still can't see the repo after the Vercel GitHub app was granted, so merges don't
+  deploy by themselves yet; production is deployed from the CLI until that's fixed.
