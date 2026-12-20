@@ -1,11 +1,14 @@
 import { spring, stepSpring, type Spring } from "./spring";
 
-/** Ear pose at rest: [left base, right base, tip bend], radians out from straight up. Up and out, tips flopped over. */
-export const EARS_REST: readonly [number, number, number] = [0.55, 0.55, 0.5];
+/**
+ * Ear pose at rest: [left base, right base, tip bend], radians out from straight up. Lop-eared: out to the sides,
+ * tips hanging over. Engineer feedback: upright ears read as horns.
+ */
+export const EARS_REST: readonly [number, number, number] = [0.85, 0.85, 1.8];
 
 /** The base is muscle: quick and firm. The tip is floppy: slow and bouncy, so it keeps swinging after a move. */
 const BASE: readonly [number, number] = [110, 10];
-const TIP: readonly [number, number] = [55, 3.2];
+const TIP: readonly [number, number] = [38, 2.6];
 const WAVE_SWING = 0.4;
 /** Radians per second of a wave's back and forth. */
 const WAVE_SPEED = 10;
@@ -48,7 +51,7 @@ export class Ears {
     this.time += dt;
     const [leftBase, rightBase, bend] = target;
     const waving = this.time < this.waveUntil;
-    const right = waving ? 0.25 + Math.sin(this.time * WAVE_SPEED) * WAVE_SWING : rightBase;
+    const right = waving ? 0.45 + Math.sin(this.time * WAVE_SPEED) * WAVE_SWING : rightBase;
     this.move(this.left, leftBase, bend, dt);
     this.move(this.right, right, bend, dt);
     return {

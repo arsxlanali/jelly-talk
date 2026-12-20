@@ -47,7 +47,7 @@ const pipLook: CharacterLook = {
     mouthY: -0.33,
     mouthWidth: 0.15,
   },
-  ears: { root: [0.24, 0.34], length: 0.64, radius: 0.135 },
+  ears: { root: [0.24, 0.34], length: 0.64, radius: 0.16 },
   density: 1.5,
   personality: {
     springiness: 1,

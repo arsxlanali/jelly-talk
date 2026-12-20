@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cast } from "@/features/characters/cast";
 import type { Pose } from "../pose";
+import { EARS_REST } from "./ears";
 import { JellyBrain } from "./jelly-brain";
 
 const look = cast.pip.look;
@@ -162,7 +163,7 @@ describe("JellyBrain", () => {
     const b = brain();
     const hello = run(b, 1).map((p) => p.earRight);
     expect(Math.max(...hello) - Math.min(...hello)).toBeGreaterThan(0.5);
-    expect(last(run(b, 3)).earRight).toBeCloseTo(0.55, 1);
+    expect(last(run(b, 3)).earRight).toBeCloseTo(EARS_REST[1], 1);
   });
 
   it("flops its ears when hit, the tips swinging past their bases", () => {
@@ -236,13 +237,13 @@ describe("JellyBrain", () => {
       expect(last(run(b, 0.4)).mouthOpen).toBeLessThan(0.05);
     });
 
-    it("is all ears while listening: ears up and stiff, brows raised", () => {
+    it("is all ears while listening: ears perked up, brows raised", () => {
       const b = inCall();
       b.setUserLevel(0.2);
       const pose = last(run(b, 2));
       expect(pose.browRaise).toBeGreaterThan(0.3);
-      expect(pose.earLeft).toBeLessThan(0.25);
-      expect(pose.earTipLeft - pose.earLeft).toBeLessThan(0.3);
+      expect(pose.earLeft).toBeLessThan(EARS_REST[0] / 2);
+      expect(pose.earTipLeft - pose.earLeft).toBeLessThan(EARS_REST[2] / 2);
     });
 
     it("deflates after a long silence, nudges the user, and cheers up when they talk", () => {

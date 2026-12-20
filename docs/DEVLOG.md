@@ -192,3 +192,17 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   narrower head until `eyeDepth` matched its surface; thin ears looked ghostly until thickened; and the still
   poster showed seams because the left ear and feet were drawn anticlockwise, which cancels under the default
   fill rule. Every outline now runs the same way.
+
+### 2026-12-20: Making it read as jelly
+
+- **Engineer's feedback, with a reference image** (a glossy jelly character, used for feel only): the ears "look
+  like horns", and "the jelly has circles in it".
+- **The circles were two bugs, not style.** The march through the body stepped out of the far side by up to
+  0.02, so the thickness (and the colour) came in bands, showing as contour rings; five halving steps on the last
+  step remove them. The air bubbles were drawn as hollow rings; they are now solid and bright in the middle.
+- **What made the reference read as jelly:** hard white glints even on surfaces facing you (Fresnel alone gave
+  almost none head-on), less milkiness so the colour stays deep, light pooling brighter at the bottom, and eyes with
+  big catchlights. All four added. Thin parts (ears, feet) went pale because they absorb almost nothing; every
+  path now counts as at least a little thick.
+- **Ears:** horn-like because they tapered to a point and stood up. Now leaves with round lobes, out to the sides
+  with the tips hanging over at rest (lop-eared), on a looser tip spring; they still perk up to listen.

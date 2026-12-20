@@ -36,9 +36,9 @@ export const expressions: Record<Mood | Reaction, Expression> = {
     tilt: 0.12,
     lean: 0.05,
     brow: [0.35, 0.15],
-    ears: [0.35, 0.35, 0.35],
+    ears: [0.7, 0.7, 1.4],
   },
-  // All ears, literally: both straight up and stiff, brows up and soft, leaning in.
+  // All ears, literally: both perked up, brows up and soft, leaning in.
   listening: {
     smile: 0.3,
     happy: 0,
@@ -48,7 +48,7 @@ export const expressions: Record<Mood | Reaction, Expression> = {
     tilt: 0.16,
     lean: 0.28,
     brow: [0.45, 0.25],
-    ears: [0.1, 0.1, 0.1],
+    ears: [0.25, 0.25, 0.7],
   },
   // "Hmm": one brow up, one ear up and one flopped over, eyes up and away.
   thinking: {
@@ -61,7 +61,7 @@ export const expressions: Record<Mood | Reaction, Expression> = {
     lean: -0.1,
     gaze: [0.8, 0.85],
     brow: [0.15, -0.1, 0.9],
-    ears: [0.3, 1.25, 0.7],
+    ears: [0.5, 1.5, 1.2],
   },
   surprised: {
     smile: 0,
@@ -72,7 +72,7 @@ export const expressions: Record<Mood | Reaction, Expression> = {
     tilt: -0.06,
     lean: -0.2,
     brow: [1, 0.1],
-    ears: [0.02, 0.02, 0],
+    ears: [0.1, 0.1, 0.5],
   },
   encouraging: {
     smile: 0.8,
@@ -83,7 +83,7 @@ export const expressions: Record<Mood | Reaction, Expression> = {
     tilt: 0.18,
     lean: 0.12,
     brow: [0.4, 0.2],
-    ears: [0.3, 0.45, 0.35],
+    ears: [0.6, 0.8, 1.3],
   },
   // Deflated: worried brows that pull the lids down at the outer corners, eyes on the floor, ears hanging.
   sad: {
@@ -96,7 +96,7 @@ export const expressions: Record<Mood | Reaction, Expression> = {
     lean: -0.15,
     gaze: [0, -0.75],
     brow: [0, 0.9],
-    ears: [1.75, 1.75, 0.9],
+    ears: [1.9, 1.9, 1],
   },
   giggle: {
     smile: 1,
@@ -107,7 +107,7 @@ export const expressions: Record<Mood | Reaction, Expression> = {
     tilt: 0,
     lean: 0,
     brow: [0.3, 0.2],
-    ears: [0.4, 0.4, 0.55],
+    ears: [0.8, 0.8, 1.6],
   },
   startled: {
     smile: -0.25,
@@ -118,7 +118,7 @@ export const expressions: Record<Mood | Reaction, Expression> = {
     tilt: 0,
     lean: -0.12,
     brow: [1, 0],
-    ears: [0.05, 0.05, 0.05],
+    ears: [0.15, 0.15, 0.5],
   },
   // A hard hit: eyes squeezed shut in pain, ears flattened; then a glare, ears pinned back like a cross cat.
   ouch: {
@@ -130,7 +130,7 @@ export const expressions: Record<Mood | Reaction, Expression> = {
     tilt: 0,
     lean: -0.18,
     brow: [-0.2, 0.7],
-    ears: [1.3, 1.3, 0.4],
+    ears: [1.5, 1.5, 0.6],
   },
   annoyed: {
     smile: -0.35,
@@ -142,7 +142,7 @@ export const expressions: Record<Mood | Reaction, Expression> = {
     lean: 0.08,
     gaze: [0, 0],
     brow: [-0.55, -0.8, 0.4],
-    ears: [1.45, 1.45, 0.15],
+    ears: [1.6, 1.6, 0.35],
   },
   squished: {
     smile: 0.4,
@@ -153,7 +153,7 @@ export const expressions: Record<Mood | Reaction, Expression> = {
     tilt: 0,
     lean: 0,
     brow: [0.2, 0.5],
-    ears: [1.1, 1.1, 0.6],
+    ears: [1.3, 1.3, 1.2],
   },
   stretched: {
     smile: 0.2,
@@ -164,6 +164,6 @@ export const expressions: Record<Mood | Reaction, Expression> = {
     tilt: 0,
     lean: 0,
     brow: [0.8, 0],
-    ears: [0.1, 0.1, 0.1],
+    ears: [0.3, 0.3, 0.6],
   },
 };
