@@ -93,6 +93,11 @@ world's `ink` and `muted` (tested). The page takes the wall of the chapter in vi
   in the last 30 s. The controls sit in the landing's dark jelly bar (`jelly-ink`, `ink` toggles), and the
   transcript is a jelly card: a sheet above the bar on a phone, a side panel on desktop. No ring around the
   character: it fought the character for attention.
+- **The caller's corner.** In a call the giant word gives way to the caller's room, raised in clay in the wall's own
+  colour: shaded from the top left with a soft shadow, painted only lighter or darker, never a new hue. Pip's
+  corner has a round window right behind its head, a shelf of jars, a framed heart, a hanging plant, a clock and
+  bunting. It covers the wall: a desktop sees nearly all of it, a phone the window. It fades under text like the
+  word does. Drawn once per character in `src/features/jelly/render/scenes.ts`.
 
 ## 5. Motion
 
@@ -124,6 +129,11 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   firm base that follows the mood (straight up to listen, pinned flat when cross, hanging when sad) and a loose tip
   that trails it and flops after every hop, hit and drag. Pip waves hello with an ear and twitches one on stressed
   words.
+- **Alive in a call** (after Duolingo's Lily: 64 idle variations, leans in to listen, acts out the wait):
+  the caller picks up and hangs up with a smile, a head tilt and an ear wave; talks with a lively face, tipping
+  its head to the other side each phrase; nods at the end of your phrases (about 7 a minute) instead of every
+  syllable; sways "hmm" while thinking; and can look skeptical. The mouth takes the voice's shape: round for
+  dark vowels, wide with the top teeth for bright ones, the tongue in an open mouth, lips closed between words.
 - **Sadness is part of the act.** After about 8 s with nobody talking in a call, Pip's ears droop, it looks at the
   floor and sighs, then perks up every few seconds to nudge you; it also mopes for a moment when the time runs out.
 - **Touch has weight.** A tap pokes, a fast hit (or a quick slap on a phone) knocks the body away with an "ouch"

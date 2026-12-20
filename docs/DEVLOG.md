@@ -323,3 +323,25 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   for? Watch the fingers!" and padded two other lines. Those three were retried; all 12 clips now come from Live.
 - **A sheet that hid its own close button.** On a phone the transcript sheet covered the dock, so only the T key
   closed it. It now sits above the bar.
+
+### 2026-12-20: A mouth, a pulse and a place
+
+- **Engineer's feedback:** the desktop call looked empty, Pip didn't feel alive, and the speaking mouth looked
+  poor. Researched the call screens of Duolingo (Lily), Praktika and ChatGPT voice, research on listener
+  behaviour, and lip sync in the browser. Chose: a scene behind Pip, mouth shapes from the sound, and all four
+  alive behaviours (pick-up, listening, thinking, reactions). Recommended a two-column desktop with a live chat;
+  the engineer preferred the scene.
+- **One round O for every sound.** The mouth only knew how open it was. The audio analyser was already there, so
+  the voice's spectral centroid now gives the lips a shape (dark = round, bright = wide), relative to the voice's
+  own average. A phoneme engine (a Rhubarb port in WebAssembly) was more accurate but a dependency and added lag.
+  To check it with real speech, the mocked call streamed Pip's own clips instead of a test tone, which has one
+  pitch and so never changes shape. The first round "oo" was a tall slit, and was made rounder.
+- **Pip looked blank while talking.** With no cue in its words the talking face was the resting face. It now has a
+  lively talking face. The new hello face first held the mouth open, which a test caught: Pip talks straight
+  after picking up, and the mouth could not close between words.
+- **The scene uses the word's slot.** A scene travels as a word with a prefix, so it floods in like one, but it
+  covers the wall instead of running across it. It's drawn once into a canvas: height in red, blurred so edges
+  bevel like clay, light and dark paint in green and blue, so the shader can light it without a new texture
+  format.
+- **A commit with a lint error.** The check and the commit were chained with `;`, so the commit ran anyway. Fixed
+  by splitting the method, amended before any push.
