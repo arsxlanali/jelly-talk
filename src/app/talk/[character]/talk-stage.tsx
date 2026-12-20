@@ -28,6 +28,7 @@ import {
   TranscriptPanel,
 } from "@/features/voice/components/call-panels";
 import { SoundIcon, SoundOffIcon } from "@/features/voice/components/icons";
+import { useFinishCall } from "@/features/feedback/hooks/use-finish-call";
 import { useLiveCall, type LiveCall } from "@/features/voice/hooks/use-live-call";
 
 /** A mood read from the character's words fades back to neutral after this long. */
@@ -163,6 +164,7 @@ export function TalkStage({ initial }: { initial: CastId }) {
   const callable = characterIdSchema.safeParse(picked);
   const caller: CharacterId = callable.success ? callable.data : "pip";
   const call = useLiveCall(caller);
+  const finish = useFinishCall(call);
   const spokenMood = useSpokenMood(call.lines);
   const mood: Mood = useTimeoutSadness(call) ? "sad" : spokenMood;
   const [panels, setPanels] = useState<Panels>({ captions: true, transcript: false });
@@ -213,7 +215,11 @@ export function TalkStage({ initial }: { initial: CastId }) {
         <>
           <TalkNav name={name} soundOn={touch.soundOn} onSound={touch.toggleSound} />
           <SelectBody picked={picked} onStep={step} hint={!explored}>
-            {callable.success ? <CallBody call={call} caller={caller} /> : <UnlockOffer id={picked} />}
+            {callable.success ? (
+              <CallBody call={call} caller={caller} finish={finish} />
+            ) : (
+              <UnlockOffer id={picked} />
+            )}
           </SelectBody>
         </>
       )}
@@ -412,14 +418,24 @@ function UnlockOffer({ id }: { id: CastId }) {
 const isStartFailure = (failure: LiveCall["failure"]) =>
   failure !== undefined && failure !== "lost" && failure !== "expired";
 
-/** What sits under the character outside a call: the ask before it, the handoff after it. */
-function CallBody({ call, caller }: { call: LiveCall; caller: CharacterId }) {
+type BodyProps = { call: LiveCall; caller: CharacterId; finish: ReturnType<typeof useFinishCall> };
+
+/** What sits under the character outside a call: the ask before it, the handoff to the result screen after it. */
+function CallBody({ call, caller, finish }: BodyProps) {
   const { name, invite } = cast[caller];
   const start = () => void call.start();
   if (call.failure === "cap_reached" || call.failure === "ip_limited")
     return <DailyCapOffer name={name} failure={call.failure} />;
   if (call.status === "ended" || (call.status === "failed" && !isStartFailure(call.failure)))
-    return <CallEnded name={name} failure={call.failure} onAgain={start} />;
+    return (
+      <CallEnded
+        name={name}
+        failure={call.failure}
+        sending={call.sessionId ? (finish.state === "failed" ? "failed" : "writing") : undefined}
+        onRetrySend={finish.retry}
+        onAgain={start}
+      />
+    );
   return (
     <MicPrimer
       name={name}
