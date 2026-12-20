@@ -23,6 +23,11 @@ export type Character = {
   pitch: string;
   /** The giant word on their wall, behind them. */
   word: string;
+  /**
+   * What they say under themselves on the talk screen, in their voice: a line and a quieter aside. Pip asks for your
+   * ears; a locked friend asks to be let out.
+   */
+  invite: { line: string; aside: string };
   look: CharacterLook;
 };
 
@@ -204,6 +209,7 @@ export const cast: Record<CastId, Character> = {
     tier: "free",
     pitch: "Wants to hear about your day, and laughs at your jokes.",
     word: "Chit-chat",
+    invite: { line: "I need ears. Yours, specifically.", aside: "Three minutes, out loud, about your day." },
     look: pipLook,
   },
   sterling: {
@@ -213,6 +219,10 @@ export const cast: Record<CastId, Character> = {
     tier: "plus",
     pitch: "Asks the follow-up question you were hoping to skip, then helps you answer it.",
     word: "Interview",
+    invite: {
+      line: "Your next interview, rehearsed until it feels easy.",
+      aside: "Let me out and we start.",
+    },
     look: sterlingLook,
   },
   bloop: {
@@ -222,6 +232,7 @@ export const cast: Record<CastId, Character> = {
     tier: "plus",
     pitch: "Hears the “th” you swallowed and gets you to say it again, nicely.",
     word: "Th-th-think",
+    invite: { line: "That “th” you swallow? We’ll make it sing.", aside: "Let me out and we start." },
     look: bloopLook,
   },
   miso: {
@@ -231,6 +242,10 @@ export const cast: Record<CastId, Character> = {
     tier: "plus",
     pitch: "Orders the coffee, misses the train and asks for directions with you.",
     word: "Tickets",
+    invite: {
+      line: "Bags packed, tickets ready.",
+      aside: "Let me out and we’ll order that coffee together.",
+    },
     look: misoLook,
   },
 };

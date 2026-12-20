@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
+import { Offer } from "@/components/ui/offer";
+import { TRIAL_DAYS } from "@/features/billing/plans";
 import {
   cast,
   castIds,
@@ -182,12 +184,9 @@ export function TalkStage({ initial }: { initial: CastId }) {
       <section className="relative z-10 mt-auto flex min-h-96 flex-col items-center gap-5 px-6 pb-8 md:min-h-80">
         {!busy && <Picker picked={picked} onStep={step} hint={!explored} />}
         {callable.success ? (
-          <CallBody call={call} name={name} captions={panels.captions} />
+          <CallBody call={call} caller={caller} captions={panels.captions} />
         ) : (
-          <Link href="/#start" className={buttonClass({ size: "lg" })}>
-            <LockGlyph className="size-5" />
-            Unlock {name}
-          </Link>
+          <UnlockOffer id={picked} />
         )}
       </section>
 
@@ -284,7 +283,13 @@ function Picker({ picked, onStep, hint }: PickerProps) {
         <p className="md:text-lg">
           {mode} · <span className="font-semibold">{tier === "free" ? "Free" : "Plus"}</span>
         </p>
-        {hint && <p className="mt-1 text-sm font-semibold text-world-muted">Tap a friend to meet them</p>}
+        {/* Keeps its space once it has gone, so the plate never shifts. */}
+        <p
+          aria-hidden={!hint}
+          className={`mt-1 text-sm font-semibold text-world-muted transition-opacity duration-slow ${hint ? "" : "opacity-0"}`}
+        >
+          Tap a friend to meet them
+        </p>
       </div>
       <Button kind="quiet" size="icon" aria-label="Next character" onClick={() => onStep(1)}>
         <Arrow towards="right" />
@@ -312,14 +317,36 @@ function Arrow({ towards }: { towards: "left" | "right" }) {
   );
 }
 
+/** A locked friend, in the same layout as Pip's call: its plea to be let out, the way to Plus and the trial. */
+function UnlockOffer({ id }: { id: CastId }) {
+  const { name, invite } = cast[id];
+  return (
+    <Offer
+      card={
+        <p>
+          {invite.line} <span className="text-world-muted">{invite.aside}</span>
+        </p>
+      }
+      action={
+        <Link href="/#start" className={buttonClass({ size: "lg" })}>
+          <LockGlyph className="size-5" />
+          Unlock {name}
+        </Link>
+      }
+      note={`Free for ${TRIAL_DAYS} days with Plus. Cancel anytime.`}
+    />
+  );
+}
+
 /** Failures before the call started belong with the start button; the rest end a call. */
 const isStartFailure = (failure: LiveCall["failure"]) =>
   failure !== undefined && failure !== "lost" && failure !== "expired";
 
-type BodyProps = { call: LiveCall; name: string; captions: boolean };
+type BodyProps = { call: LiveCall; caller: CharacterId; captions: boolean };
 
 /** What sits under the character: the caption in a call, the ask before it, the handoff after it. */
-function CallBody({ call, name, captions }: BodyProps) {
+function CallBody({ call, caller, captions }: BodyProps) {
+  const { name, invite } = cast[caller];
   const start = () => void call.start();
   const lastUserLine = call.lines.findLast((line) => line.speaker === "user")?.text;
   if (call.status === "live")
@@ -327,6 +354,12 @@ function CallBody({ call, name, captions }: BodyProps) {
   if (call.status === "ended" || (call.status === "failed" && !isStartFailure(call.failure)))
     return <CallEnded name={name} failure={call.failure} onAgain={start} />;
   return (
-    <MicPrimer name={name} failure={call.failure} connecting={call.status === "starting"} onStart={start} />
+    <MicPrimer
+      name={name}
+      invite={invite}
+      failure={call.failure}
+      connecting={call.status === "starting"}
+      onStart={start}
+    />
   );
 }

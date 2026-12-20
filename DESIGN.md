@@ -149,8 +149,10 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   offers the pick.
 - **The talk screen is the same select** (`/talk`, or `/talk/<name>` to open on someone): arrows, the arrow keys or
   a tap turn the ring. Until the first pick the name plate says "Tap a friend to meet them". Pip has the call
-  button. A locked friend shows a padlock by its name and an "Unlock _name_" button, with no extra text. In a call
-  the friends shrink back to watch.
+  button. Under every friend the same layout (`Offer`): a jelly card with a line in its voice (from the cast's
+  `invite`), one button, one line of small print. Pip asks for your ears, then "Talk to Pip" and the microphone
+  note; a locked friend asks to be let out, then "Unlock _name_" with a padlock and the trial. The name plate
+  never moves between friends. In a call the friends shrink back to watch.
   A pale jelly nav pill (`jelly-card`) at the top and a dark jelly bar (`jelly-ink`) at the bottom ("Practise
   _topic_ with Pip", topics cycling) keep a call one tap away. Without a GPU the cast stands as still drawings.
 - **Page changes:** the View Transitions API between talk and result where supported, otherwise an instant swap.
