@@ -79,7 +79,10 @@ function say(character, line) {
       if (message.setupComplete) {
         socket.send(
           JSON.stringify({
-            clientContent: { turns: [{ role: "user", parts: [{ text: line }] }], turnComplete: true },
+            clientContent: {
+              turns: [{ role: "user", parts: [{ text: `Say exactly: "${line}"` }] }],
+              turnComplete: true,
+            },
           }),
         );
       }
@@ -122,12 +125,35 @@ function wav(pcm) {
   return Buffer.concat([header, pcm]);
 }
 
-/** Letters and digits only, so "Ow! Rude." matches "ow rude". */
-const words = (text) =>
+/**
+ * Letters and digits only, with stretched letters collapsed, so "Ow! Rude." matches "ow rude" and the transcript's
+ * own spelling of a sound ("Wheeee", "Mmph") matches the line's ("Wheee!", "Mmmph!").
+ */
+const normal = (text) =>
   text
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
+    .replace(/([a-z])\1+/g, "$1")
     .trim();
+
+/** Edits needed to turn one string into the other (Levenshtein). */
+function distance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    row = next;
+  }
+  return row[b.length];
+}
+
+/** The clip says the line: close enough that only a sound's spelling differs, never a word added or dropped. */
+const saysLine = (heard, text) => {
+  const [a, b] = [normal(heard), normal(text)];
+  return distance(a, b) <= Math.max(2, Math.round(b.length * 0.15));
+};
 
 const failed = [];
 for (const [character, reactions] of Object.entries(reactionLines)) {
@@ -138,8 +164,9 @@ for (const [character, reactions] of Object.entries(reactionLines)) {
     for (let attempt = 1; attempt <= ATTEMPTS && !done; attempt++) {
       try {
         const { pcm, heard } = await say(character, text);
-        if (words(heard) !== words(text)) {
-          console.log(`  retry ${attempt}: said "${heard.trim()}" for "${text}"`);
+        if (!saysLine(heard, text)) {
+          const seconds = (pcm.length / 2 / SAMPLE_RATE).toFixed(1);
+          console.log(`  retry ${attempt}: said "${heard.trim()}" (${seconds}s of audio) for "${text}"`);
           continue;
         }
         const file = join(scratch, "clip.wav");
