@@ -299,3 +299,23 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   grey of the same lightness before upload; the jelly's absorption then tints everything behind it grey too.
 - **Two owners of a mood.** The page set the star's mood from its call while the director set locked friends' moods,
   and a hopeful Sterling went neutral. The director now owns every mood and takes the call's as a request.
+
+### 2026-12-20: Why Pip had two voices, and a call screen that fits
+
+- **Engineer's feedback:** the call screen didn't match the rest of the app, and Pip's poke voice and call voice
+  were not the same character. Chose: the call's voice is Pip's, and a focused call (Pip alone, a speech bubble).
+- **Same voice name, different voice.** The poke clips came from the text-to-speech model with the voice "Puck"
+  and a style line ("a cheeky little gremlin…"); calls use the Live model with "Puck" and no style. Google's docs
+  list separate voice libraries (30 for speech generation, over 2,000 for `gemini-live-1`) and promise nothing about
+  a name sounding the same across them, and Live has no style field. Nothing in the app changed pitch or speed:
+  the difference was two models and two kinds of direction.
+- **Fix:** the clip script now speaks each line through a Live session with the call's own model, voice and prompt,
+  and checks each clip's transcript against the line (Live has no "read exactly" mode), retrying up to three times.
+  The delivery moved into Pip's prompt ("How you sound"), so calls and clips get the same direction. The model
+  constants moved into `live-model.ts` with no app imports, so the script can load them outside Next.
+- **The old call screen** kept the select's whole cast, a thin red time ring through Pip, captions floating on the
+  wall and a flat white dock, with an empty band in the middle. Whose turn it was had to be guessed, the thing
+  learners struggle with most. Now there's a turn pill, read from the two voices' loudness every frame
+  (`turn.ts`, unit-tested). Live sends no turn events in time to show.
+- **A sheet that hid its own close button.** On a phone the transcript sheet covered the dock, so only the T key
+  closed it. It now sits above the bar.

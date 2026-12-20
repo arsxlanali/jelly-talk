@@ -30,6 +30,14 @@ page keeps the findings we acted on and the sources behind them. The decisions a
   highlights were "too distracting" for learners ([arXiv 2307.05870](https://ar5iv.labs.arxiv.org/html/2307.05870));
   word-by-word reveal stops reading ahead. Gemini gives no word timings for the character's speech, so the current
   word is estimated from playback; timing is logged in debug to measure the drift.
+- **Revised 2026-12-20 after building it:** the caption strip floated on the wall with nothing tying it to Pip,
+  and a ring timer through the character fought it for attention. The caption is now a speech bubble hanging from
+  the character, the time a small pill, and a turn pill says whose turn it is. Duolingo's call puts the character
+  alone and big, with a CC toggle and a red end button ([Duolingo](https://blog.duolingo.com/video-call)); the
+  select's cast leaves for the call.
+- **One voice:** Live (`gemini-live-1`) and speech generation have separate voice libraries, so the same voice name
+  is not guaranteed to sound alike ([Live capabilities](https://ai.google.dev/gemini-api/docs/live-api/capabilities),
+  [speech generation](https://ai.google.dev/gemini-api/docs/speech-generation)). Every recorded line comes from Live.
 - **Top complaints to avoid:** being cut off mid-thought ([Speak](https://speak.com/blog/building-speaks-voice-agent-platform),
   [OpenAI forum](https://community.openai.com/t/feature-request-advanced-voice-mode-keeps-interrupting-me/962909)),
   not seeing what the app heard (Talkpal and Praktika reviews), feedback buried after the call.

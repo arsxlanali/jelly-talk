@@ -81,10 +81,18 @@ world's `ink` and `muted` (tested). The page takes the wall of the chapter in vi
   rim colour. Used for primary buttons and the cards. Bubbles are `card` with a `soft` rim.
 - **Buttons** are all one shape, a capsule. An icon-only button is the same capsule with equal sides, so it reads
   as a circle. Every button's shape, size (`sm` 44 px, `md` 48, `lg` 56, `icon`, `icon-lg`), kind (`jelly` for a
-  screen's main action, then `quiet`, `soft`, `danger`) and motion lives in `src/components/ui/button.css`;
+  screen's main action, then `quiet`, `soft`, `ink` for toggles on a dark bar, `danger`) and motion lives in `src/components/ui/button.css`;
   `button.tsx` (`<Button>`, `buttonClass()` for links) only picks among them. Change buttons there, nowhere else.
 - **Jelly cards** (`jelly-card jelly-panel`): the pale material at radius `md`, holding the landing's paragraphs so
   they read on any wall. `jelly-press` lets a card give way where a character presses into it (`--press`, 0–1).
+- **The call screen is just the two of you.** When a call starts the friends, podiums and giant word leave and the
+  caller stands alone in the middle, bigger. What it says hangs from it in a jelly speech bubble (tail up, the word
+  being spoken in a `soft` pill); while you speak or wait, what the app heard sits under it in a quieter `soft`
+  bubble on the right. Above the controls, two pills: whose turn it is ("Pip is talking", "Pip is listening",
+  "Pip is thinking", "Your turn", announced to screen readers) and the time left, which fills with the world's ink
+  in the last 30 s. The controls sit in the landing's dark jelly bar (`jelly-ink`, `ink` toggles), and the
+  transcript is a jelly card: a sheet above the bar on a phone, a side panel on desktop. No ring around the
+  character: it fought the character for attention.
 
 ## 5. Motion
 
@@ -152,7 +160,7 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   button. Under every friend the same layout (`Offer`): a jelly card with a line in its voice (from the cast's
   `invite`), one button, one line of small print. Pip asks for your ears, then "Talk to Pip" and the microphone
   note; a locked friend asks to be let out, then "Unlock _name_" with a padlock and the trial. The name plate
-  never moves between friends. In a call the friends shrink back to watch.
+  never moves between friends. In a call the friends leave (§4, the call screen).
   A pale jelly nav pill (`jelly-card`) at the top and a dark jelly bar (`jelly-ink`) at the bottom ("Practise
   _topic_ with Pip", topics cycling) keep a call one tap away. Without a GPU the cast stands as still drawings.
 - **Page changes:** the View Transitions API between talk and result where supported, otherwise an instant swap.
