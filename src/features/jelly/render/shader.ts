@@ -27,6 +27,9 @@ export const MAX_BODIES = 4;
 export const MAX_LOOKS = 4;
 export const MAX_BUBBLES = 5;
 export const MAX_DROPS = 6;
+/** Jelly furniture shapes in a room, and vec4s per shape in uProp. */
+export const MAX_PROPS = 12;
+export const PROP_STRIDE = 4;
 /** vec4s per body in uBody. */
 export const BODY_STRIDE = 24;
 /** How far the wall sits behind the bodies. */
@@ -70,7 +73,7 @@ out vec4 outColor;
 //  15 brows: raise, slant, sly; middle x      16 ears: left base, right base, left tip, right tip
 //  17 ear shape: root x, y, length, radius    18 face: eye spacing, eye y, eye half-width, eye half-height
 //  19 eye depth, mouth y, mouth half-width; middle y
-//  20 jelly colour   21 ink   22 cheeks   23 inside of the mouth
+//  20 jelly colour   21 ink   22 cheeks   23 inside of the mouth; .w the lips' shape (−1 round, +1 wide)
 
 uniform vec2 uResolution;
 uniform vec2 uLens;                    // half the view height at z = 0, camera distance
@@ -84,6 +87,10 @@ uniform vec4 uBubbles[${MAX_LOOKS * MAX_BUBBLES}];   // per shape: body-space ce
 uniform float uGoo;                    // how far apart two bodies start to melt into each other
 uniform int uDropCount;
 uniform vec4 uDrops[${MAX_DROPS}];     // loose drops: world centre, radius
+uniform int uPropCount;
+// Jelly furniture, per shape: centre (round cone: bottom) and shape (0 sphere, 1 round cone, 2 round box); size;
+// colour and piece (shapes of one piece melt together); density, glow, blend, -
+uniform vec4 uProp[${MAX_PROPS * PROP_STRIDE}];
 uniform vec3 uBackdrop;                // the colour around the jelly, seen in its reflections
 uniform vec3 uWallFrom, uWallTo;       // the wall's colour, and the colour flooding in over it
 uniform vec4 uFlood;                   // where the flood started (on the wall), how far it has spread, -
@@ -102,6 +109,7 @@ const float REACH = 2.4;
 
 int gBody;          // the body nearest the last point measured
 bool gDrop;         // and whether a loose drop was nearer still
+int gProp;          // the furniture shape nearest, when furniture was nearer than any body (else -1)
 
 float smin(float a, float b, float k) {
   if (k <= 0.0) return min(a, b);
@@ -256,6 +264,30 @@ float bound(int i, vec3 p) {
   return length(p - place.xyz) - REACH * place.w;
 }
 
+float sdProp(int k, vec3 p) {
+  vec4 a = uProp[k * ${PROP_STRIDE}], s = uProp[k * ${PROP_STRIDE} + 1];
+  vec3 q = p - a.xyz;
+  if (a.w < 0.5) return length(q) - s.x;
+  if (a.w < 1.5) return sdRoundCone(q, s.x, s.y, s.z);
+  return sdRoundBox(q, s.xyz, s.w);
+}
+
+// All the furniture: the shapes of one piece melt together, the pieces stay apart (and apart from the characters).
+float furniture(vec3 p, out int nearest) {
+  float d = 1e3, piece = 1e3, closest = 1e3, current = -1.0;
+  nearest = -1;
+  for (int k = 0; k < ${MAX_PROPS}; k++) {
+    if (k >= uPropCount) break;
+    vec4 look = uProp[k * ${PROP_STRIDE} + 3];
+    float group = uProp[k * ${PROP_STRIDE} + 2].w;
+    float dk = sdProp(k, p);
+    if (dk < closest) { closest = dk; nearest = k; }
+    if (group != current) { d = min(d, piece); piece = dk; current = group; }
+    else piece = smin(piece, dk, look.z);
+  }
+  return min(d, piece);
+}
+
 // All the jelly (x) and the nearest eyes (y), melted together; remembers the nearest body and whether a drop won.
 vec2 scene(vec3 p) {
   float d = 1e3, eyes = 1e3, nearest = 1e3;
@@ -276,15 +308,23 @@ vec2 scene(vec3 p) {
     if (drop < nearest) gDrop = true;
     d = smin(d, drop, 0.12);
   }
+  gProp = -1;
+  if (uPropCount > 0) {
+    int prop;
+    float room = furniture(p, prop);
+    if (room < d) gProp = prop;
+    d = min(d, room);
+  }
   return vec2(d, eyes);
 }
 
 float sdJelly(vec3 p) { return scene(p).x; }
 
-// x: distance, y: material (0 jelly, 1 eye), z: body.
+// x: distance, y: material (0 jelly, 1 eye, 2 furniture), z: body (or furniture shape).
 vec3 map(vec3 p) {
   vec2 s = scene(p);
-  return vec3(min(s.x, s.y), s.y < s.x ? 1.0 : 0.0, float(gBody));
+  if (s.y < s.x) return vec3(s.y, 1.0, float(gBody));
+  return gProp >= 0 ? vec3(s.x, 2.0, float(gProp)) : vec3(s.x, 0.0, float(gBody));
 }
 
 vec3 jellyNormal(vec3 p) {
@@ -430,6 +470,15 @@ vec3 wall(vec3 ro, vec3 rd) {
     vec2 behind = (place.xy * (uLens.y + ${WALL_Z.toFixed(1)}) / uLens.y - q) / (1.6 * place.w);
     col *= mix(vec3(1.0), 0.55 + 0.45 * B(i, 20).rgb, 0.35 * exp(-dot(behind, behind)));
   }
+  // Furniture tints the wall behind it with its colour, and a bulb lights a warm pool around it.
+  for (int k = 0; k < ${MAX_PROPS}; k++) {
+    if (k >= uPropCount) break;
+    vec4 a = uProp[k * ${PROP_STRIDE}];
+    vec2 rel = q - a.xy * (uLens.y + ${WALL_Z.toFixed(1)}) / (uLens.y - a.z);
+    float spread = 0.5 + uProp[k * ${PROP_STRIDE} + 1].x;
+    col *= mix(vec3(1.0), 0.6 + 0.4 * uProp[k * ${PROP_STRIDE} + 2].rgb, 0.22 * exp(-dot(rel, rel) / (spread * spread)));
+    col += uProp[k * ${PROP_STRIDE} + 3].y * 0.16 * exp(-dot(rel, rel) / 3.0) * vec3(1.0, 0.92, 0.75);
+  }
   return col;
 }
 
@@ -478,13 +527,26 @@ vec4 paint(int i, vec3 q, vec3 bodyNormal, float pixel) {
   vec2 arcCentre = vec2(0.0, radius * sign(smile + 1e-4));
   float arc = max(abs(length(m - arcCentre) - radius) - w * 0.13, abs(m.x) - w * 0.6);
   arc = max(arc, (m.y - arcCentre.y) * sign(smile + 1e-4));
-  vec3 ovalSize = vec3(w * (0.45 + 0.3 * open), w * 0.95 * open + 0.004, 1.0);
-  float oval = sdEllipsoid(vec3(m + vec2(0.0, w * 0.2 * open), 0.0), ovalSize);
+  // Talking, the lips take the voice's shape: wider and flatter for "ee", narrower and rounder for "oo".
+  float shape = B(i, 23).w, wide = max(shape, 0.0), round = max(-shape, 0.0);
+  vec3 ovalSize = vec3(
+    w * (0.42 + 0.28 * open) * (1.0 + 0.4 * wide - 0.22 * round),
+    (w * 0.8 * open + 0.004) * (1.0 - 0.35 * wide - 0.2 * round),
+    1.0);
+  vec2 inMouth = m + vec2(0.0, w * 0.2 * open);
+  float oval = sdEllipsoid(vec3(inMouth, 0.0), ovalSize);
   oval = mix(oval, max(oval, m.y + w * 0.2 * open), smoothstep(0.6, 0.95, smile));
   float openness = smoothstep(0.04, 0.18, open);
   float mouth = mix(arc, oval, openness);
   float cover = 1.0 - smoothstep(-pixel, pixel, mouth);
-  col = mix(col, vec4(mix(ink, B(i, 23).rgb, openness), 1.0), cover);
+  // Inside: the top teeth as a band under the upper lip (deeper when wide), and the tongue low in an open mouth.
+  vec3 inside = B(i, 23).rgb;
+  float tongue = sdEllipsoid(vec3(inMouth - vec2(0.0, -ovalSize.y * 0.8), 0.0), vec3(ovalSize.x * 0.62, ovalSize.y * 0.5, 1.0));
+  inside = mix(inside, mix(inside, B(i, 22).rgb, 0.75),
+    (1.0 - smoothstep(-pixel, pixel, tongue)) * smoothstep(0.3, 0.6, open) * (1.0 - round));
+  float teeth = smoothstep(-pixel, pixel, inMouth.y - ovalSize.y * (0.7 - 0.25 * wide));
+  inside = mix(inside, vec3(1.0, 0.97, 0.93), teeth * smoothstep(0.12, 0.3, open) * (1.0 - 0.7 * round));
+  col = mix(col, vec4(mix(ink, inside, openness), 1.0), cover);
   return vec4(col.rgb, col.a * facing);
 }
 
@@ -525,6 +587,14 @@ vec2 throughJelly(int i, vec3 p, vec3 dir, out vec3 exitPoint) {
   return vec2(t, bubble);
 }
 
+// Hard white glints from the key light, even where the jelly faces you: wet things have them, plastic doesn't.
+vec3 glints(vec3 rd, vec3 n) {
+  vec3 glint = reflect(rd, n);
+  float key = pow(max(dot(glint, normalize(vec3(-0.5, 0.62, 0.6))), 0.0), 160.0);
+  float fill = pow(max(dot(glint, normalize(vec3(0.75, 0.3, 0.55))), 0.0), 90.0);
+  return vec3(1.0) * (key * 2.2 + fill * 0.8);
+}
+
 vec3 shadeJelly(int i, vec3 p, vec3 rd, float pixel, bool drop) {
   vec3 n = jellyNormal(p);
   float cosine = clamp(dot(n, -rd), 0.0, 1.0);
@@ -560,11 +630,50 @@ vec3 shadeJelly(int i, vec3 p, vec3 rd, float pixel, bool drop) {
     jelly = mix(jelly, skin.rgb, skin.a);
   }
   jelly = mix(jelly, studio(reflect(rd, n)), fresnel);
-  // Hard white glints from the key light, even where the jelly faces you: wet things have them, plastic doesn't.
-  vec3 glint = reflect(rd, n);
-  float key = pow(max(dot(glint, normalize(vec3(-0.5, 0.62, 0.6))), 0.0), 160.0);
-  float fill = pow(max(dot(glint, normalize(vec3(0.75, 0.3, 0.55))), 0.0), 90.0);
-  return jelly + vec3(1.0) * (key * 2.2 + fill * 0.8);
+  return jelly + glints(rd, n);
+}
+
+// A furniture shape's colour at a point, blended across the shapes of its piece (a pot into its leaves).
+vec3 propColour(vec3 p, int nearest) {
+  float piece = uProp[nearest * ${PROP_STRIDE} + 2].w;
+  vec3 sum = vec3(0.0);
+  float total = 0.0;
+  for (int k = 0; k < ${MAX_PROPS}; k++) {
+    if (k >= uPropCount) break;
+    vec4 colour = uProp[k * ${PROP_STRIDE} + 2];
+    if (colour.w != piece) continue;
+    float w = exp(-max(sdProp(k, p), 0.0) / 0.04);
+    sum += w * colour.rgb;
+    total += w;
+  }
+  return total > 0.0 ? sum / total : uProp[nearest * ${PROP_STRIDE} + 2].rgb;
+}
+
+// Furniture is the same jelly as the characters, without a face: it bends what is behind it, deepens in colour
+// where it is thick, reflects the studio at grazing angles and catches the same glints. A bulb glows warm.
+vec3 shadeProp(int k, vec3 p, vec3 rd) {
+  vec3 n = jellyNormal(p);
+  float fresnel = mix(0.04, 1.0, pow(1.0 - clamp(dot(n, -rd), 0.0, 1.0), 4.0));
+  vec3 base = propColour(p, k);
+  vec4 look = uProp[k * ${PROP_STRIDE} + 3];
+  vec3 inward = refract(rd, n, 1.0 / IOR);
+  float t = 0.02;
+  for (int s = 0; s < 24; s++) {
+    float d = sdJelly(p + inward * t);
+    if (d > 0.0) break;
+    t += max(-d, 0.02);
+  }
+  vec3 exitPoint = p + inward * t;
+  vec3 exitNormal = jellyNormal(exitPoint);
+  vec3 outward = refract(inward, -exitNormal, IOR);
+  if (dot(outward, outward) < 0.01) outward = reflect(inward, -exitNormal);
+  vec3 absorption = -log(max(base, vec3(0.02))) * look.x;
+  vec3 jelly = behind(exitPoint, outward) * exp(-absorption * max(t, 0.15));
+  float lit = clamp(dot(n, normalize(vec3(-0.4, 0.9, 0.5))) * 0.5 + 0.5, 0.0, 1.0);
+  jelly = mix(jelly, base * (0.55 + 0.6 * lit), 0.15);
+  jelly = mix(jelly, vec3(1.0, 0.95, 0.8), look.y * 0.85);
+  jelly = mix(jelly, studio(reflect(rd, n)), fresnel);
+  return jelly + glints(rd, n);
 }
 
 vec3 shadeEye(int i, vec3 p, vec3 rd) {
@@ -611,6 +720,20 @@ vec2 reachOfRay(vec3 ro, vec3 rd) {
     float h = b * b - dot(oc, oc) + r * r;
     if (h > 0.0) span = vec2(min(span.x, max(-b - sqrt(h), 0.0)), max(span.y, -b + sqrt(h)));
   }
+  // Each furniture shape inside a sphere: its centre, or a round cone's middle.
+  for (int k = 0; k < ${MAX_PROPS}; k++) {
+    if (k >= uPropCount) break;
+    vec4 a = uProp[k * ${PROP_STRIDE}], s = uProp[k * ${PROP_STRIDE} + 1];
+    vec3 centre = a.xyz;
+    float r = s.x;
+    if (a.w > 0.5 && a.w < 1.5) { centre.y += s.z * 0.5; r = max(s.x, s.y) + s.z * 0.5; }
+    if (a.w > 1.5) r = length(s.xyz);
+    vec3 oc = ro - centre;
+    float b = dot(oc, rd);
+    r += 0.15;
+    float h = b * b - dot(oc, oc) + r * r;
+    if (h > 0.0) span = vec2(min(span.x, max(-b - sqrt(h), 0.0)), max(span.y, -b + sqrt(h)));
+  }
   return span;
 }
 
@@ -649,7 +772,8 @@ void main() {
       vec3 hit = map(at);
       int i = int(hit.z + 0.5);
       bool drop = gDrop;
-      body = vec4(hit.y > 0.5 ? shadeEye(i, at, rd) : shadeJelly(i, at, rd, pixel, drop), alpha);
+      vec3 shaded = hit.y > 1.5 ? shadeProp(i, at, rd) : hit.y > 0.5 ? shadeEye(i, at, rd) : shadeJelly(i, at, rd, pixel, drop);
+      body = vec4(shaded, alpha);
     }
   }
 

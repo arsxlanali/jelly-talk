@@ -128,7 +128,7 @@ test.describe("a call, with the voice service mocked", () => {
     });
   });
 
-  test("shows the call screen: live caption, time left, controls and the transcript, then the handoff", async ({
+  test("shows the call screen: live caption, whose turn, time left, controls and the transcript, then the handoff", async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -140,6 +140,8 @@ test.describe("a call, with the voice service mocked", () => {
     await expect(page.getByRole("button", { name: "End call" })).toBeVisible();
     await expect(page.getByText("Time left:")).toBeAttached();
     await expect(page.getByText("notepad", { exact: true })).toBeVisible();
+    // Whose turn it is replaces any guessing: Pip opens the call, so it is Pip's turn first.
+    await expect(page.getByRole("status").filter({ hasText: /Pip is (thinking|talking)/ })).toBeVisible();
 
     await page.keyboard.press("t");
     const transcript = page.getByRole("complementary", { name: "Transcript" });

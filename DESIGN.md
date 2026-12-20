@@ -80,11 +80,30 @@ world's `ink` and `muted` (tested). The page takes the wall of the chapter in vi
   2 px `rim`, a white highlight streak with a dot near the top, an inner shade at the bottom and a soft drop in the
   rim colour. Used for primary buttons and the cards. Bubbles are `card` with a `soft` rim.
 - **Buttons** are all one shape, a capsule. An icon-only button is the same capsule with equal sides, so it reads
-  as a circle. Every button's shape, size (`sm` 44 px, `md` 48, `lg` 56, `icon`, `icon-lg`), kind (`jelly` for a
-  screen's main action, then `quiet`, `soft`, `danger`) and motion lives in `src/components/ui/button.css`;
+  as a circle. Every button's shape, size (`sm` 44 px, `md` 48, `lg` 56, `icon`, `icon-lg` 64 and
+  `icon-xl` 80 for the call's round buttons), kind (`jelly` for a screen's main action, then `quiet`, `soft`, `danger`) and motion lives in `src/components/ui/button.css`;
   `button.tsx` (`<Button>`, `buttonClass()` for links) only picks among them. Change buttons there, nowhere else.
 - **Jelly cards** (`jelly-card jelly-panel`): the pale material at radius `md`, holding the landing's paragraphs so
   they read on any wall. `jelly-press` lets a card give way where a character presses into it (`--press`, 0–1).
+- **The call screen is just the two of you.** When a call starts the friends, podiums and giant word leave and the
+  caller stands alone in the middle, bigger. What it says hangs from it in a jelly speech bubble (tail up, the word
+  being spoken in a `soft` pill). The bubble's rim is the world's pale `soft` tint (`jelly-soft`), not the strong
+  rim, so it sits on the scene without a hard outline. While you speak or wait, what the app heard sits under it in
+  a quieter `soft` bubble on the right.
+- **Laid out like a phone call.** The nav leaves; the top says who you're talking to (the name in the display
+  face) and the time left under it, which turns the world's rim colour in the last 30 s. At the bottom, no bar:
+  three round jelly buttons with labels under them (Captions, a bigger red End in the middle, the mic) and a quiet
+  "Show transcript" link. The mic shows whose turn it is: on your turn a ring in the rim colour swells out of it
+  and its label reads "Your turn" (`turn-ring`, a still ring under reduced motion). Screen readers hear the full
+  turn ("Pip is talking", "listening", "thinking", "Your turn") from a live region. The keys C, M, T and Escape
+  still work. The transcript is a jelly card: a sheet above the buttons on a phone, a side panel on desktop. No
+  ring around the character: it fought the character for attention.
+- **The caller's room.** In a call the giant word leaves and the caller's furniture pops in, made of the same
+  see-through jelly as the characters (gloss, refraction, deeper colour where thick) but without a face. Pip has
+  a shelf of jars, a glowing globe lamp swinging on its cord (it lights a warm pool on the wall) and a potted
+  plant. Pale tints of the caller's colour, so the caller stays the strongest thing on screen; the leaves are the
+  one green. Fewer, smaller pieces on a phone. Set out in `src/features/jelly/stage/furniture.ts`. A flat clay
+  drawing was tried first and read as 2D wallpaper next to the 3D jelly.
 
 ## 5. Motion
 
@@ -116,6 +135,11 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   firm base that follows the mood (straight up to listen, pinned flat when cross, hanging when sad) and a loose tip
   that trails it and flops after every hop, hit and drag. Pip waves hello with an ear and twitches one on stressed
   words.
+- **Alive in a call** (after Duolingo's Lily: 64 idle variations, leans in to listen, acts out the wait):
+  the caller picks up and hangs up with a smile, a head tilt and an ear wave; talks with a lively face, tipping
+  its head to the other side each phrase; nods at the end of your phrases (about 7 a minute) instead of every
+  syllable; sways "hmm" while thinking; and can look skeptical. The mouth takes the voice's shape: round for
+  dark vowels, wide with the top teeth for bright ones, the tongue in an open mouth, lips closed between words.
 - **Sadness is part of the act.** After about 8 s with nobody talking in a call, Pip's ears droop, it looks at the
   floor and sighs, then perks up every few seconds to nudge you; it also mopes for a moment when the time runs out.
 - **Touch has weight.** A tap pokes, a fast hit (or a quick slap on a phone) knocks the body away with an "ouch"
@@ -152,7 +176,7 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   button. Under every friend the same layout (`Offer`): a jelly card with a line in its voice (from the cast's
   `invite`), one button, one line of small print. Pip asks for your ears, then "Talk to Pip" and the microphone
   note; a locked friend asks to be let out, then "Unlock _name_" with a padlock and the trial. The name plate
-  never moves between friends. In a call the friends shrink back to watch.
+  never moves between friends. In a call the friends leave (§4, the call screen).
   A pale jelly nav pill (`jelly-card`) at the top and a dark jelly bar (`jelly-ink`) at the bottom ("Practise
   _topic_ with Pip", topics cycling) keep a call one tap away. Without a GPU the cast stands as still drawings.
 - **Page changes:** the View Transitions API between talk and result where supported, otherwise an instant swap.

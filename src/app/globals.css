@@ -220,6 +220,11 @@
   --world-on-fill: var(--world-ink);
 }
 
+/* A softer rim, in the world's pale tint: a speech bubble that sits on the scene without a hard outline. */
+@utility jelly-soft {
+  --world-rim: var(--world-soft);
+}
+
 /* The jelly material with a card's corners, for paragraphs on the landing's walls. */
 @utility jelly-panel {
   --jelly-radius: var(--radius-md);

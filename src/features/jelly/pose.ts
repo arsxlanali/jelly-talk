@@ -43,6 +43,8 @@ export type Pose = {
   happy: number;
   /** 0 closed, 1 wide open. */
   mouthOpen: number;
+  /** The lips' shape while talking: −1 round ("oo"), 0 neutral, +1 wide ("ee"). */
+  mouthShape: number;
   /** −1 frown, 0 flat, 1 big smile. */
   smile: number;
   blush: number;

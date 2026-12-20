@@ -1,8 +1,17 @@
 /** Moods a character holds for a while (set from outside: the call state, later the model's answer). */
-export type Mood = "neutral" | "happy" | "listening" | "thinking" | "surprised" | "encouraging" | "sad";
+export type Mood =
+  | "neutral"
+  | "happy"
+  | "listening"
+  | "thinking"
+  | "talking"
+  | "surprised"
+  | "skeptical"
+  | "encouraging"
+  | "sad";
 
 /** Short reactions the brain plays over the mood (a poke, too many pokes), and the face it pulls while held. */
-export type Reaction = "giggle" | "startled" | "stretched" | "ouch" | "annoyed" | "squished";
+export type Reaction = "giggle" | "startled" | "stretched" | "ouch" | "annoyed" | "squished" | "hello";
 
 /** Targets the face and body springs move towards. */
 export type Expression = {
@@ -63,6 +72,30 @@ export const expressions: Record<Mood | Reaction, Expression> = {
     brow: [0.15, -0.1, 0.9],
     ears: [0.5, 1.5, 1.2],
   },
+  // The face it talks with when nothing in its words sets a mood: warm and lively, never the blank resting face.
+  talking: {
+    smile: 0.6,
+    happy: 0.2,
+    eyeOpen: 1.08,
+    mouthOpen: 0,
+    blush: 0.4,
+    tilt: 0.05,
+    lean: 0.08,
+    brow: [0.3, 0.1],
+    ears: [0.55, 0.55, 1.2],
+  },
+  // "Hmm, really?": one brow up, eyes narrowed, mouth pulled flat, one ear cocked.
+  skeptical: {
+    smile: -0.15,
+    happy: 0,
+    eyeOpen: 0.72,
+    mouthOpen: 0,
+    blush: 0.3,
+    tilt: -0.16,
+    lean: -0.06,
+    brow: [0.2, -0.2, 1],
+    ears: [0.35, 1.3, 1],
+  },
   surprised: {
     smile: 0,
     happy: 0,
@@ -97,6 +130,19 @@ export const expressions: Record<Mood | Reaction, Expression> = {
     gaze: [0, -0.75],
     brow: [0, 0.9],
     ears: [1.9, 1.9, 1],
+  },
+  // Picking up and hanging up: a big smile, a head tilt and both ears out wide. The mouth stays shut, because the
+  // character starts talking straight away and its voice must be able to close it between words.
+  hello: {
+    smile: 1,
+    happy: 0.9,
+    eyeOpen: 1.1,
+    mouthOpen: 0,
+    blush: 0.8,
+    tilt: 0.24,
+    lean: 0.12,
+    brow: [0.6, 0.2],
+    ears: [0.9, 0.9, 1.5],
   },
   giggle: {
     smile: 1,

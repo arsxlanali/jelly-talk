@@ -43,16 +43,14 @@
   width: calc(var(--spacing) * 11);
   height: calc(var(--spacing) * 11);
 }
-/* The call dock's toggles: bigger on a desktop, with the shortcut key printed under the icon. */
+/* The call's round buttons, as on a phone call: the toggles, and the hang-up a size bigger. */
 @utility button-icon-lg {
-  flex-direction: column;
-  gap: 0;
-  width: calc(var(--spacing) * 12);
-  height: calc(var(--spacing) * 12);
-  @media (min-width: 64rem) {
-    width: calc(var(--spacing) * 14);
-    height: calc(var(--spacing) * 14);
-  }
+  width: calc(var(--spacing) * 16);
+  height: calc(var(--spacing) * 16);
+}
+@utility button-icon-xl {
+  width: calc(var(--spacing) * 20);
+  height: calc(var(--spacing) * 20);
 }
 
 /*
@@ -138,6 +136,39 @@
     &:hover:not(:disabled)::before,
     &:hover:not(:disabled)::after {
       transform: none;
+    }
+  }
+}
+
+/*
+ * "Your turn": a ring in the world's rim colour swells out of the button and fades, again and again, so the eye
+ * finds the mic when it is the user's turn to speak. Reduced motion keeps a still ring.
+ */
+@keyframes turn-ring {
+  from {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+@utility turn-ring {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 3px solid var(--world-rim);
+    border-radius: 9999px;
+    pointer-events: none;
+    animation: turn-ring 1.4s var(--ease-standard) infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::after {
+      animation: none;
+      inset: -5px;
     }
   }
 }

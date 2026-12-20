@@ -299,3 +299,91 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   grey of the same lightness before upload; the jelly's absorption then tints everything behind it grey too.
 - **Two owners of a mood.** The page set the star's mood from its call while the director set locked friends' moods,
   and a hopeful Sterling went neutral. The director now owns every mood and takes the call's as a request.
+
+### 2026-12-20: Why Pip had two voices, and a call screen that fits
+
+- **Engineer's feedback:** the call screen didn't match the rest of the app, and Pip's poke voice and call voice
+  were not the same character. Chose: the call's voice is Pip's, and a focused call (Pip alone, a speech bubble).
+- **Same voice name, different voice.** The poke clips came from the text-to-speech model with the voice "Puck"
+  and a style line ("a cheeky little gremlin…"); calls use the Live model with "Puck" and no style. Google's docs
+  list separate voice libraries (30 for speech generation, over 2,000 for `gemini-live-1`) and promise nothing about
+  a name sounding the same across them, and Live has no style field. Nothing in the app changed pitch or speed:
+  the difference was two models and two kinds of direction.
+- **Fix:** the clip script now speaks each line through a Live session with the call's own model, voice and prompt,
+  and checks each clip's transcript against the line (Live has no "read exactly" mode), retrying up to three times.
+  The delivery moved into Pip's prompt ("How you sound"), so calls and clips get the same direction. The model
+  constants moved into `live-model.ts` with no app imports, so the script can load them outside Next.
+- **The old call screen** kept the select's whole cast, a thin red time ring through Pip, captions floating on the
+  wall and a flat white dock, with an empty band in the middle. Whose turn it was had to be guessed, the thing
+  learners struggle with most. Now there's a turn pill, read from the two voices' loudness every frame
+  (`turn.ts`, unit-tested). Live sends no turn events in time to show.
+- **The first run kept every old clip.** An exact word match can't pass for sounds: the transcript spells
+  "Wheee" and "Mmmph" its own way. The check now collapses stretched letters and allows a small spelling
+  difference, but still rejects added words. That mattered: Pip turned "Ow! Rude." into "Ow! Rude! What was that
+  for? Watch the fingers!" and padded two other lines. Those three were retried; all 12 clips now come from Live.
+- **A sheet that hid its own close button.** On a phone the transcript sheet covered the dock, so only the T key
+  closed it. It now sits above the bar.
+
+### 2026-12-20: A mouth, a pulse and a place
+
+- **Engineer's feedback:** the desktop call looked empty, Pip didn't feel alive, and the speaking mouth looked
+  poor. Researched the call screens of Duolingo (Lily), Praktika and ChatGPT voice, research on listener
+  behaviour, and lip sync in the browser. Chose: a scene behind Pip, mouth shapes from the sound, and all four
+  alive behaviours (pick-up, listening, thinking, reactions). Recommended a two-column desktop with a live chat;
+  the engineer preferred the scene.
+- **One round O for every sound.** The mouth only knew how open it was. The audio analyser was already there, so
+  the voice's spectral centroid now gives the lips a shape (dark = round, bright = wide), relative to the voice's
+  own average. A phoneme engine (a Rhubarb port in WebAssembly) was more accurate but a dependency and added lag.
+  To check it with real speech, the mocked call streamed Pip's own clips instead of a test tone, which has one
+  pitch and so never changes shape. The first round "oo" was a tall slit, and was made rounder.
+- **Pip looked blank while talking.** With no cue in its words the talking face was the resting face. It now has a
+  lively talking face. The new hello face first held the mouth open, which a test caught: Pip talks straight
+  after picking up, and the mouth could not close between words.
+- **The scene uses the word's slot.** A scene travels as a word with a prefix, so it floods in like one, but it
+  covers the wall instead of running across it. It's drawn once into a canvas: height in red, blurred so edges
+  bevel like clay, light and dark paint in green and blue, so the shader can light it without a new texture
+  format.
+- **A commit with a lint error.** The check and the commit were chained with `;`, so the commit ran anyway. Fixed
+  by splitting the method, amended before any push.
+
+### 2026-12-20: From clay wallpaper to jelly furniture
+
+- **Engineer's feedback:** the clay corner looked 2D and didn't match the app. Right: it was an embossed
+  drawing on one plane, matte, with no depth, next to a glossy ray-traced character. Offered a 3D room of matte
+  shapes, depth and floating drops, or furniture made of jelly. The engineer chose jelly furniture, the most
+  on-brand and the costliest to draw. The clay commit was reverted, not edited away.
+- **Furniture without a face.** Bodies carry a brain, a face and morphing between characters; furniture needs none
+  of that. It's a separate list of up to 12 jelly shapes (sphere, round cone, round box), grouped into pieces that
+  melt within themselves but never into the characters. It's shaded by the same rules (refraction, absorption,
+  fresnel, glints), and each piece tints the wall behind it. A ray only marches where it can meet a body, a drop
+  or a piece of furniture.
+- **Two shapes that lied.** A round cone with a wide bottom is a ball, so the lamp shade was a sphere; it became a
+  globe with a cap. The plant's tall cone pot blended its colour into the leaves and looked like a carrot; the
+  pot became a rounded box, and the leaves are their own piece. The first plant also had 13 shapes for 12 slots,
+  so a test now checks every room fits.
+- **Cost:** measured 61 fps in the select and in a call with furniture, at 1280 px (2x) and 375 px (3x), on this
+  Mac's GPU. Not yet measured on a real phone.
+
+### Call screen laid out like a phone call
+
+- **Engineer's feedback:** didn't like the call panel. What was wrong: three separate things were fighting at the
+  bottom (a turn pill, a time pill, a dark bar of four same-sized toggles), the speech bubble had the strong red rim
+  of a button, and the nav stayed on top of a call where it has nothing to do. Offered three layouts; the engineer
+  chose the phone-call one, because everyone already knows how to read it.
+- **Whose turn moved onto the mic.** The turn pill was text to read mid-sentence. Now a ring pulses out of the mic
+  on your turn and its label says so; the full turn text stays in a screen-reader live region, so the e2e test and
+  assistive tech still get it. The time moved under the name at the top, as on a phone.
+- **A screenshot that lied.** Chromium's fake microphone beeps every second, so in screenshots Pip always looked
+  like it was listening and the ring never showed. The screenshot script now swaps in a silent microphone.
+- **Removed:** the dark `jelly-ink` bar, the button `ink` kind made only for it, the turn pill, the visible
+  shortcut letters and the transcript icon.
+
+### The landing's Pip stopped taking touches
+
+- **Engineer's report:** poking and grabbing Pip on the home page did nothing. Probed in a real browser with
+  `elementFromPoint`: the story's `<main>` wrapper (z-10, over the full-screen canvas) took every press. Each
+  chapter was click-through with only its text taking touches, but the wrapper around them never was, so its own
+  box covered the stage.
+- **Fix:** the wrapper is click-through too. A new e2e test presses beside the text and expects the canvas there;
+  it failed on phone and desktop before the fix. Nothing had caught it because the only poke test runs on `/talk`,
+  where a poke button sits on top of the stage.

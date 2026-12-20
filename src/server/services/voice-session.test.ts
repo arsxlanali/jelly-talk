@@ -1,7 +1,8 @@
 import { Modality } from "@google/genai";
 import { describe, expect, it } from "vitest";
 import { characterPrompts, characterVoices } from "./character-prompts";
-import { buildTokenConfig, LIVE_MODEL, MAX_CALL_SECONDS } from "./voice-session";
+import { LIVE_MODEL } from "./live-model";
+import { buildTokenConfig, MAX_CALL_SECONDS } from "./voice-session";
 
 const now = new Date("2026-12-19T12:00:00.000Z");
 const plusSeconds = (s: number) => new Date(now.getTime() + s * 1000).toISOString();

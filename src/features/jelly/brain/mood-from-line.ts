@@ -16,6 +16,11 @@ const cues: { mood: Mood; pattern: RegExp }[] = [
     mood: "sad",
     pattern: /\b(oh no|ugh|sigh|poor (you|thing)|that's (so )?sad|sorry to hear|without me)\b/i,
   },
+  {
+    mood: "skeptical",
+    pattern:
+      /\b(hmm+|are you sure|really now|if you say so|likely story|i don't buy (it|that)|suspicious)\b/i,
+  },
   { mood: "happy", pattern: /\b(ha(ha)+|he(he)+|lol|love|amazing|awesome|yay|fun|great|nice|cool)\b/i },
 ];
 

@@ -232,6 +232,17 @@ describe("JellyBrain", () => {
       return b;
     };
 
+    it("picks up with a big smile and a head tilt, and waves goodbye when the call ends", () => {
+      const b = brain();
+      b.setInCall(true);
+      const hello = last(run(b, 0.6));
+      expect(hello.smile).toBeGreaterThan(0.7);
+      expect(hello.tilt).toBeGreaterThan(0.1);
+      run(b, 2);
+      b.setInCall(false);
+      expect(last(run(b, 0.6)).smile).toBeGreaterThan(0.7);
+    });
+
     it("leans in and keeps eye contact while the user talks", () => {
       const b = inCall();
       b.setPointer({ x: 1.2, y: 0.8 }); // the pointer no longer steers the eyes in a call

@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes } from "react";
 
 /** What a button is for. The looks themselves live in `button.css`. */
 export type ButtonKind = "jelly" | "quiet" | "soft" | "danger";
-export type ButtonSize = "sm" | "md" | "lg" | "icon" | "icon-lg";
+export type ButtonSize = "sm" | "md" | "lg" | "icon" | "icon-lg" | "icon-xl";
 export type ButtonLook = { kind?: ButtonKind; size?: ButtonSize };
 
 // Whole class names, written out, so Tailwind finds them when it scans the source.
@@ -18,6 +18,7 @@ const sizes: Record<ButtonSize, string> = {
   lg: "button-lg",
   icon: "button-icon",
   "icon-lg": "button-icon-lg",
+  "icon-xl": "button-icon-xl",
 };
 
 /** The classes for a button, or a link that looks like one (`<Link className={buttonClass(…)}>`). */

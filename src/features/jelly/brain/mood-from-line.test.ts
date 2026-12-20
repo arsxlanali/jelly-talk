@@ -7,6 +7,7 @@ describe("moodFromLine", () => {
     expect(moodFromLine("Haha, that's the best excuse I've heard.")).toBe("happy");
     expect(moodFromLine("Well done, that was a full sentence.")).toBe("encouraging");
     expect(moodFromLine("Ugh, you went to the beach without me?")).toBe("sad");
+    expect(moodFromLine("Hmm, a salad for dinner. If you say so.")).toBe("skeptical");
   });
 
   it("lets the last cue in the line win", () => {

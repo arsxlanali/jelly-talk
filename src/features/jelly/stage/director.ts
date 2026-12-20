@@ -7,6 +7,7 @@ import type { Pose } from "../pose";
 import type { BodyFrame, PodiumFrame, SceneFrame, WallFrame, WordPlace } from "../render/renderer";
 import { RING_TILT, WALL_Z } from "../render/shader";
 import { deepestContact, type StageRect } from "./contact";
+import { Furniture } from "./furniture";
 
 type Point = { x: number; y: number };
 
@@ -23,6 +24,8 @@ export type Beat = {
   wide: StagePlace;
   narrow: StagePlace;
   mood?: Mood;
+  /** Whose room the beat is in: its jelly furniture pops in around the cast (a call). */
+  room?: CastId;
 };
 
 /** The stage's camera: half the view height at the bodies' plane, and its distance. Far, so edges barely distort. */
@@ -116,6 +119,7 @@ export class StageDirector {
   private actors: Actor[] = [];
   private beat: Beat | undefined;
   private flood: Flood | undefined;
+  private readonly furniture = new Furniture();
   private aspect = 16 / 9;
   private wide = true;
   private calm = false;
@@ -171,6 +175,7 @@ export class StageDirector {
   setBeat(beat: Beat): void {
     if (beat.id === this.beat?.id) return;
     this.beat = beat;
+    this.furniture.setRoom(beat.room);
     const lead = this.actors[0];
     if (!lead) {
       this.start(beat);
@@ -313,6 +318,7 @@ export class StageDirector {
       bodies: this.actors.map((actor) => this.bodyOf(actor, poses)),
       goo: lead ? lead.size.value * (0.06 + 0.29 * this.stir) : 0,
       drops: star && !this.calm ? this.drops(star) : [],
+      props: this.furniture.step(delta, { wide: this.wide, aspect: this.aspect, calm: this.calm }),
       wall: this.wall(),
       time: this.time,
     };

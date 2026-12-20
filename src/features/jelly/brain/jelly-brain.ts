@@ -18,6 +18,8 @@ const TURN: readonly [number, number] = [45, 9];
 const BROWS: readonly [number, number] = [160, 14];
 const BROW_REST: readonly [number, number, number] = [0, 0, 0];
 const WAVE_SECONDS = 1.4;
+/** Picking up and hanging up: how long the hello (or goodbye) face holds. */
+const HELLO_SECONDS = 1.4;
 /** How far the body turns towards what it looks at, in radians at full gaze. */
 const MAX_TURN = 0.38;
 
@@ -57,6 +59,7 @@ export class JellyBrain {
   private pointer: Point | undefined;
   private glance: Point & { next: number } = { x: 0, y: 0, next: 0 };
   private voiceLevel = 0;
+  private voiceTone = 0;
   private userLevel = 0;
   private inCall = false;
   private beat: CallBeat | undefined;
@@ -136,6 +139,11 @@ export class JellyBrain {
     this.voiceLevel = Math.min(1, Math.max(0, level));
   }
 
+  /** How bright the character's voice sounds (spectral centroid, Hz; 0 when silent): the shape of its lips. */
+  setVoiceTone(hz: number): void {
+    this.voiceTone = Math.max(0, hz);
+  }
+
   /** Loudness (RMS) of the user's microphone in a call: the character listens, nods and knows when to think. */
   setUserLevel(level: number): void {
     this.userLevel = Math.min(1, Math.max(0, level));
@@ -143,8 +151,16 @@ export class JellyBrain {
 
   /** In a call the character keeps eye contact and follows the turns instead of the pointer. */
   setInCall(inCall: boolean): void {
-    if (inCall && !this.inCall && !this.calm) this.ears.wave(WAVE_SECONDS);
+    if (inCall !== this.inCall) this.pickUp();
     this.inCall = inCall;
+  }
+
+  /** Picking up or hanging up, like a video call: a smile, a head tilt, a hop and an ear waving. */
+  private pickUp(): void {
+    this.react("hello", HELLO_SECONDS);
+    if (this.calm) return;
+    this.ears.wave(WAVE_SECONDS);
+    this.springs.bounce.velocity += 0.9 * this.look.personality.energy;
   }
 
   /** Reduced motion: keep blinking and expressions, drop breathing, wobble, hops and squash. */
@@ -240,7 +256,12 @@ export class JellyBrain {
     const delta = Math.min(dt, 0.1);
     this.time += delta;
     if (this.reaction && this.time >= this.reaction.until) this.endReaction();
-    const beat = this.call.step(delta, this.inCall, this.voiceLevel, this.userLevel);
+    const beat = this.call.step(
+      delta,
+      this.inCall,
+      { rms: this.voiceLevel, hz: this.voiceTone },
+      this.userLevel,
+    );
     this.beat = beat;
     const expression = expressions[this.expressionName(beat)];
 
@@ -266,6 +287,8 @@ export class JellyBrain {
     if (this.reaction) return this.reaction.name;
     if (beat.lonely) return "sad";
     if (beat.phase === "listening" || beat.phase === "thinking") return beat.phase;
+    // With no mood in its words it talks with a lively face, not the resting one.
+    if (beat.phase === "speaking" && this.mood === "neutral") return "talking";
     return this.mood;
   }
 
@@ -360,7 +383,8 @@ export class JellyBrain {
     stepSpring(this.springs.shiftY, followY * held, SHIFT[0], SHIFT[1], dt);
     // Being pulled sideways tips the body towards the pull.
     const pulled = this.drag.values().pullX;
-    stepSpring(this.springs.tilt, expression.tilt - pulled * 0.35, stiffness * 0.5, c + 3, dt);
+    const callTilt = this.calm ? 0 : (this.beat?.tilt ?? 0);
+    stepSpring(this.springs.tilt, expression.tilt + callTilt - pulled * 0.35, stiffness * 0.5, c + 3, dt);
     stepSpring(this.springs.lean, expression.lean, stiffness * 0.5, c + 3, dt);
     stepSpring(this.springs.bounce, 0, stiffness * 0.7, c, dt);
     stepSpring(this.springs.dent, this.pressDepth(), DENT[0], DENT[1], dt);
@@ -452,6 +476,7 @@ export class JellyBrain {
       lookY: s.lookY.value,
       happy: Math.min(1, Math.max(0, s.happy.value)),
       mouthOpen: Math.max(0, s.mouth.value, (this.beat?.mouthOpen ?? 0) * 0.95),
+      mouthShape: this.beat?.mouthShape ?? 0,
       smile: s.smile.value,
       blush: Math.max(0, s.blush.value),
       browRaise: s.browRaise.value,
