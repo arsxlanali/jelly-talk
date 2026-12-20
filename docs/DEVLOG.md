@@ -70,3 +70,43 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   promise, and I had researched the protocol but not how voice apps protect a token endpoint. I checked Vercel's
   docs first, then replaced it with a fail-closed `VOICE_ENABLED` switch set only for Preview, which Vercel
   Authentication already protects. Production refuses until the real caps exist (ADR 0005).
+
+## 2026-12-19: Design v2 and Pip alive
+
+- **Correction from the engineer: "it lacks taste, it's just blank".** I had named the Jellico reference in DESIGN.md
+  without ever opening it. Screenshots showed our v1 rules (neutral chrome, no gloss) were the opposite of what gives
+  it taste. DESIGN.md v2 and ADR 0006: tinted character worlds, a jelly material, chunky type picked from a board of
+  three real pairings instead of a list of font names.
+- **Research before choosing the 3D tech.** Reading the reference's shipped bundle showed no three.js or Spline: a
+  hand-written WebGL2 signed-distance-field shader (smooth-min blends, a dent where you press, shape morphs). We
+  measured three.js at 136 kB gzipped for one sphere and wrote our own SDF renderer instead (ADR 0007), split into a
+  unit-tested brain and a swappable renderer, with characters as data.
+- **A smile drawn on the forehead.** The smile is part of a circle, and the circle's top also fell inside the face
+  mask, drawing a line above the eyes. Found on the first rendered frames; the arc is now limited to its lower half.
+- **Clay, not jelly.** The first shading read as matte plastic. Jelly needs light passing through (thin places and the
+  lower front glow), slightly see-through edges and a stretched window highlight; each was added and checked frame by
+  frame.
+- **`params` outside Suspense.** `next dev` flagged the talk route: `generateStaticParams` covers `/talk/pip`, but the
+  generic shell for unknown names awaited `params` directly. Fixed as the bundled docs recommend. A knock-on: the
+  streamed `notFound()` can emit a second identical `noindex` tag, which made the e2e test flaky on mobile only (3 of
+  4 runs passed); it now requires at least one tag.
+- **Testing a shader without a GPU.** Headless Chromium renders WebGL2 through SwiftShader, so poke sequences were
+  captured frame by frame in CI-like conditions; a real phone is still the judge of speed.
+
+### 2026-12-19: Pip, second pass (engineer feedback: "doesn't feel like jelly, drag does nothing, drop the click sound")
+
+- **Painted light vs real light.** The first shader faked jelly with highlights on an opaque surface. It now refracts
+  each ray through the body, marches to where it leaves, and tints it by how far it travelled (Beer–Lambert), mixed
+  by angle (Fresnel) with reflections of a small studio. Thick middles go deep orange and thin edges stay pale
+  without any hand-tuned "glow" term. A few air bubbles add depth; the first placement put them on the face, where
+  they read as freckles, so they now sit low at the back.
+- **"Looks 3D but doesn't feel 3D".** A flat-facing body with painted eyes reads as a sticker. The body now turns
+  (yaw) towards the pointer and the eyes are glossy 3D beads set into the surface, so the highlight moves across them.
+- **Drag.** Grab and pull: the grabbed spot follows the finger with a soft limit, and on release it overshoots and
+  jiggles back. Pull past a threshold and a piece snaps off, flies back and melts in through the smooth minimum. The
+  pull logic is its own small class (`brain/drag.ts`) with unit tests; `touch-action: none` stops the page from
+  scrolling on a phone.
+- **Click sound removed** at the engineer's request.
+- **"No microphone found" on a phone.** Opening the dev server by LAN address over plain http is not a secure
+  context, so browsers hide `navigator.mediaDevices` entirely and the call failed as if no mic existed. It now says
+  voice needs https. Testing on a phone needs a Vercel preview or `next dev --experimental-https`.

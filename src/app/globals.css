@@ -10,24 +10,9 @@
   --color-transparent: transparent;
   --color-current: currentColor;
 
-  --color-paper: #f6f7f9;
-  --color-surface: #ffffff;
-  --color-ink: #1d1c33;
-  --color-ink-muted: #5b5a73;
-  --color-line: #e3e4ea;
-
-  --color-pip: #ff9f7a;
-  --color-sterling: #4b4a8f;
-  --color-bloop: #b8e05a;
-  --color-miso: #3cc2b4;
-
   --color-success: #1a7a50;
   --color-danger: #c2412d;
   --color-focus: #2f6feb;
-
-  /* Typefaces are pending the engineer's reference picks (DESIGN.md §3). */
-  --font-display: ui-rounded, system-ui, sans-serif;
-  --font-sans: system-ui, sans-serif;
 
   --radius-sm: 8px;
   --radius-md: 16px;
@@ -40,6 +25,53 @@
   --duration-fast: 120ms;
   --duration-base: 200ms;
   --duration-slow: 320ms;
+}
+
+/*
+ * Character worlds (DESIGN.md §2, ADR 0006). Utilities such as bg-world-tint resolve against the nearest
+ * data-world ancestor, so one attribute re-themes a whole page. src/app/globals.test.ts checks every pair for AA.
+ */
+@theme inline {
+  --color-world-tint: var(--world-tint);
+  --color-world-ink: var(--world-ink);
+  --color-world-muted: var(--world-muted);
+  --color-world-card: var(--world-card);
+  --color-world-soft: var(--world-soft);
+  --color-world-fill-light: var(--world-fill-light);
+  --color-world-fill: var(--world-fill);
+  --color-world-fill-deep: var(--world-fill-deep);
+  --color-world-rim: var(--world-rim);
+  --color-world-on-fill: var(--world-on-fill);
+
+  --font-display: var(--font-titan-one), ui-rounded, system-ui, sans-serif;
+  --font-sans: var(--font-nunito), system-ui, sans-serif;
+}
+
+:root,
+[data-world="pip"] {
+  --world-tint: #ffede3;
+  --world-ink: #4a1e12;
+  --world-muted: #7a3e2c;
+  --world-card: #fff8f4;
+  --world-soft: #ffd9c7;
+  --world-fill-light: #ffc4a8;
+  --world-fill: #ff9f7a;
+  --world-fill-deep: #f2875f;
+  --world-rim: #d45a31;
+  --world-on-fill: #4a1e12;
+}
+
+[data-world="sterling"] {
+  --world-tint: #ecebf8;
+  --world-ink: #1e1d47;
+  --world-muted: #46457a;
+  --world-card: #f8f8fd;
+  --world-soft: #d9d8f0;
+  --world-fill-light: #6f6eb8;
+  --world-fill: #4b4a8f;
+  --world-fill-deep: #3d3c7a;
+  --world-rim: #2f2e66;
+  --world-on-fill: #ffffff;
 }
 
 /*
@@ -61,6 +93,56 @@
   transition-duration: var(--duration-slow);
 }
 
+/*
+ * The jelly material (DESIGN.md §4): a lit fill, a rim, a highlight streak with a dot, an inner shade at the bottom.
+ * Pressing squishes it wider and shorter, then it springs back. Primary buttons only.
+ */
+@utility jelly {
+  position: relative;
+  border: 2px solid var(--world-rim);
+  border-radius: 9999px;
+  color: var(--world-on-fill);
+  background: linear-gradient(
+    180deg,
+    var(--world-fill-light) 0%,
+    var(--world-fill) 48%,
+    var(--world-fill-deep) 100%
+  );
+  box-shadow:
+    inset 0 -5px 0 rgb(0 0 0 / 0.1),
+    inset 0 2px 0 rgb(255 255 255 / 0.35),
+    0 8px 18px -8px var(--world-rim);
+  transition: transform var(--duration-fast) var(--ease-emphasised);
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    top: 7px;
+    height: 5px;
+    border-radius: 9999px;
+    background: rgb(255 255 255 / 0.55);
+    pointer-events: none;
+  }
+  &::before {
+    left: 18px;
+    width: 38%;
+  }
+  &::after {
+    left: calc(18px + 38% + 8px);
+    width: 9px;
+  }
+  &:active:not(:disabled) {
+    transform: scale(1.04, 0.92);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    &:active:not(:disabled) {
+      transform: none;
+    }
+  }
+}
+
 @layer base {
   html {
     color-scheme: light;
@@ -68,7 +150,7 @@
   }
 
   body {
-    @apply bg-paper font-sans text-ink antialiased;
+    @apply bg-world-tint font-sans text-world-ink antialiased;
   }
 
   :focus-visible {

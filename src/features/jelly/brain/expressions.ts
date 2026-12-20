@@ -1,0 +1,39 @@
+/** Moods a character holds for a while (set from outside: the call state, later the model's answer). */
+export type Mood = "neutral" | "happy" | "listening" | "thinking" | "surprised" | "encouraging";
+
+/** Short reactions the brain plays over the mood (a poke, too many pokes), and the face it pulls while held. */
+export type Reaction = "giggle" | "startled" | "stretched";
+
+/** Targets the face and body springs move towards. */
+export type Expression = {
+  smile: number;
+  happy: number;
+  eyeOpen: number;
+  mouthOpen: number;
+  blush: number;
+  tilt: number;
+  lean: number;
+  /** Fixed gaze (thinking looks up and away); undefined follows the pointer or glances around. */
+  gaze?: readonly [x: number, y: number];
+};
+
+export const expressions: Record<Mood | Reaction, Expression> = {
+  neutral: { smile: 0.35, happy: 0, eyeOpen: 1, mouthOpen: 0, blush: 0.25, tilt: 0, lean: 0 },
+  happy: { smile: 0.9, happy: 1, eyeOpen: 1, mouthOpen: 0.15, blush: 0.6, tilt: 0.05, lean: 0 },
+  listening: { smile: 0.25, happy: 0, eyeOpen: 1.12, mouthOpen: 0, blush: 0.25, tilt: 0.07, lean: 0.14 },
+  thinking: {
+    smile: 0,
+    happy: 0,
+    eyeOpen: 0.82,
+    mouthOpen: 0,
+    blush: 0.15,
+    tilt: -0.08,
+    lean: 0,
+    gaze: [0.55, 0.6],
+  },
+  surprised: { smile: 0, happy: 0, eyeOpen: 1.38, mouthOpen: 0.45, blush: 0.3, tilt: 0, lean: -0.08 },
+  encouraging: { smile: 0.6, happy: 0.45, eyeOpen: 1, mouthOpen: 0, blush: 0.4, tilt: 0.12, lean: 0.06 },
+  giggle: { smile: 1, happy: 1, eyeOpen: 1, mouthOpen: 0.38, blush: 0.9, tilt: 0, lean: 0 },
+  startled: { smile: -0.25, happy: 0, eyeOpen: 1.4, mouthOpen: 0.3, blush: 0.5, tilt: 0, lean: -0.12 },
+  stretched: { smile: 0.2, happy: 0, eyeOpen: 1.25, mouthOpen: 0.22, blush: 0.6, tilt: 0, lean: 0 },
+};

@@ -10,7 +10,8 @@ test("the talk page for Pip loads, and an unknown character shows the not-found 
   // and a noindex tag (node_modules/next/dist/docs/app/api-reference/file-conventions/loading.md, "Status codes").
   await page.goto("/talk/nobody");
   await expect(page.getByText("This page could not be found.")).toBeVisible();
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  // React may hoist the streamed tag next to the shell's own, so there can be two identical ones: require at least one.
+  await expect(page.locator('meta[name="robots"][content~="noindex"]').first()).toBeAttached();
 });
 
 test("a blocked microphone explains what to do and never asks for a voice token", async ({ page }) => {
@@ -49,4 +50,29 @@ test.describe("with a working microphone", () => {
     await expect(page.getByRole("alert").filter({ hasText: "aren't switched on" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Talk to Pip" })).toBeVisible();
   });
+});
+
+test("Pip can be poked, dragged and pressed with the keyboard without any console errors", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.goto("/talk/pip");
+  const pip = page.getByRole("button", { name: "Poke Pip" });
+  await expect(pip).toBeVisible();
+  await pip.click();
+  const box = await pip.boundingBox();
+  if (!box) throw new Error("Pip has no box");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 1.2, box.y + box.height * 0.3, { steps: 8 });
+  await page.mouse.up();
+  await pip.focus();
+  await page.keyboard.press("Enter");
+
+  expect(errors).toEqual([]);
 });

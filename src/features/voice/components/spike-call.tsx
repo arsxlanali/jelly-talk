@@ -7,6 +7,7 @@ import { useLiveCall, type CallFailure, type CallStatus } from "../hooks/use-liv
 const failureCopy: Record<CallFailure, string> = {
   mic_denied: "Your microphone is blocked. Allow it for this site in your browser settings, then try again.",
   mic_unavailable: "No microphone found. Connect one, or try another browser.",
+  mic_insecure: "Voice needs a secure connection. Open this page from its https:// address and try again.",
   voice_disabled: "Voice calls aren't switched on for this site yet.",
   unavailable: "Couldn't reach the voice service. Try again in a minute.",
   lost: "The call dropped. Check your connection and start again.",
@@ -29,8 +30,8 @@ function Transcript({ lines, name }: { lines: TranscriptLine[]; name: string }) 
   return (
     <ol className="flex flex-col gap-3" aria-label="Transcript">
       {lines.map((line, index) => (
-        <li key={index} className="rounded-md bg-surface p-4 shadow-raised">
-          <p className="text-sm font-semibold text-ink-muted">{line.speaker === "user" ? "You" : name}</p>
+        <li key={index} className="rounded-md bg-world-card p-4">
+          <p className="text-sm font-semibold text-world-muted">{line.speaker === "user" ? "You" : name}</p>
           <p>{line.text}</p>
         </li>
       ))}
@@ -53,15 +54,15 @@ export function SpikeCall({ character, name }: { character: CharacterId; name: s
   return (
     <div className="flex flex-col gap-6">
       {inCall ? (
-        <button type="button" onClick={end} className={`${buttonClass} bg-ink text-white`}>
+        <button type="button" onClick={end} className={`${buttonClass} bg-world-ink text-world-tint`}>
           End call
         </button>
       ) : (
-        <button type="button" onClick={() => void start()} className={`${buttonClass} bg-pip text-ink`}>
+        <button type="button" onClick={() => void start()} className={`${buttonClass} jelly`}>
           Talk to {name}
         </button>
       )}
-      <p role="status" aria-live="polite" className="text-ink-muted">
+      <p role="status" aria-live="polite" className="text-world-muted">
         {statusText(status, name, secondsLeft)}
       </p>
       {failure && (
