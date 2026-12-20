@@ -37,7 +37,7 @@ export function MicPrimer({ name, failure, connecting, onStart }: StartProps) {
         type="button"
         onClick={onStart}
         disabled={connecting}
-        className="jelly min-h-14 px-8 font-display text-xl font-semibold disabled:opacity-60"
+        className="jelly-surface min-h-14 jelly px-8 font-display text-xl font-semibold disabled:opacity-60"
       >
         {connecting ? `Calling ${name}…` : failure ? "Try again" : `Talk to ${name}`}
       </button>
@@ -73,7 +73,7 @@ export function CallEnded({
       <button
         type="button"
         onClick={onAgain}
-        className="jelly min-h-14 px-8 font-display text-xl font-semibold"
+        className="jelly-surface min-h-14 jelly px-8 font-display text-xl font-semibold"
       >
         Talk again
       </button>
