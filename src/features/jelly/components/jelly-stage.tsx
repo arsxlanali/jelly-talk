@@ -112,7 +112,7 @@ function mountStage(
       return frame;
     },
     onFirstFrame: onLive,
-    onTooSlow: onFail,
+    onGiveUp: onFail,
   });
   return () => {
     stop();

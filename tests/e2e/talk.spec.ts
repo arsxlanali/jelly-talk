@@ -166,6 +166,9 @@ test("Pip can be poked, dragged and pressed with the keyboard without any consol
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 1.2, box.y + box.height * 0.3, { steps: 8 });
+  // Hold the stretch like a person does: the pull is a spring, and a drag over in a few milliseconds barely moves
+  // it. (It only passed before because software GL froze the page and the next frame took one huge step.)
+  await page.waitForTimeout(300);
   await page.mouse.up();
   await expect(page.getByText(/taffy|Wheee|My bit/)).toBeVisible();
   await page.getByRole("button", { name: "Pip's voice when you poke" }).click();

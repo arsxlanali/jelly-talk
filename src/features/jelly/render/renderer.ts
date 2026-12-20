@@ -7,8 +7,10 @@ import {
   MAX_BUBBLES,
   MAX_DROPS,
   MAX_LOOKS,
+  CAMERA_Z,
   fragmentShader,
   vertexShader,
+  VIEW_HALF,
 } from "./shader";
 
 type Vec3 = readonly [number, number, number];
@@ -36,6 +38,7 @@ export type WallFrame = {
   wordAt: { from: WordPlace; to: WordPlace };
 };
 
+
 export type SceneFrame = {
   bodies: readonly BodyFrame[];
   /** How far apart bodies start to melt into each other. */
@@ -52,7 +55,10 @@ export interface JellyRenderer {
   resize(width: number, height: number): void;
   /** Half the view height at the bodies' plane (world units), and how far the camera sits from it. */
   setLens(halfHeight: number, camera: number): void;
-  draw(frame: SceneFrame): void;
+  /** Draws the frame; false while the shader is still compiling (or failed), so nothing was drawn. */
+  draw(frame: SceneFrame): boolean;
+  /** The shader failed to compile or link: this renderer will never draw. */
+  failed(): boolean;
   dispose(): void;
 }
 
@@ -86,27 +92,57 @@ function partSize(part: JellyPart): [number, number, number, number] {
   return [...part.halfSize, part.rounding];
 }
 
-function compile(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader | undefined {
-  const shader = gl.createShader(type);
-  if (!shader) return undefined;
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (gl.getShaderParameter(shader, gl.COMPILE_STATUS) === true) return shader;
-  logger.error("jelly_shader_compile_failed", { detail: gl.getShaderInfoLog(shader) ?? "" });
-  return undefined;
+type Linking = { program: WebGLProgram; shaders: readonly WebGLShader[] };
+
+/**
+ * Starts compiling and linking without asking how it went: asking waits for the compile, which froze the page for
+ * about 9 s on software GL. `linked` asks once `KHR_parallel_shader_compile` says it is done.
+ */
+function startLink(gl: WebGL2RenderingContext, wall: boolean): Linking {
+  const program = gl.createProgram();
+  const shaders = [
+    [gl.VERTEX_SHADER, vertexShader],
+    [gl.FRAGMENT_SHADER, fragmentShader(wall)],
+  ] as const;
+  const compiled = shaders.flatMap(([type, source]) => {
+    const shader = gl.createShader(type);
+    if (!shader) return [];
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+    return [shader];
+  });
+  gl.linkProgram(program);
+  return { program, shaders: compiled };
 }
 
-function link(gl: WebGL2RenderingContext): WebGLProgram | undefined {
-  const vertex = compile(gl, gl.VERTEX_SHADER, vertexShader);
-  const fragment = compile(gl, gl.FRAGMENT_SHADER, fragmentShader);
-  const program = gl.createProgram();
-  if (!vertex || !fragment) return undefined;
-  gl.attachShader(program, vertex);
-  gl.attachShader(program, fragment);
-  gl.linkProgram(program);
-  if (gl.getProgramParameter(program, gl.LINK_STATUS) === true) return program;
-  logger.error("jelly_shader_link_failed", { detail: gl.getProgramInfoLog(program) ?? "" });
-  return undefined;
+/**
+ * Waits for a link without blocking: `ready` asks `KHR_parallel_shader_compile` whether it is done, and only then
+ * checks it and runs `onLinked`. Without the extension there is no asking, so the first `ready` waits, as before.
+ */
+function waitForLink(gl: WebGL2RenderingContext, linking: Linking, onLinked: () => void) {
+  const parallel = gl.getExtension("KHR_parallel_shader_compile");
+  let state: "linking" | "ready" | "failed" = "linking";
+  const ready = (): boolean => {
+    if (state !== "linking") return state === "ready";
+    const pending =
+      parallel && gl.getProgramParameter(linking.program, parallel.COMPLETION_STATUS_KHR) !== true;
+    if (pending) return false;
+    state = linked(gl, linking) ? "ready" : "failed";
+    if (state === "ready") onLinked();
+    return state === "ready";
+  };
+  return { ready, done: () => state === "ready", failed: () => state === "failed" };
+}
+
+/** Whether the link worked, logging why not. Blocks until the compile is done, so call it once it is. */
+function linked(gl: WebGL2RenderingContext, { program, shaders }: Linking): boolean {
+  if (gl.getProgramParameter(program, gl.LINK_STATUS) === true) return true;
+  const detail = [gl.getProgramInfoLog(program), ...shaders.map((shader) => gl.getShaderInfoLog(shader))]
+    .filter(Boolean)
+    .join("\n");
+  logger.error("jelly_shader_link_failed", { detail });
+  return false;
 }
 
 type Uniform = (name: string) => WebGLUniformLocation | null;
@@ -337,8 +373,11 @@ export function createJellyRenderer(
     antialias: false,
   });
   if (!gl || (options.gpuOnly && isSoftware(gl))) return undefined;
-  const program = link(gl);
-  if (!program) return undefined;
+  const linking = startLink(gl, options.wall === true);
+  const { program } = linking;
+  // Kept until the program is ready to take them.
+  let lens: readonly [number, number] = [VIEW_HALF, CAMERA_Z];
+  let resolution: readonly [number, number] = [canvas.width, canvas.height];
 
   const locations = new Map<string, WebGLUniformLocation | null>();
   const at: Uniform = (name) => {
@@ -346,19 +385,25 @@ export function createJellyRenderer(
     return locations.get(name) ?? null;
   };
 
-  gl.useProgram(program);
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
   // One triangle that covers the whole canvas.
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  uploadLooks(gl, at, looks);
-  gl.uniform3f(at("uBackdrop"), ...hexToRgb(options.backdrop));
-  gl.uniform1i(at("uWall"), options.wall ? 1 : 0);
-  gl.uniform1i(at("uWordFrom"), 0);
-  gl.uniform1i(at("uWordTo"), 1);
   const words = createWords(gl);
+
+  /** Once the program is linked: everything that needs it, uploaded once. */
+  const setUp = () => {
+    gl.useProgram(program);
+    uploadLooks(gl, at, looks);
+    gl.uniform3f(at("uBackdrop"), ...hexToRgb(options.backdrop));
+    gl.uniform1i(at("uWordFrom"), 0);
+    gl.uniform1i(at("uWordTo"), 1);
+    gl.uniform2f(at("uLens"), ...lens);
+    gl.uniform2f(at("uResolution"), ...resolution);
+  };
+  const gate = waitForLink(gl, linking, setUp);
   const bodies = new Float32Array(MAX_BODIES * BODY_STRIDE * 4);
   const drops = new Float32Array(MAX_DROPS * 4);
 
@@ -367,12 +412,16 @@ export function createJellyRenderer(
       canvas.width = width;
       canvas.height = height;
       gl.viewport(0, 0, width, height);
-      gl.uniform2f(at("uResolution"), width, height);
+      resolution = [width, height];
+      if (gate.done()) gl.uniform2f(at("uResolution"), width, height);
     },
     setLens(halfHeight, camera) {
-      gl.uniform2f(at("uLens"), halfHeight, camera);
+      lens = [halfHeight, camera];
+      if (gate.done()) gl.uniform2f(at("uLens"), halfHeight, camera);
     },
+    failed: gate.failed,
     draw(frame) {
+      if (!gate.ready()) return false;
       const shown = frame.bodies.slice(0, MAX_BODIES);
       shown.forEach((body, i) => packBody(bodies, i, body, looks));
       gl.uniform4fv(at("uBody"), bodies);
@@ -387,6 +436,7 @@ export function createJellyRenderer(
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      return true;
     },
     dispose() {
       words.dispose();

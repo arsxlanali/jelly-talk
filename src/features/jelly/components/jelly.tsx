@@ -37,21 +37,21 @@ function backdropOf(element: Element): string {
   return /^#[0-9a-f]{6}$/i.test(tint) ? tint : "#ffffff";
 }
 
-/** Starts the brain, renderer and frame loop for one canvas; returns the cleanup. Does nothing without WebGL2. */
-function mountJelly(
-  canvas: HTMLCanvasElement,
-  look: CharacterLook,
-  brainRef: RefObject<JellyBrain | undefined>,
-  levelsRef: RefObject<Levels>,
-  onLive: () => void,
-): () => void {
-  const renderer = createJellyRenderer(canvas, [look], { backdrop: backdropOf(canvas) });
-  if (!renderer) return () => undefined;
-  renderer.setLens(VIEW_HALF, CAMERA_Z);
-  const brain = new JellyBrain(look);
-  brainRef.current = brain;
-  let time = 0;
+/** Steps the brain every frame with nothing drawn: the poster stays, and touches still get their answers. */
+function startBrainLoop(step: (dt: number) => void): () => void {
+  let frame = 0;
+  let last = 0;
+  const tick = (now: number) => {
+    step(last === 0 ? 1 / 60 : Math.min((now - last) / 1000, 0.1));
+    last = now;
+    frame = requestAnimationFrame(tick);
+  };
+  frame = requestAnimationFrame(tick);
+  return () => cancelAnimationFrame(frame);
+}
 
+/** Watches reduced motion and the pointer for the brain; returns the cleanup. */
+function watchFor(brain: JellyBrain, canvas: HTMLCanvasElement): () => void {
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const applyMotion = () => brain.setCalm(motion.matches);
   const follow = (event: PointerEvent) =>
@@ -61,32 +61,60 @@ function mountJelly(
   motion.addEventListener("change", applyMotion);
   window.addEventListener("pointermove", follow);
   document.documentElement.addEventListener("pointerleave", forget);
-
-  const stop = startFrameLoop({
-    canvas,
-    renderer,
-    frame: (dt) => {
-      time += dt;
-      brain.setVoiceLevel(levelsRef.current.voice());
-      brain.setUserLevel(levelsRef.current.user());
-      const body = { at: [0, 0, 0] as const, size: 1, from: 0, to: 0, morph: 0, pose: brain.step(dt) };
-      return { bodies: [body], goo: 0, drops: [], time };
-    },
-    onFirstFrame: onLive,
-  });
   return () => {
-    stop();
     motion.removeEventListener("change", applyMotion);
     window.removeEventListener("pointermove", follow);
     document.documentElement.removeEventListener("pointerleave", forget);
-    renderer.dispose();
+  };
+}
+
+/**
+ * Starts the brain and, on a GPU, the renderer and frame loop for one canvas; returns the cleanup. Without WebGL2,
+ * or with WebGL drawn on the CPU (its shader compile alone froze the page for ~9 s), the poster stays up and the
+ * brain runs undrawn, so pokes, drags and pinches still get their bubble and voice.
+ */
+function mountJelly(
+  canvas: HTMLCanvasElement,
+  look: CharacterLook,
+  brainRef: RefObject<JellyBrain | undefined>,
+  levelsRef: RefObject<Levels>,
+  onLive: () => void,
+): () => void {
+  const brain = new JellyBrain(look);
+  brainRef.current = brain;
+  const unwatch = watchFor(brain, canvas);
+  const renderer = createJellyRenderer(canvas, [look], { backdrop: backdropOf(canvas), gpuOnly: true });
+  renderer?.setLens(VIEW_HALF, CAMERA_Z);
+  let time = 0;
+  const step = (dt: number) => {
+    time += dt;
+    brain.setVoiceLevel(levelsRef.current.voice());
+    brain.setUserLevel(levelsRef.current.user());
+    return brain.step(dt);
+  };
+  const stop = renderer
+    ? startFrameLoop({
+        canvas,
+        renderer,
+        frame: (dt) => {
+          const body = { at: [0, 0, 0] as const, size: 1, from: 0, to: 0, morph: 0, pose: step(dt) };
+          return { bodies: [body], goo: 0, drops: [], time };
+        },
+        onFirstFrame: onLive,
+      })
+    : startBrainLoop(step);
+  return () => {
+    stop();
+    unwatch();
+    renderer?.dispose();
     brainRef.current = undefined;
   };
 }
 
 /**
  * A living jelly character: 3D, breathing, blinking, turning to watch the pointer, squishy when poked (click, tap,
- * or Enter/Space), and stretchy when grabbed and pulled. Shows a still poster until the first WebGL frame, and keeps it where WebGL2 is missing.
+ * or Enter/Space), and stretchy when grabbed and pulled. Shows a still poster until the first WebGL frame, and keeps
+ * it without a GPU, where the character still answers every touch.
  */
 export function Jelly({
   character,
