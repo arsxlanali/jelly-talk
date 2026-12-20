@@ -5,7 +5,7 @@ import { spring, stepSpring, type Spring } from "../brain/spring";
 import type { CharacterLook } from "../look";
 import type { Pose } from "../pose";
 import type { BodyFrame, SceneFrame, WallFrame, WordPlace } from "../render/renderer";
-import { WALL_Z } from "../render/shader";
+import { RING_TILT, WALL_Z } from "../render/shader";
 import { deepestContact, type StageRect } from "./contact";
 
 type Point = { x: number; y: number };
@@ -27,6 +27,9 @@ export type Beat = {
 
 /** The stage's camera: half the view height at the bodies' plane, and its distance. Far, so edges barely distort. */
 export const STAGE_LENS = { halfHeight: 3, camera: 10 } as const;
+
+/** A character as the camera sees it on the front plane, with its depth. */
+export type Placement = { id: CastId; x: number; y: number; z: number; size: number };
 /** A character at size 1 is about this tall, in world units. */
 const BODY_HEIGHT = 1.9;
 const MORPH_SECONDS = 0.7;
@@ -38,9 +41,10 @@ const MAX_SHOVE = 0.6;
 const SHOVE_SPRING: readonly [number, number] = [30, 5];
 /** How far a press can squash a body (pinch scale at full depth). */
 const SQUASH = 0.4;
-/** In a character select, the friends beside the one picked stand this big next to it (in a call, smaller still). */
+/** In a character select, the friends round the ring from the pick are this big at the back (in a call, smaller). */
 const SIDEKICK = 0.5;
 const AUDIENCE = 0.34;
+const RING_TURN: readonly [number, number] = [22, 7.5];
 const TRAVEL: readonly [number, number] = [28, 7];
 const GROW: readonly [number, number] = [40, 9];
 /** Wall units per world unit at the bodies' plane: the wall is further away, so it is seen bigger. */
@@ -52,6 +56,8 @@ type Actor = {
   morph: number;
   x: Spring;
   y: Spring;
+  /** Depth: 0 at the front of the stage, negative further back (only the character select's ring uses it). */
+  z: Spring;
   size: Spring;
   /** Off to melt back into the lead. */
   leaving: boolean;
@@ -74,6 +80,14 @@ type Flood = {
 const STIR_SETTLE_SECONDS = 0.8;
 
 const ease = (t: number) => t * t * (3 - 2 * t);
+
+type Slot = { x: number; y: number; z: number; size: number };
+
+/** The select's floor: a disc on the tilted floor, where it starts and ends, and how much of it shows (0–1). */
+export type StageFloor = NonNullable<WallFrame["floor"]>;
+
+/** An angle brought into (−π, π], so the ring always turns the short way round. */
+const wrapAngle = (angle: number) => angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI));
 
 /** The loose drops: how far out each orbits (in body heights), how fast (radians a second) and how tilted. */
 const DROPS = [
@@ -107,6 +121,10 @@ export class StageDirector {
   private spotlight: CastId | undefined;
   /** In a call: the friends shrink back and watch, so the one you talk to has the stage. */
   private focus = false;
+  /** How far the select's ring has turned (radians), and its floor (shown while the select is). */
+  private ringAngle = spring(0);
+  private floorShown = spring(0);
+  private floor: Omit<StageFloor, "shown"> | undefined;
 
   constructor(
     private readonly looks: Record<CastId, CharacterLook>,
@@ -193,19 +211,26 @@ export class StageDirector {
   }
 
   /** Where the star stands and how big, for what rides along with it on the page (its bubble, the poke button). */
-  starPlacement(): { id: CastId; x: number; y: number; size: number } | undefined {
+  starPlacement(): Placement | undefined {
     const star = this.star();
     return star && this.placements().find((placed) => placed.id === star.to);
   }
 
   /** The character under a point, its brain and the point in its own body units (for pokes, drags and pinches). */
   touchAt(point: Point): { id: CastId; brain: JellyBrain; local: Point; size: number } | undefined {
-    for (const actor of this.actors) {
+    // Front to back, so a friend peeking over the pick's head is only touched where it shows.
+    const frontFirst = [...this.actors].sort((a, b) => b.z.value - a.z.value);
+    for (const actor of frontFirst) {
       if (actor.leaving) continue;
       const local = this.toLocal(actor, point);
       const { x, y, radiusX, radiusY } = this.looks[actor.to].hitArea;
       if (((local.x - x) / radiusX) ** 2 + ((local.y - y) / radiusY) ** 2 <= 1) {
-        return { id: actor.to, brain: this.brains[actor.to], local, size: actor.size.value };
+        return {
+          id: actor.to,
+          brain: this.brains[actor.to],
+          local,
+          size: actor.size.value * this.nearness(actor),
+        };
       }
     }
     return undefined;
@@ -217,23 +242,37 @@ export class StageDirector {
     return actor && this.toLocal(actor, point);
   }
 
-  /** Each character on stage (not melting away): where it is and how big, for labels and bubbles on the page. */
-  placements(): { id: CastId; x: number; y: number; size: number }[] {
+  /**
+   * Each character on stage (not melting away) as the camera sees it, at the front plane: where it is, how big, and
+   * how far back (`z`), for what rides along with it on the page (badges, bubbles, the still posters).
+   */
+  placements(): Placement[] {
     return this.actors
       .filter((actor) => !actor.leaving)
-      .map((actor) => ({
-        id: actor.to,
-        x: actor.x.value + actor.shoveX.value,
-        y: actor.y.value + actor.shoveY.value,
-        size: actor.size.value,
-      }));
+      .map((actor) => {
+        const near = this.nearness(actor);
+        return {
+          id: actor.to,
+          x: (actor.x.value + actor.shoveX.value) * near,
+          y: (actor.y.value + actor.shoveY.value) * near,
+          z: actor.z.value,
+          size: actor.size.value * near,
+        };
+      });
   }
 
+  /** How much bigger the camera shows something at the actor's depth than at the front plane (1 at the front). */
+  private nearness(actor: Actor): number {
+    return STAGE_LENS.camera / (STAGE_LENS.camera - actor.z.value);
+  }
+
+  /** A point on the front plane, carried back along the camera's ray to the actor's depth, in its body units. */
   private toLocal(actor: Actor, point: Point): Point {
     const size = Math.max(actor.size.value, 1e-3);
+    const back = 1 / this.nearness(actor);
     return {
-      x: (point.x - actor.x.value - actor.shoveX.value) / size,
-      y: (point.y - this.bob(actor) - actor.y.value - actor.shoveY.value) / size,
+      x: (point.x * back - actor.x.value - actor.shoveX.value) / size,
+      y: (point.y * back - this.bob(actor) - actor.y.value - actor.shoveY.value) / size,
     };
   }
 
@@ -273,6 +312,7 @@ export class StageDirector {
       morph: from === to ? 1 : 0,
       x: spring(place.x),
       y: spring(place.y),
+      z: spring(0),
       size: spring(place.size),
       leaving: false,
       shoveX: spring(0),
@@ -326,60 +366,67 @@ export class StageDirector {
 
   /**
    * Where each character in the beat should stand, in the beat's cast order: the lead's place, and the rest in a row
-   * beside it (two by two on a phone), or a character select around the friend in the spotlight.
+   * beside it (two by two on a phone), or a character select's ring around the friend in the spotlight.
    */
-  private slots(beat: Beat): { x: number; y: number; size: number }[] {
+  private slots(beat: Beat): Slot[] {
     const place = this.wide ? beat.wide : beat.narrow;
     const half = STAGE_LENS.halfHeight;
     const centre = { x: place.x * half * this.aspect, y: place.y * half };
     const size = (place.size * 2 * half) / BODY_HEIGHT;
     const count = beat.cast.length;
-    if (count <= 1) return [{ ...centre, size }];
-    const star = this.spotlight ? beat.cast.indexOf(this.spotlight) : -1;
-    if (star >= 0) return this.selectSlots(beat.cast.length, star, centre, size);
+    if (count <= 1) return [{ ...centre, z: 0, size }];
+    if (this.ringStar(beat) >= 0) return this.ringSlots(count, centre, size);
     const each = size * (this.wide ? 0.62 : 0.55);
     return beat.cast.map((_, i) => {
       const [column, row] = this.wide ? [i - (count - 1) / 2, 0] : [(i % 2) - 0.5, Math.floor(i / 2) - 0.5];
-      return { x: centre.x + column * each * 1.6, y: centre.y - row * each * 2, size: each };
+      return { x: centre.x + column * each * 1.6, y: centre.y - row * each * 2, z: 0, size: each };
     });
   }
 
+  /** The spotlit friend's place in the beat's cast, or −1 when there is no character select. */
+  private ringStar(beat: Beat): number {
+    return this.spotlight && beat.cast.length > 1 ? beat.cast.indexOf(this.spotlight) : -1;
+  }
+
   /**
-   * The character select: the star in the middle at full size; the rest smaller, standing on the same floor, to its
-   * left and right in cast order on wide screens, and in a row above it on a phone (where the page's text sits
-   * below). Shrunk as a whole if the row would run off the screen.
+   * The character select: the cast stands round a ring on a floor seen from a little above, the pick at the front at
+   * full size. Round the ring the others get smaller and further back, rising with the floor, so the one at the back
+   * peeks over the pick's head. Turning the ring brings another to the front. Narrow enough to fit the screen.
    */
-  private selectSlots(count: number, star: number, centre: Point, full: number) {
-    const halfWidth = STAGE_LENS.halfHeight * this.aspect * 0.95;
+  private ringSlots(count: number, centre: Point, full: number): Slot[] {
     const side = full * (this.focus ? AUDIENCE : SIDEKICK);
-    const offsets = Array.from({ length: count }, (_, i) => i - star);
-    if (!this.wide) {
-      const others = offsets.filter((k) => k !== 0);
-      const rowY = centre.y + full * 1.15 + side * 0.6;
-      return offsets.map((k) => {
-        if (k === 0) return { ...centre, size: full };
-        const j = others.indexOf(k) - (others.length - 1) / 2;
-        return { x: centre.x + j * side * 1.75, y: rowY, size: side };
-      });
-    }
-    const far = Math.max(...offsets.map(Math.abs));
-    const reach = full * 0.85 + (far - 0.5) * side * 1.55 + side * 0.8;
-    const fit = Math.min(1, (halfWidth - Math.abs(centre.x)) / Math.max(reach, 1e-3));
-    return offsets.map((k) => {
-      if (k === 0) return { ...centre, size: full * fit };
-      const along = Math.sign(k) * (full * 0.85 + (Math.abs(k) - 0.5) * side * 1.55) * fit;
-      // On the star's floor: both stand where their own bottoms meet it.
-      return { x: centre.x + along, y: centre.y + (side - full) * 0.95 * fit, size: side * fit };
+    const halfWidth = STAGE_LENS.halfHeight * this.aspect * 0.92;
+    const radius = Math.min(full * (this.wide ? 1.75 : 1.2), halfWidth - side * 0.8);
+    const floor = centre.y - full * 0.95;
+    this.floor = { x: centre.x, y: floor, z: -radius, radius: radius * 1.22 };
+    return Array.from({ length: count }, (_, i) => {
+      const turn = (i * 2 * Math.PI) / count + this.ringAngle.value;
+      const front = (1 + Math.cos(turn)) / 2;
+      const size = side + (full - side) * front ** 3;
+      const z = -radius * (1 - Math.cos(turn));
+      return { x: centre.x + radius * Math.sin(turn), y: floor - RING_TILT * z + size * 0.95, z, size };
     });
+  }
+
+  /** Turns the ring the short way round until the pick is at the front, and fades its floor in or out. */
+  private turnRing(beat: Beat, dt: number): void {
+    const star = this.ringStar(beat);
+    stepSpring(this.floorShown, star >= 0 ? 1 : 0, 30, 9, dt);
+    if (star < 0) return;
+    const wanted = (-star * 2 * Math.PI) / beat.cast.length;
+    const target = this.ringAngle.value + wrapAngle(wanted - this.ringAngle.value);
+    if (this.calm) this.ringAngle.value = target;
+    else stepSpring(this.ringAngle, target, ...RING_TURN, dt);
   }
 
   private moveActors(dt: number): void {
     const beat = this.beat;
     const lead = this.actors[0];
     if (!beat || !lead) return;
+    this.turnRing(beat, dt);
     const slots = this.slots(beat);
     this.actors.forEach((actor) => {
-      const home = { x: lead.x.value, y: lead.y.value, size: lead.size.value * 0.3 };
+      const home = { x: lead.x.value, y: lead.y.value, z: lead.z.value, size: lead.size.value * 0.3 };
       const slot = actor === lead ? slots[0] : actor.leaving ? home : slots[beat.cast.indexOf(actor.to)];
       this.travel(actor, slot ?? home, dt);
       actor.morph = this.calm ? 1 : Math.min(1, actor.morph + dt / MORPH_SECONDS);
@@ -440,14 +487,15 @@ export class StageDirector {
   }
 
   /** Flies towards its place on springs; the brain feels the acceleration, so the body leans and lags. */
-  private travel(actor: Actor, to: { x: number; y: number; size: number }, dt: number): void {
+  private travel(actor: Actor, to: Slot, dt: number): void {
     if (this.calm) {
-      [actor.x.value, actor.y.value, actor.size.value] = [to.x, to.y, to.size];
+      [actor.x.value, actor.y.value, actor.z.value, actor.size.value] = [to.x, to.y, to.z, to.size];
       return;
     }
     const before = { x: actor.x.velocity, y: actor.y.velocity };
     stepSpring(actor.x, to.x, TRAVEL[0], TRAVEL[1], dt);
     stepSpring(actor.y, to.y, TRAVEL[0], TRAVEL[1], dt);
+    stepSpring(actor.z, to.z, TRAVEL[0], TRAVEL[1], dt);
     stepSpring(actor.size, to.size, GROW[0], GROW[1], dt);
     const size = Math.max(actor.size.value, 0.05);
     const acceleration = {
@@ -496,6 +544,7 @@ export class StageDirector {
       words: { from: flood.from.word, to: to.word },
       wordAt: { from: this.wordPlace(flood.from), to: this.wordPlace(to) },
       quiet: this.obstacles.map(({ left, bottom, right, top }) => [left, bottom, right, top] as const),
+      floor: this.floor && { ...this.floor, shown: Math.max(0, Math.min(1, this.floorShown.value)) },
     };
   }
 
@@ -517,7 +566,11 @@ export class StageDirector {
   private bodyOf(actor: Actor, poses: Record<CastId, Pose>): BodyFrame {
     const morph = ease(actor.morph);
     return {
-      at: [actor.x.value + actor.shoveX.value, actor.y.value + this.bob(actor) + actor.shoveY.value, 0],
+      at: [
+        actor.x.value + actor.shoveX.value,
+        actor.y.value + this.bob(actor) + actor.shoveY.value,
+        actor.z.value,
+      ],
       size: Math.max(actor.size.value, 0.01),
       from: this.order.indexOf(actor.from),
       to: this.order.indexOf(actor.to),

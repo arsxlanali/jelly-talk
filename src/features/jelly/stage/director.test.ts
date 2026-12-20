@@ -132,29 +132,33 @@ describe("StageDirector", () => {
     expect(d.pressOn()).toEqual([]);
   });
 
-  it("is a character select: the pick stands big in the middle, the rest beside it in order, the drops around it", () => {
+  it("is a character select on a ring: the pick at the front, big, the rest round it, the drops around it", () => {
     const d = director();
     d.setViewport(16 / 9, true);
     d.setBeat(beat("cast", { cast: ["pip", "sterling", "bloop", "miso"], wide: { x: 0, y: 0, size: 0.5 } }));
     d.setSpotlight("bloop");
-    run(d, 3);
+    run(d, 4);
     const at = (id: string) => d.placements().find((placed) => placed.id === id);
     const [pip, sterling, bloop, miso] = [at("pip"), at("sterling"), at("bloop"), at("miso")];
     if (!pip || !sterling || !bloop || !miso) throw new Error("someone left the stage");
+    // Bloop at the front and middle; its neighbours in the cast to its left and right; Pip, opposite, at the back.
     expect(bloop.x).toBeCloseTo(0, 1);
+    expect(bloop.z).toBeCloseTo(0, 1);
     expect(bloop.size).toBeGreaterThan(sterling.size * 1.5);
-    expect(pip.x).toBeLessThan(sterling.x);
     expect(sterling.x).toBeLessThan(bloop.x);
     expect(miso.x).toBeGreaterThan(bloop.x);
+    expect(pip.z).toBeLessThan(sterling.z);
+    expect(pip.y).toBeGreaterThan(sterling.y);
     const drops = d.step(1 / 60).drops;
     const middle = drops.reduce((sum, drop) => sum + drop[0], 0) / drops.length;
     expect(Math.abs(middle - bloop.x)).toBeLessThan(bloop.size);
+    expect(d.step(1 / 60).wall?.floor?.shown).toBeCloseTo(1, 1);
 
-    // Picking another slides the row along: Pip comes to the middle and everyone else moves right.
-    d.setSpotlight("pip");
-    run(d, 3);
-    expect(at("pip")?.x ?? 1).toBeCloseTo(0, 1);
-    expect(at("miso")?.x ?? 0).toBeGreaterThan(miso.x);
+    // Picking Miso turns the ring one step the short way: Miso comes to the front, Bloop goes round to the left.
+    d.setSpotlight("miso");
+    run(d, 4);
+    expect(at("miso")?.z ?? -1).toBeCloseTo(0, 1);
+    expect(at("bloop")?.x ?? 1).toBeLessThan(0);
   });
 
   it("keeps the whole select on a phone's narrow screen, and shrinks the friends back in a call", () => {

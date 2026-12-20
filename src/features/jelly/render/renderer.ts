@@ -41,6 +41,8 @@ export type WallFrame = {
    * runs behind a line you are reading. At most MAX_QUIET; the rest are ignored.
    */
   quiet: readonly (readonly [number, number, number, number])[];
+  /** The character select's floor disc (centre x, floor height at the front, centre z, radius), faded in by `shown`. */
+  floor?: { x: number; y: number; z: number; radius: number; shown: number };
 };
 
 const MAX_QUIET = 4;
@@ -352,6 +354,9 @@ function uploadWall(
   const quiet = wall.quiet.slice(0, MAX_QUIET);
   gl.uniform1i(at("uQuietCount"), quiet.length);
   if (quiet.length > 0) gl.uniform4fv(at("uQuiet"), quiet.flat());
+  const floor = wall.floor;
+  gl.uniform1f(at("uFloorShown"), floor?.shown ?? 0);
+  if (floor) gl.uniform4f(at("uFloor"), floor.x, floor.y, floor.z, floor.radius);
   [wall.words.from, wall.words.to].forEach((word, unit) => {
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, words.texture(word));

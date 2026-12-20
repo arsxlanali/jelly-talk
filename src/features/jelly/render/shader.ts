@@ -31,6 +31,11 @@ export const MAX_DROPS = 6;
 export const BODY_STRIDE = 24;
 /** How far the wall sits behind the bodies. */
 export const WALL_Z = 3;
+/**
+ * The character select's floor rises towards the back by this much per unit of depth, as if seen from a little
+ * above, so the friend at the back of the ring peeks over the pick's head instead of hiding behind it.
+ */
+export const RING_TILT = 0.58;
 
 export const vertexShader = `#version 300 es
 layout(location = 0) in vec2 position;
@@ -86,6 +91,8 @@ uniform sampler2D uWordFrom, uWordTo;  // the giant word on each colour (alpha)
 uniform vec4 uWordFromRect, uWordToRect; // each word's centre on the wall, half width, half height
 uniform vec4 uQuiet[4];                // the page's text boxes at the bodies' plane: left, bottom, right, top
 uniform int uQuietCount;
+uniform vec4 uFloor;                   // the select's floor disc: centre x, floor height at the front, centre z, radius
+uniform float uFloorShown;             // 0–1: fades in with the select
 uniform float uTime;
 
 const float IOR = 1.36;
@@ -330,6 +337,31 @@ vec3 wallColour(vec3 base, sampler2D word, vec4 rect, vec2 q) {
   return mix(base, mix(base, vec3(1.0), 0.72), ink);
 }
 
+// The character select's floor, if the ray lands on it before the wall: a pale disc with a bright rim on a floor that
+// rises towards the back, and a soft shadow under each body standing on it.
+vec3 stageFloor(vec3 col, vec3 ro, vec3 rd, float wallT) {
+  if (uFloorShown < 0.01) return col;
+  float tilt = ${RING_TILT.toFixed(3)};
+  float facing = rd.y + tilt * rd.z;
+  if (abs(facing) < 1e-4) return col;
+  float t = (uFloor.y - ro.y - tilt * ro.z) / facing;
+  if (t <= 0.0 || t > wallT) return col;
+  vec3 p = ro + rd * t;
+  float d = length(vec2(p.x - uFloor.x, p.z - uFloor.z)) / uFloor.w;
+  float aa = 6.0 * uLens.x / (uLens.y * uResolution.y) * t / uFloor.w;
+  float disc = 1.0 - smoothstep(1.0 - aa, 1.0, d);
+  if (disc <= 0.0) return col;
+  float rim = smoothstep(0.86, 0.97, d);
+  vec3 floorCol = mix(col, vec3(1.0), 0.26 + 0.34 * rim);
+  for (int i = 0; i < ${MAX_BODIES}; i++) {
+    if (i >= uBodyCount) break;
+    vec4 place = B(i, 0);
+    vec2 under = vec2(p.x - place.x, p.z - place.z) / (0.7 * place.w);
+    floorCol *= 1.0 - 0.2 * exp(-2.0 * dot(under, under));
+  }
+  return mix(col, floorCol, disc * uFloorShown);
+}
+
 // Where a ray lands on the wall: the old colour, the new one flooding over it from behind the character in a wobbling
 // ring, and a glow of each body's colour on the wall behind it.
 vec3 wall(vec3 ro, vec3 rd) {
@@ -344,6 +376,7 @@ vec3 wall(vec3 ro, vec3 rd) {
   float inside = smoothstep(px * 1.5, -px * 1.5, l - edge);
   vec3 col = mix(wallColour(uWallFrom, uWordFrom, uWordFromRect, q), wallColour(uWallTo, uWordTo, uWordToRect, q), inside);
   col *= 1.0 + 0.06 * exp(-pow((l - edge) * 5.0, 2.0)) * step(1e-3, uFlood.z) * (1.0 - inside);
+  col = stageFloor(col, ro, rd, t);
   for (int i = 0; i < ${MAX_BODIES}; i++) {
     if (i >= uBodyCount) break;
     vec4 place = B(i, 0);
