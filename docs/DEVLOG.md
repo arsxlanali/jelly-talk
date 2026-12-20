@@ -363,3 +363,17 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   so a test now checks every room fits.
 - **Cost:** measured 61 fps in the select and in a call with furniture, at 1280 px (2x) and 375 px (3x), on this
   Mac's GPU. Not yet measured on a real phone.
+
+### Call screen laid out like a phone call
+
+- **Engineer's feedback:** didn't like the call panel. What was wrong: three separate things were fighting at the
+  bottom (a turn pill, a time pill, a dark bar of four same-sized toggles), the speech bubble had the strong red rim
+  of a button, and the nav stayed on top of a call where it has nothing to do. Offered three layouts; the engineer
+  chose the phone-call one, because everyone already knows how to read it.
+- **Whose turn moved onto the mic.** The turn pill was text to read mid-sentence. Now a ring pulses out of the mic
+  on your turn and its label says so; the full turn text stays in a screen-reader live region, so the e2e test and
+  assistive tech still get it. The time moved under the name at the top, as on a phone.
+- **A screenshot that lied.** Chromium's fake microphone beeps every second, so in screenshots Pip always looked
+  like it was listening and the ring never showed. The screenshot script now swaps in a silent microphone.
+- **Removed:** the dark `jelly-ink` bar, the button `ink` kind made only for it, the turn pill, the visible
+  shortcut letters and the transcript icon.

@@ -80,19 +80,24 @@ world's `ink` and `muted` (tested). The page takes the wall of the chapter in vi
   2 px `rim`, a white highlight streak with a dot near the top, an inner shade at the bottom and a soft drop in the
   rim colour. Used for primary buttons and the cards. Bubbles are `card` with a `soft` rim.
 - **Buttons** are all one shape, a capsule. An icon-only button is the same capsule with equal sides, so it reads
-  as a circle. Every button's shape, size (`sm` 44 px, `md` 48, `lg` 56, `icon`, `icon-lg`), kind (`jelly` for a
-  screen's main action, then `quiet`, `soft`, `ink` for toggles on a dark bar, `danger`) and motion lives in `src/components/ui/button.css`;
+  as a circle. Every button's shape, size (`sm` 44 px, `md` 48, `lg` 56, `icon`, `icon-lg` 64 and
+  `icon-xl` 80 for the call's round buttons), kind (`jelly` for a screen's main action, then `quiet`, `soft`, `danger`) and motion lives in `src/components/ui/button.css`;
   `button.tsx` (`<Button>`, `buttonClass()` for links) only picks among them. Change buttons there, nowhere else.
 - **Jelly cards** (`jelly-card jelly-panel`): the pale material at radius `md`, holding the landing's paragraphs so
   they read on any wall. `jelly-press` lets a card give way where a character presses into it (`--press`, 0–1).
 - **The call screen is just the two of you.** When a call starts the friends, podiums and giant word leave and the
   caller stands alone in the middle, bigger. What it says hangs from it in a jelly speech bubble (tail up, the word
-  being spoken in a `soft` pill); while you speak or wait, what the app heard sits under it in a quieter `soft`
-  bubble on the right. Above the controls, two pills: whose turn it is ("Pip is talking", "Pip is listening",
-  "Pip is thinking", "Your turn", announced to screen readers) and the time left, which fills with the world's ink
-  in the last 30 s. The controls sit in the landing's dark jelly bar (`jelly-ink`, `ink` toggles), and the
-  transcript is a jelly card: a sheet above the bar on a phone, a side panel on desktop. No ring around the
-  character: it fought the character for attention.
+  being spoken in a `soft` pill). The bubble's rim is the world's pale `soft` tint (`jelly-soft`), not the strong
+  rim, so it sits on the scene without a hard outline. While you speak or wait, what the app heard sits under it in
+  a quieter `soft` bubble on the right.
+- **Laid out like a phone call.** The nav leaves; the top says who you're talking to (the name in the display
+  face) and the time left under it, which turns the world's rim colour in the last 30 s. At the bottom, no bar:
+  three round jelly buttons with labels under them (Captions, a bigger red End in the middle, the mic) and a quiet
+  "Show transcript" link. The mic shows whose turn it is: on your turn a ring in the rim colour swells out of it
+  and its label reads "Your turn" (`turn-ring`, a still ring under reduced motion). Screen readers hear the full
+  turn ("Pip is talking", "listening", "thinking", "Your turn") from a live region. The keys C, M, T and Escape
+  still work. The transcript is a jelly card: a sheet above the buttons on a phone, a side panel on desktop. No
+  ring around the character: it fought the character for attention.
 - **The caller's room.** In a call the giant word leaves and the caller's furniture pops in, made of the same
   see-through jelly as the characters (gloss, refraction, deeper colour where thick) but without a face. Pip has
   a shelf of jars, a glowing globe lamp swinging on its cord (it lights a warm pool on the wall) and a potted
