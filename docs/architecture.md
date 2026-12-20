@@ -54,8 +54,11 @@ flowchart LR
 5. `/result/{id}` is a client page that reads `GET /api/sessions/{id}` (polling while `writing`): 3 fixes, the best
    sentence and filler words. The full report stays on the server unless the user is Plus; free visitors get its
    headings only, so there is nothing to un-blur in the browser.
-6. Paywall → server action links an email to the anonymous user (`updateUser`) → Stripe Checkout (7-day trial) →
-   the webhook writes `subscriptions` → `/talk/sterling` is unlocked on the next request. No client-side flag grants access.
+6. `/plus` paywall → server action `checkout` → Stripe Checkout (7-day trial, price inline from `plans.ts`,
+   `metadata.user_id` = the anonymous user) → the webhook verifies, records `event.id`, re-reads the subscription from
+   Stripe and upserts `subscriptions` → `/plus/welcome` polls `GET /api/plan` until it says Plus (ADR 0010). Every
+   paid feature re-checks the plan on the server: Plus-only friends, 10-minute calls and 30 minutes a day, the full
+   report. No client-side flag grants access.
 
 ## 2. Code layout
 
@@ -100,7 +103,7 @@ Keep code feature-specific until a second caller exists; then move it to `compon
 | `sessions`      | `id`, `user_id`, `character_id`, `seconds`, `started_at`, `expires_at`, `finished_at`, `transcript`, `feedback`, `feedback_status`, `feedback_attempts`, `feedback_cost_usd` | service role           | own rows     |
 | `usage_daily`   | `(user_id, day) pk`, `seconds`                                                                                                                                               | `reserve_voice_call`   | own rows     |
 | `ip_daily`      | `(ip_hash, day) pk`, `calls` (salted hash, new every UTC day)                                                                                                                | `reserve_voice_call`   | none         |
-| `subscriptions` | `user_id pk`, `stripe_customer_id`, `stripe_subscription_id`, `status`, `price_id`, `current_period_end`, `trial_end`                                                        | webhook (service role) | own row      |
+| `subscriptions` | `user_id pk`, `stripe_customer_id`, `stripe_subscription_id`, `status`, `plan`, `current_period_end`, `trial_end`                                                            | webhook (service role) | own row      |
 | `stripe_events` | `id pk` (Stripe event id), `type`, `received_at`                                                                                                                             | webhook                | none         |
 | `spend_daily`   | `day pk`, `usd`                                                                                                                                                              | `reserve_voice_call`   | none         |
 

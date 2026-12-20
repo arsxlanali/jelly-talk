@@ -445,3 +445,22 @@ nextjs` and redeploying fixed it.
   block is hidden.
 - **Latency:** ~2 s on top of the model came from five sequential Supabase round trips from a laptop; the spend
   and save writes now run in parallel. To measure again on Vercel, next to the database.
+
+## 2026-12-20: Paywall and Stripe test checkout (slice D1)
+
+- **A CLI that waited for input forever.** `npx supabase migration new` reads the migration's SQL from stdin when
+  it isn't attached to a terminal; piped from a script it hung with an empty file. Fixed by writing the file
+  directly and passing `< /dev/null` to later CLI calls.
+- **The webhook that never came.** The first real test-card payment went through, Stripe redirected back, and the
+  welcome screen waited forever: the dev log had no request to `/api/stripe/webhook` at all. `stripe login` had
+  attached the CLI to a different sandbox than the app's secret key, so it listened to an account where nothing
+  happened. `stripe listen --api-key <the app's key>` fixed it. (This CLI version also refuses to start without
+  `--events`.)
+- **Checked with a real test card:** checkout → back on the welcome screen in 5.3 s → webhook verified and saved →
+  "Sterling’s in." 8.1 s after paying → the paywall says "You have Plus". Forged and unsigned webhooks get 400.
+- **A paying user still saw padlocks.** The stage drew a padlock on every Plus-tier friend and ignored the locked
+  list. Found in the screenshot after the real payment; the overlay now draws from the list it is given.
+- **Caught while building:** the per-IP limit (5 call starts a day) also applied to Plus, so a paying user making
+  six short calls would have been blocked. Plus now gets a loose IP limit; their own 30 minutes bound the spend.
+- **Honest copy:** Bloop and Miso can't take calls yet, so the paywall says "joining soon" instead of selling them,
+  and a Plus user who picks them is told so rather than asked to pay.
