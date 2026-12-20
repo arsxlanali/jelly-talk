@@ -5,6 +5,7 @@ import { spring, stepSpring, type Spring } from "../brain/spring";
 import type { CharacterLook } from "../look";
 import type { Pose } from "../pose";
 import type { BodyFrame, PodiumFrame, SceneFrame, WallFrame, WordPlace } from "../render/renderer";
+import { isScene, SCENE_ASPECT, WORD_ASPECT } from "../render/scenes";
 import { RING_TILT, WALL_Z } from "../render/shader";
 import { deepestContact, type StageRect } from "./contact";
 
@@ -556,10 +557,19 @@ export class StageDirector {
    * The giant word runs across the whole screen at the height the cast stands, so the text beside it and the bodies
    * in front of it both overlap it. Worked out every frame, so it follows the viewport.
    */
+  /**
+   * A word runs across the wall at the cast's height. A scene covers the whole wall: as wide as the wall on a desktop,
+   * as tall as it on a phone (cropped at the sides, so the middle, behind the character, stays).
+   */
   private wordPlace(beat: Beat): WordPlace {
-    const place = this.wide ? beat.wide : beat.narrow;
     const half = STAGE_LENS.halfHeight * WALL_SCALE;
-    return { x: 0, y: place.y * half, halfWidth: half * this.aspect * 0.96 };
+    if (isScene(beat.word)) {
+      const halfWidth = Math.max(half * this.aspect, half * SCENE_ASPECT);
+      return { x: 0, y: 0, halfWidth, halfHeight: halfWidth / SCENE_ASPECT };
+    }
+    const place = this.wide ? beat.wide : beat.narrow;
+    const halfWidth = half * this.aspect * 0.96;
+    return { x: 0, y: place.y * half, halfWidth, halfHeight: halfWidth / WORD_ASPECT };
   }
 
   private wall(): WallFrame | undefined {

@@ -18,6 +18,7 @@ import { moodFromLine } from "@/features/jelly/brain/mood-from-line";
 import { JellyStage, LockGlyph } from "@/features/jelly/components/jelly-stage";
 import { SpeechBubble } from "@/features/jelly/components/speech-bubble";
 import { useTouchAnswers } from "@/features/jelly/hooks/use-touch-answers";
+import { sceneWord } from "@/features/jelly/render/scenes";
 import type { Beat } from "@/features/jelly/stage/director";
 import { CallBubble, CallTurn } from "@/features/voice/components/call-bubble";
 import { CallDock } from "@/features/voice/components/call-dock";
@@ -96,14 +97,15 @@ const pickedBeat = (id: CastId): Beat => ({
 });
 
 /**
- * A call is just the two of you: the friends and the podiums leave, the giant word goes, and the caller stands alone
- * in the middle, bigger, with its speech bubble hanging under it (DESIGN.md §6).
+ * A call is just the two of you, at the caller's place: the friends and the podiums leave, the giant word gives way
+ * to the caller's corner in clay, and the caller stands alone in the middle, bigger, with its speech bubble hanging
+ * under it (DESIGN.md §4).
  */
 const callBeat = (id: CharacterId): Beat => ({
   id: `call-${id}`,
   cast: [id],
   world: id,
-  word: "",
+  word: sceneWord(id),
   wide: { x: 0, y: 0.4, size: 0.4 },
   narrow: { x: 0, y: 0.52, size: 0.3 },
 });

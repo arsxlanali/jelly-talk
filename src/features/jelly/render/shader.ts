@@ -89,6 +89,7 @@ uniform vec3 uWallFrom, uWallTo;       // the wall's colour, and the colour floo
 uniform vec4 uFlood;                   // where the flood started (on the wall), how far it has spread, -
 uniform sampler2D uWordFrom, uWordTo;  // the giant word on each colour (alpha)
 uniform vec4 uWordFromRect, uWordToRect; // each word's centre on the wall, half width, half height
+uniform vec2 uWordRelief;              // 1 where the print is a scene (clay relief) instead of a word (from, to)
 uniform vec4 uQuiet[4];                // the page's text boxes at the bodies' plane: left, bottom, right, top
 uniform int uQuietCount;
 uniform int uPodiumCount;
@@ -320,21 +321,47 @@ vec3 studio(vec3 d) {
 }
 
 #if WALL
-// One colour of the wall, with its giant word printed in a paler tone of the same colour.
-vec3 wallColour(vec3 base, sampler2D word, vec4 rect, vec2 q) {
-  vec2 u = (q - rect.xy) / rect.zw;
-  // Sample everywhere and mask after: sampling only inside the rect left pixel quads on its border with broken
-  // derivatives, which picked the smallest mip level (the whole word averaged) and drew a faint line along the edge.
-  float ink = texture(word, clamp(vec2(u.x * 0.5 + 0.5, 0.5 - u.y * 0.5), 0.0, 1.0)).a;
-  ink *= step(abs(u.x), 1.0) * step(abs(u.y), 1.0);
-  // Faded behind the page's text (boxes scaled out to the wall, which sits further back), with a soft edge.
+// How much of the wall's print shows at a point: faded behind the page's text (boxes scaled out to the wall, which
+// sits further back), with a soft edge.
+float unquiet(vec2 q) {
   float toWall = (uLens.y + ${WALL_Z.toFixed(1)}) / uLens.y;
+  float shown = 1.0;
   for (int k = 0; k < 4; k++) {
     if (k >= uQuietCount) break;
     vec4 box = uQuiet[k] * toWall;
     vec2 outside = max(max(box.xy - q, q - box.zw), 0.0);
-    ink *= mix(0.12, 1.0, smoothstep(0.0, 0.5, length(outside)));
+    shown *= mix(0.12, 1.0, smoothstep(0.0, 0.5, length(outside)));
   }
+  return shown;
+}
+
+// A scene as raised clay in the wall's own colour: red is height, its slope lit from the top left; green paints it
+// lighter, blue darker; and each piece drops a soft shadow down and to the right.
+vec3 clay(vec3 base, sampler2D scene, vec2 uv) {
+  vec3 s = texture(scene, uv).rgb;
+  vec2 texel = 1.5 / vec2(textureSize(scene, 0));
+  float hx = texture(scene, uv + vec2(texel.x, 0.0)).r - texture(scene, uv - vec2(texel.x, 0.0)).r;
+  float hy = texture(scene, uv + vec2(0.0, texel.y)).r - texture(scene, uv - vec2(0.0, texel.y)).r;
+  // uv's v runs down the wall, so a rise along v is a fall along the wall's y.
+  vec3 n = normalize(vec3(-hx * 6.0, hy * 6.0, 1.0));
+  vec3 light = normalize(vec3(-0.5, 0.6, 0.7));
+  float shade = dot(n, light) - light.z;
+  float shadow = texture(scene, uv + vec2(-0.006, -0.012), 3.0).r * (1.0 - s.r);
+  vec3 col = mix(base, mix(base, vec3(1.0), 0.5), s.g);
+  col = mix(col, base * 0.8, s.b);
+  col *= 1.0 + 0.08 * s.r + 0.75 * shade;
+  return col * (1.0 - 0.16 * shadow);
+}
+
+// One colour of the wall, with its print: a giant word in a paler tone, or a scene in clay.
+vec3 wallColour(vec3 base, sampler2D word, vec4 rect, float relief, vec2 q) {
+  vec2 u = (q - rect.xy) / rect.zw;
+  // Sample everywhere and mask after: sampling only inside the rect left pixel quads on its border with broken
+  // derivatives, which picked the smallest mip level (the whole word averaged) and drew a faint line along the edge.
+  vec2 uv = clamp(vec2(u.x * 0.5 + 0.5, 0.5 - u.y * 0.5), 0.0, 1.0);
+  float inside = step(abs(u.x), 1.0) * step(abs(u.y), 1.0) * unquiet(q);
+  if (relief > 0.5) return mix(base, clay(base, word, uv), inside);
+  float ink = texture(word, uv).a * inside;
   return mix(base, mix(base, vec3(1.0), 0.72), ink);
 }
 
@@ -421,7 +448,8 @@ vec3 wall(vec3 ro, vec3 rd) {
   float edge = uFlood.z * (1.0 + 0.04 * sin(3.0 * a + uTime * 1.3) + 0.025 * sin(5.0 * a - uTime) +
                            0.012 * sin(9.0 * a + uTime * 2.1));
   float inside = smoothstep(px * 1.5, -px * 1.5, l - edge);
-  vec3 col = mix(wallColour(uWallFrom, uWordFrom, uWordFromRect, q), wallColour(uWallTo, uWordTo, uWordToRect, q), inside);
+  vec3 col = mix(wallColour(uWallFrom, uWordFrom, uWordFromRect, uWordRelief.x, q),
+                 wallColour(uWallTo, uWordTo, uWordToRect, uWordRelief.y, q), inside);
   col *= 1.0 + 0.06 * exp(-pow((l - edge) * 5.0, 2.0)) * step(1e-3, uFlood.z) * (1.0 - inside);
   col = podiums(beam(col, q), ro, rd, t);
   for (int i = 0; i < ${MAX_BODIES}; i++) {
