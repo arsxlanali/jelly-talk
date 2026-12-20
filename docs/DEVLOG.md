@@ -377,3 +377,13 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   like it was listening and the ring never showed. The screenshot script now swaps in a silent microphone.
 - **Removed:** the dark `jelly-ink` bar, the button `ink` kind made only for it, the turn pill, the visible
   shortcut letters and the transcript icon.
+
+### The landing's Pip stopped taking touches
+
+- **Engineer's report:** poking and grabbing Pip on the home page did nothing. Probed in a real browser with
+  `elementFromPoint`: the story's `<main>` wrapper (z-10, over the full-screen canvas) took every press. Each
+  chapter was click-through with only its text taking touches, but the wrapper around them never was, so its own
+  box covered the stage.
+- **Fix:** the wrapper is click-through too. A new e2e test presses beside the text and expects the canvas there;
+  it failed on phone and desktop before the fix. Nothing had caught it because the only poke test runs on `/talk`,
+  where a poke button sits on top of the stage.

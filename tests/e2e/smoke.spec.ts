@@ -45,3 +45,14 @@ test("a stranger lands on Pip, scrolls past the Plus cast and the prices, and ge
   await expect(page.getByRole("button", { name: "Talk to Pip" })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("a press beside the landing's text reaches the jelly, not the page over it", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("canvas[data-stage]")).not.toHaveAttribute("data-stage", "starting");
+  // Where Pip stands, clear of the heading and the card on both phone and desktop. If anything of the page's own
+  // catches this point, Pip can't be poked or grabbed.
+  const under = await page.evaluate(
+    () => document.elementFromPoint(innerWidth * 0.7, innerHeight * 0.4)?.tagName,
+  );
+  expect(under).toBe("CANVAS");
+});

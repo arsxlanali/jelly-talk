@@ -232,7 +232,8 @@ export function LandingStory({ children }: { children: ReactNode }) {
       />
       <StoryNav world={beat.world} soundOn={touch.soundOn} onSound={touch.toggleSound} />
       <SpotlightContext value={{ lit: spotlight, choose }}>
-        <main className="relative z-10">{children}</main>
+        {/* Click-through like each chapter: only the text takes touches, so the cast behind can be poked. */}
+        <main className="pointer-events-none relative z-10">{children}</main>
       </SpotlightContext>
       <StoryBar lead={spotlight ?? beat.cast[0] ?? "pip"} />
     </div>
