@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cast } from "@/features/characters/cast";
+import { cast, type CastId } from "@/features/characters/cast";
 import type { SceneFrame } from "../render/renderer";
 import { StageDirector, type Beat } from "./director";
 
@@ -152,13 +152,37 @@ describe("StageDirector", () => {
     const drops = d.step(1 / 60).drops;
     const middle = drops.reduce((sum, drop) => sum + drop[0], 0) / drops.length;
     expect(Math.abs(middle - bloop.x)).toBeLessThan(bloop.size);
-    expect(d.step(1 / 60).wall?.floor?.shown).toBeCloseTo(1, 1);
+    const podiums = d.step(1 / 60).wall?.podiums ?? [];
+    expect(podiums).toHaveLength(4);
+    // The pick's podium is lit and taller than the others.
+    const lit = podiums.reduce((best, podium) => (podium.lit > best.lit ? podium : best));
+    expect(lit.x).toBeCloseTo(bloop.x, 1);
+    expect(lit.top - lit.bottom).toBeGreaterThan(
+      Math.max(...podiums.filter((p) => p !== lit).map((p) => p.top - p.bottom)),
+    );
 
     // Picking Miso turns the ring one step the short way: Miso comes to the front, Bloop goes round to the left.
     d.setSpotlight("miso");
     run(d, 4);
     expect(at("miso")?.z ?? -1).toBeCloseTo(0, 1);
     expect(at("bloop")?.x ?? 1).toBeLessThan(0);
+  });
+
+  it("greys locked friends while they wait, gives the pick half its colour back, and greys nobody outside a select", () => {
+    const d = director();
+    d.setViewport(16 / 9, true);
+    d.setLocked(["sterling", "bloop", "miso"]);
+    d.setBeat(beat("cast", { cast: ["pip", "sterling", "bloop", "miso"], wide: { x: 0, y: 0, size: 0.5 } }));
+    d.setSpotlight("bloop");
+    const greyOf = (frame: SceneFrame, id: CastId) =>
+      frame.bodies.find((body) => body.to === d.lookOrder.indexOf(id))?.grey ?? -1;
+    const picked = run(d, 3);
+    expect(greyOf(picked, "pip")).toBeCloseTo(0, 2);
+    expect(greyOf(picked, "sterling")).toBeGreaterThan(greyOf(picked, "bloop"));
+    expect(greyOf(picked, "bloop")).toBeGreaterThan(0.2);
+
+    d.setSpotlight(undefined);
+    expect(greyOf(run(d, 3), "sterling")).toBeCloseTo(0, 2);
   });
 
   it("keeps the whole select on a phone's narrow screen, and shrinks the friends back in a call", () => {

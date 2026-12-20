@@ -11,7 +11,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { cast, castIds, type CastId } from "@/features/characters/cast";
+import { cast, castIds, lockedIds, type CastId } from "@/features/characters/cast";
 import { JellyStage, LockGlyph } from "@/features/jelly/components/jelly-stage";
 import { SpeechBubble } from "@/features/jelly/components/speech-bubble";
 import { useTouchAnswers } from "@/features/jelly/hooks/use-touch-answers";
@@ -223,6 +223,7 @@ export function LandingStory({ children }: { children: ReactNode }) {
       <JellyStage
         beat={beat}
         spotlight={spotlight}
+        locked={lockedIds}
         onSelect={choose}
         aroundStar={<SpeechBubble bubble={touch.bubble} />}
         onReaction={(reaction, who) => {

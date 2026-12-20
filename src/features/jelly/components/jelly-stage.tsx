@@ -28,6 +28,8 @@ type Props = {
   voice?: StarVoice;
   /** What rides along with the star, in a box its size: a speech bubble above its head, the call's time ring. */
   aroundStar?: ReactNode;
+  /** Friends not unlocked yet: in a select they wait greyish and sad, and wake up halfway when picked. */
+  locked?: readonly CastId[];
   /** Give the star a real button ("Poke Pip") for the keyboard and screen readers. */
   pokeButton?: boolean;
   /** A touch landed on one of the characters. */
@@ -35,6 +37,7 @@ type Props = {
 };
 
 const CAST_IDS: readonly CastId[] = ["pip", "sterling", "bloop", "miso"];
+const noneLocked: readonly CastId[] = [];
 /** Breakpoint for the wide layout, the same as Tailwind's `md`. */
 const WIDE = 768;
 /** Enough pixels to look sharp on a laptop, few enough that a 4K screen keeps its frame rate. */
@@ -285,7 +288,7 @@ export function LockGlyph({ className = "size-4" }: { className?: string }) {
   );
 }
 
-/** Mood and call state go straight into the star's brain; the friends off the spotlight are never in a call. */
+/** The star's call state and mood go to the director; the friends off the spotlight are never in a call. */
 function useStarVoice(
   director: RefObject<StageDirector | undefined>,
   star: CastId,
@@ -300,10 +303,8 @@ function useStarVoice(
   useEffect(() => {
     const brains = director.current;
     if (!brains || !voiceRef.current) return;
-    for (const id of CAST_IDS) {
-      brains.brainOf(id).setInCall(id === star && inCall);
-      if (id === star) brains.brainOf(id).setMood(mood);
-    }
+    for (const id of CAST_IDS) brains.brainOf(id).setInCall(id === star && inCall);
+    brains.setStarMood(mood);
     brains.setFocus(inCall);
   }, [director, star, mood, inCall]);
   return voiceRef;
@@ -434,7 +435,7 @@ function useHoverHint(refs: StageRefs, spotlight: CastId | undefined, onSelect: 
  * a character select. Every character can be poked, dragged and pinched. Vertical drags on the wall still scroll.
  */
 export function JellyStage(props: Props) {
-  const { beat, spotlight, voice, aroundStar, pokeButton = false } = props;
+  const { beat, spotlight, voice, aroundStar, pokeButton = false, locked = noneLocked } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const directorRef = useRef<StageDirector>(undefined);
   const overlays = {
@@ -452,6 +453,10 @@ export function JellyStage(props: Props) {
   useEffect(() => {
     directorRef.current?.setSpotlight(spotlight);
   }, [spotlight]);
+
+  useEffect(() => {
+    directorRef.current?.setLocked(locked);
+  }, [locked]);
 
   return (
     <>

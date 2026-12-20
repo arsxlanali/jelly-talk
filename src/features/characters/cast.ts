@@ -237,3 +237,5 @@ export const cast: Record<CastId, Character> = {
 
 /** The Plus characters, in the order the landing shows them. */
 export const lockedCast = (["sterling", "bloop", "miso"] as const).map((id) => cast[id]);
+/** Their ids: locked until the visitor has Plus. */
+export const lockedIds: readonly CastId[] = lockedCast.map((character) => character.id);

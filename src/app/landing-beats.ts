@@ -41,8 +41,8 @@ export const beats: readonly Beat[] = [
     cast: ["pip", "sterling", "bloop", "miso"],
     world: "pip",
     word: "Plus",
-    wide: { x: 0, y: 0.04, size: 0.34 },
-    narrow: { x: 0, y: 0.02, size: 0.22 },
+    wide: { x: 0, y: 0.08, size: 0.32 },
+    narrow: { x: 0, y: 0.09, size: 0.21 },
     mood: "happy",
   },
   {

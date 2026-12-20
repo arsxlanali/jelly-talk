@@ -4,7 +4,7 @@ import { JellyBrain } from "../brain/jelly-brain";
 import { spring, stepSpring, type Spring } from "../brain/spring";
 import type { CharacterLook } from "../look";
 import type { Pose } from "../pose";
-import type { BodyFrame, SceneFrame, WallFrame, WordPlace } from "../render/renderer";
+import type { BodyFrame, PodiumFrame, SceneFrame, WallFrame, WordPlace } from "../render/renderer";
 import { RING_TILT, WALL_Z } from "../render/shader";
 import { deepestContact, type StageRect } from "./contact";
 
@@ -66,6 +66,10 @@ type Actor = {
   shoveY: Spring;
   /** Where text is pressing into it right now (world units), to look at. */
   pressedAt: Point | undefined;
+  /** 1 while it is the select's pick (its podium raised and in the light), easing between. */
+  lit: Spring;
+  /** How grey it is (0–1): locked friends in a select fade towards grey, and partly back when picked. */
+  grey: Spring;
 };
 
 /** The wall: the beat it shows, the one flooding in over it (radius above 0) and where that flood started. */
@@ -83,8 +87,11 @@ const ease = (t: number) => t * t * (3 - 2 * t);
 
 type Slot = { x: number; y: number; z: number; size: number };
 
-/** The select's floor: a disc on the tilted floor, where it starts and ends, and how much of it shows (0–1). */
-export type StageFloor = NonNullable<WallFrame["floor"]>;
+/** How grey a locked friend is: waiting at the back of the ring, or picked and hopeful (half its colour back). */
+const GREY_WAITING = 0.72;
+const GREY_HOPEFUL = 0.36;
+/** The pick's podium rises by this share of its size, so the chosen one stands above the rest. */
+const PODIUM_RISE = 0.1;
 
 /** An angle brought into (−π, π], so the ring always turns the short way round. */
 const wrapAngle = (angle: number) => angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI));
@@ -121,10 +128,15 @@ export class StageDirector {
   private spotlight: CastId | undefined;
   /** In a call: the friends shrink back and watch, so the one you talk to has the stage. */
   private focus = false;
-  /** How far the select's ring has turned (radians), and its floor (shown while the select is). */
+  /** How far the select's ring has turned (radians); its floor's height at the front; how much the podiums show. */
   private ringAngle = spring(0);
-  private floorShown = spring(0);
-  private floor: Omit<StageFloor, "shown"> | undefined;
+  private ringFloor = 0;
+  private podiumsShown = spring(0);
+  /** Friends that come with Plus: in a select they wait greyish and sad, and wake up halfway when picked. */
+  private locked: ReadonlySet<CastId> = new Set();
+  /** The mood the page wants for the star (from its call), and the moods last given to each brain. */
+  private starMood: Mood | undefined;
+  private readonly moods = new Map<CastId, Mood>();
 
   constructor(
     private readonly looks: Record<CastId, CharacterLook>,
@@ -167,7 +179,16 @@ export class StageDirector {
     this.changeLead(lead, beat.cast[0] ?? lead.to);
     this.recast(beat.cast.slice(1));
     this.startFlood(beat);
-    for (const id of beat.cast) this.brains[id].setMood(beat.mood ?? "neutral");
+  }
+
+  /** Which friends are locked (Plus, not yet unlocked). */
+  setLocked(ids: readonly CastId[]): void {
+    this.locked = new Set(ids);
+  }
+
+  /** The star's mood from the page (how its call is going); a locked star's hope wins over it. */
+  setStarMood(mood: Mood | undefined): void {
+    this.starMood = mood;
   }
 
   /** Where the pointer is (world units at the bodies' plane): characters watch it when nothing else has their eye. */
@@ -284,6 +305,7 @@ export class StageDirector {
     this.stepFlood(delta);
     this.stepStir(delta);
     this.stepContacts(delta);
+    this.stepLooks(delta);
     this.aimEyes();
     const lead = this.actors[0];
     const star = this.star();
@@ -300,7 +322,6 @@ export class StageDirector {
     const lead = beat.cast[0] ?? "pip";
     const place = this.slots(beat)[0] ?? { x: 0, y: 0, size: 1 };
     this.actors = [this.actor(lead, lead, place)];
-    for (const id of beat.cast) this.brains[id].setMood(beat.mood ?? "neutral");
     this.flood = { from: beat, to: beat, at: { x: 0, y: 0 }, radius: 0 };
     this.recast(beat.cast.slice(1));
   }
@@ -318,6 +339,8 @@ export class StageDirector {
       shoveX: spring(0),
       shoveY: spring(0),
       pressedAt: undefined,
+      lit: spring(0),
+      grey: spring(0),
     };
   }
 
@@ -397,21 +420,27 @@ export class StageDirector {
     const side = full * (this.focus ? AUDIENCE : SIDEKICK);
     const halfWidth = STAGE_LENS.halfHeight * this.aspect * 0.92;
     const radius = Math.min(full * (this.wide ? 1.75 : 1.2), halfWidth - side * 0.8);
-    const floor = centre.y - full * 0.95;
-    this.floor = { x: centre.x, y: floor, z: -radius, radius: radius * 1.22 };
+    const floor = centre.y - full * 1.05;
+    this.ringFloor = floor;
     return Array.from({ length: count }, (_, i) => {
       const turn = (i * 2 * Math.PI) / count + this.ringAngle.value;
       const front = (1 + Math.cos(turn)) / 2;
       const size = side + (full - side) * front ** 3;
       const z = -radius * (1 - Math.cos(turn));
-      return { x: centre.x + radius * Math.sin(turn), y: floor - RING_TILT * z + size * 0.95, z, size };
+      const rise = full * PODIUM_RISE * front ** 4;
+      return {
+        x: centre.x + radius * Math.sin(turn),
+        y: floor - RING_TILT * z + rise + size * 0.95,
+        z,
+        size,
+      };
     });
   }
 
   /** Turns the ring the short way round until the pick is at the front, and fades its floor in or out. */
   private turnRing(beat: Beat, dt: number): void {
     const star = this.ringStar(beat);
-    stepSpring(this.floorShown, star >= 0 ? 1 : 0, 30, 9, dt);
+    stepSpring(this.podiumsShown, star >= 0 ? 1 : 0, 30, 9, dt);
     if (star < 0) return;
     const wanted = (-star * 2 * Math.PI) / beat.cast.length;
     const target = this.ringAngle.value + wrapAngle(wanted - this.ringAngle.value);
@@ -544,7 +573,7 @@ export class StageDirector {
       words: { from: flood.from.word, to: to.word },
       wordAt: { from: this.wordPlace(flood.from), to: this.wordPlace(to) },
       quiet: this.obstacles.map(({ left, bottom, right, top }) => [left, bottom, right, top] as const),
-      floor: this.floor && { ...this.floor, shown: Math.max(0, Math.min(1, this.floorShown.value)) },
+      podiums: this.podiums(),
     };
   }
 
@@ -563,6 +592,60 @@ export class StageDirector {
     );
   }
 
+  /**
+   * The select's podiums, one under each character, following it round the ring: the top at its feet, the bottom on
+   * the tilted floor, so the pick's raised podium is taller. Faded in and out with the select.
+   */
+  private podiums(): PodiumFrame[] {
+    const shown = Math.max(0, Math.min(1, this.podiumsShown.value));
+    if (shown < 0.01) return [];
+    return this.actors
+      .filter((actor) => !actor.leaving)
+      .map((actor) => {
+        const size = actor.size.value;
+        const z = actor.z.value;
+        return {
+          x: actor.x.value,
+          top: actor.y.value - size * 0.95,
+          z,
+          radius: size * 0.78,
+          bottom: this.ringFloor - RING_TILT * z - size * 0.14,
+          lit: Math.max(0, Math.min(1, actor.lit.value)),
+          shown,
+        };
+      });
+  }
+
+  /**
+   * In a select, how each friend looks and feels: the pick lit on its podium; locked friends greyish and sad at the
+   * back, and hopeful with half their colour back when picked. Outside a select nobody is grey.
+   */
+  private stepLooks(dt: number): void {
+    const select = this.beat !== undefined && this.ringStar(this.beat) >= 0;
+    const star = this.star();
+    for (const actor of this.actors) {
+      const picked = actor === star;
+      const locked = select && this.locked.has(actor.to);
+      stepSpring(actor.lit, select && picked ? 1 : 0, 40, 10, dt);
+      stepSpring(actor.grey, locked ? (picked ? GREY_HOPEFUL : GREY_WAITING) : 0, 18, 7, dt);
+      this.feel(actor.to, this.moodOf(picked, locked));
+    }
+  }
+
+  /** Locked: hopeful when picked, sad while waiting. Otherwise the beat's mood, or the page's for the star. */
+  private moodOf(picked: boolean, locked: boolean): Mood {
+    const calm = this.beat?.mood ?? "neutral";
+    if (locked) return picked ? "encouraging" : "sad";
+    return picked ? (this.starMood ?? calm) : calm;
+  }
+
+  /** Gives a brain its mood only when it changes, so its expression isn't restarted every frame. */
+  private feel(id: CastId, mood: Mood): void {
+    if (this.moods.get(id) === mood) return;
+    this.moods.set(id, mood);
+    this.brains[id].setMood(mood);
+  }
+
   private bodyOf(actor: Actor, poses: Record<CastId, Pose>): BodyFrame {
     const morph = ease(actor.morph);
     return {
@@ -576,6 +659,7 @@ export class StageDirector {
       to: this.order.indexOf(actor.to),
       morph,
       pose: morph < 0.5 ? poses[actor.from] : poses[actor.to],
+      grey: Math.max(0, Math.min(1, actor.grey.value)),
     };
   }
 

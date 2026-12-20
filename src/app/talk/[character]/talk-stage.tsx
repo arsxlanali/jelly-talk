@@ -3,7 +3,14 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
-import { cast, castIds, characterIdSchema, type CastId, type CharacterId } from "@/features/characters/cast";
+import {
+  cast,
+  castIds,
+  characterIdSchema,
+  lockedIds,
+  type CastId,
+  type CharacterId,
+} from "@/features/characters/cast";
 import type { Mood } from "@/features/jelly/brain/expressions";
 import { moodFromLine } from "@/features/jelly/brain/mood-from-line";
 import { JellyStage, LockGlyph } from "@/features/jelly/components/jelly-stage";
@@ -83,8 +90,8 @@ const pickedBeat = (id: CastId): Beat => ({
   cast: castIds,
   world: id,
   word: cast[id].word,
-  wide: { x: 0, y: 0.28, size: 0.36 },
-  narrow: { x: 0, y: 0.26, size: 0.24 },
+  wide: { x: 0, y: 0.36, size: 0.32 },
+  narrow: { x: 0, y: 0.33, size: 0.23 },
 });
 
 /**
@@ -154,6 +161,7 @@ export function TalkStage({ initial }: { initial: CastId }) {
       <JellyStage
         beat={pickedBeat(picked)}
         spotlight={picked}
+        locked={lockedIds}
         onSelect={busy ? undefined : pick}
         voice={{ mood, inCall: live, voiceLevel: call.voiceLevel, userLevel: call.micLevel }}
         pokeButton
