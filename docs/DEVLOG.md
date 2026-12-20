@@ -274,3 +274,14 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
 - **A commit that would not build.** `git rm` had already staged the old jelly component's deletion, so it rode
   into the button commit. Checking each commit alone (stash the rest, typecheck, lint, test) caught it. The
   unpushed commit was amended to keep the file, and the deletion went into the talk-page commit.
+
+### 2026-12-20: From a row to a ring
+
+- **Engineer's feedback:** the select was "too basic", locked friends only showed as a word on a button, nothing
+  said the characters could be tapped, and the Plus text card was too wordy. Agreed: a 3D ring carousel, a padlock
+  on each locked body, a hover hint and a one-line nudge, and no card.
+- **The friend at the back vanished.** With four on a ring, one always stands straight behind the pick, and a camera
+  at eye level hides it completely. Tilting the floor (it rises towards the back) makes it peek over the pick's
+  head. A tilt of 0.42 still hid most of it; 0.58 shows its face.
+- **Depth broke touch.** Bodies now stand at different depths, so a tap on the front plane has to be carried back
+  along the camera's ray before hit-testing, and friends are tested front to back.
