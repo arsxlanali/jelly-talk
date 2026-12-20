@@ -26,7 +26,8 @@ of text, fade-up animations on every section. Gradients appear **only inside the
 
 ## 2. Colour: character worlds
 
-A world is set with `data-world="pip|sterling"` on a page's root; utilities read it (`bg-world-tint`, `text-world-ink`).
+A world is set with `data-world="pip|sterling|bloop|miso"` on a page's root, or on one block (the landing's cast
+cards); utilities read it (`bg-world-tint`, `text-world-ink`).
 Every text pair passes AA; `src/app/globals.test.ts` checks it.
 
 | Token        | Pip (free) | Sterling (Plus) | Use                                           |
@@ -43,7 +44,8 @@ Every text pair passes AA; `src/app/globals.test.ts` checks it.
 | `on-fill`    | `#4A1E12`  | `#FFFFFF`       | text on a jelly fill                          |
 
 Shared: `success #1A7A50` (corrected sentences), `danger #C2412D` (errors, text and icons only), `focus #2F6FEB`
-(2 px ring, 2 px offset). Bloop (`#B8E05A`) and Miso (`#3CC2B4`) get worlds when they become playable.
+(2 px ring, 2 px offset). Bloop (`#B8E05A`) and Miso (`#3CC2B4`) have worlds too, built the same way in
+`globals.css`, so the landing can show each locked character in its own colour.
 
 ## 3. Typography
 

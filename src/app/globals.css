@@ -111,6 +111,32 @@
   --world-on-fill: #ffffff;
 }
 
+[data-world="bloop"] {
+  --world-tint: #f3f9e4;
+  --world-ink: #23330a;
+  --world-muted: #46591d;
+  --world-card: #fbfdf5;
+  --world-soft: #e1f0bd;
+  --world-fill-light: #d4ef93;
+  --world-fill: #b8e05a;
+  --world-fill-deep: #a2cc45;
+  --world-rim: #5d8519;
+  --world-on-fill: #23330a;
+}
+
+[data-world="miso"] {
+  --world-tint: #e4f6f4;
+  --world-ink: #0f3a36;
+  --world-muted: #285a54;
+  --world-card: #f6fcfb;
+  --world-soft: #c4ebe6;
+  --world-fill-light: #78d6cc;
+  --world-fill: #3cc2b4;
+  --world-fill-deep: #2fab9e;
+  --world-rim: #1d7b71;
+  --world-on-fill: #0f3a36;
+}
+
 /*
  * Tailwind's duration-* utility only takes numbers, so the duration tokens need their own utilities. They set
  * --tw-duration too, because transition-colors and friends read it and would otherwise fall back to 150ms.

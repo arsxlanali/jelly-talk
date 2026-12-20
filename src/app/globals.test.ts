@@ -44,8 +44,8 @@ const pairs: [string, string, number][] = [
 describe("character worlds", () => {
   const all = worlds();
 
-  it("defines Pip's and Sterling's worlds with every token", () => {
-    expect([...all.keys()]).toEqual(["pip", "sterling"]);
+  it("defines a world for every character, with every token", () => {
+    expect([...all.keys()]).toEqual(["pip", "sterling", "bloop", "miso"]);
     for (const tokens of all.values()) expect(tokens.size).toBe(10);
   });
 

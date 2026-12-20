@@ -3,17 +3,21 @@ import type { CharacterLook } from "@/features/jelly/look";
 
 /**
  * The cast: single source of truth for who the characters are. Safe for the browser: the voice prompts live in
- * src/server/services/character-prompts.ts so they never ship to the client. Sterling, Bloop and Miso join here in
- * later slices (docs/implementation-plan.md); only Pip is playable in the voice spike.
+ * src/server/services/character-prompts.ts so they never ship to the client. All four are shown; Sterling, Bloop and
+ * Miso are Plus and locked, so only Pip can be called today (docs/implementation-plan.md).
  */
+export type CastId = "pip" | "sterling" | "bloop" | "miso";
+/** The characters a call can be started with. */
 export const characterIdSchema = z.enum(["pip"]);
 export type CharacterId = z.infer<typeof characterIdSchema>;
 
 export type Character = {
-  id: CharacterId;
+  id: CastId;
   name: string;
   mode: string;
   tier: "free" | "plus";
+  /** What practising with them is like, in one line. */
+  pitch: string;
   look: CharacterLook;
 };
 
@@ -65,6 +69,162 @@ const pipLook: CharacterLook = {
     "M43 104 a8 8 0 1 1 16 0 a8 8 0 1 1 -16 0 Z M71 104 a8 8 0 1 1 16 0 a8 8 0 1 1 -16 0 Z",
 };
 
-export const cast: Record<CharacterId, Character> = {
-  pip: { id: "pip", name: "Pip", mode: "Everyday conversation", tier: "free", look: pipLook },
+/**
+ * Sterling: an upright navy-plum block with a collar, calm and warmly strict. Firm jelly: it barely hops and settles
+ * fast, like someone who has done a hundred interviews.
+ */
+const sterlingLook: CharacterLook = {
+  parts: [
+    { shape: "roundBox", at: [0, -0.1, 0], halfSize: [0.46, 0.66, 0.4], rounding: 0.36, blend: 0 },
+    { shape: "roundBox", at: [0, -0.02, 0.02], halfSize: [0.5, 0.07, 0.43], rounding: 0.07, blend: 0.04 },
+  ],
+  floorY: -0.76,
+  hitArea: { x: 0, y: -0.08, radiusX: 0.55, radiusY: 0.75 },
+  colors: {
+    light: "#9998dc",
+    base: "#7473c8",
+    deep: "#3d3c7a",
+    ink: "#15143a",
+    blush: "#a57fd0",
+    mouth: "#2a1f4f",
+  },
+  face: {
+    eyeSpacing: 0.18,
+    eyeY: 0.3,
+    eyeWidth: 0.065,
+    eyeHeight: 0.085,
+    eyeDepth: 0.38,
+    mouthY: 0.13,
+    mouthWidth: 0.12,
+  },
+  density: 1.1,
+  personality: {
+    springiness: 1.3,
+    wobble: 0.6,
+    breathSeconds: 4.2,
+    blinkEvery: [3, 6.5],
+    hop: 0.4,
+    energy: 0.5,
+  },
+  posterPath:
+    "M59.5 34.6 H70.5 A19.5 19.5 0 0 1 90 54 V86.7 A19.5 19.5 0 0 1 70.5 106.2 H59.5 A19.5 19.5 0 0 1 40 86.7 " +
+    "V54 A19.5 19.5 0 0 1 59.5 34.6 Z M41.8 62.2 H88.2 A3.8 3.8 0 0 1 88.2 69.8 H41.8 A3.8 3.8 0 0 1 41.8 62.2 Z",
 };
+
+/** Bloop: a wide lime bean, lopsided and bouncy: the playful one, for pronunciation. */
+const bloopLook: CharacterLook = {
+  parts: [
+    { shape: "roundBox", at: [0, -0.36, 0], halfSize: [0.72, 0.42, 0.42], rounding: 0.4, blend: 0 },
+    { shape: "sphere", at: [0.25, -0.1, -0.14], radius: 0.36, blend: 0.25 },
+  ],
+  floorY: -0.78,
+  hitArea: { x: 0, y: -0.3, radiusX: 0.8, radiusY: 0.55 },
+  colors: {
+    light: "#e0f5a8",
+    base: "#b8e05a",
+    deep: "#7fa82a",
+    ink: "#23330a",
+    blush: "#f08a6a",
+    mouth: "#4b2a14",
+  },
+  face: {
+    eyeSpacing: 0.26,
+    eyeY: -0.2,
+    eyeWidth: 0.075,
+    eyeHeight: 0.1,
+    eyeDepth: 0.4,
+    mouthY: -0.42,
+    mouthWidth: 0.16,
+  },
+  density: 1.3,
+  personality: {
+    springiness: 0.8,
+    wobble: 1.4,
+    breathSeconds: 2.6,
+    blinkEvery: [1.8, 4.5],
+    hop: 1.3,
+    energy: 1.3,
+  },
+  posterPath:
+    "M47.7 61.75 H82.3 A22.75 22.75 0 0 1 82.3 107.25 H47.7 A22.75 22.75 0 0 1 47.7 61.75 Z " +
+    "M59 70.4 a19.5 19.5 0 1 1 39 0 a19.5 19.5 0 1 1 -39 0 Z",
+};
+
+/** Miso: a low teal puddle with a dome for a head and a backpack bump, easygoing: travel talk. */
+const misoLook: CharacterLook = {
+  parts: [
+    { shape: "roundBox", at: [0, -0.55, 0], halfSize: [0.75, 0.27, 0.5], rounding: 0.27, blend: 0 },
+    { shape: "sphere", at: [0, -0.38, 0], radius: 0.42, blend: 0.25 },
+    { shape: "sphere", at: [0.38, -0.2, -0.3], radius: 0.26, blend: 0.12 },
+  ],
+  floorY: -0.82,
+  hitArea: { x: 0, y: -0.45, radiusX: 0.8, radiusY: 0.45 },
+  colors: {
+    light: "#9be4dc",
+    base: "#3cc2b4",
+    deep: "#1f7f75",
+    ink: "#0f3a36",
+    blush: "#f2907a",
+    mouth: "#3b1c18",
+  },
+  face: {
+    eyeSpacing: 0.2,
+    eyeY: -0.36,
+    eyeWidth: 0.07,
+    eyeHeight: 0.09,
+    eyeDepth: 0.48,
+    mouthY: -0.56,
+    mouthWidth: 0.13,
+  },
+  density: 1.3,
+  personality: {
+    springiness: 0.7,
+    wobble: 1.1,
+    breathSeconds: 4,
+    blinkEvery: [2.5, 6],
+    hop: 0.6,
+    energy: 0.7,
+  },
+  posterPath:
+    "M39 80.2 H91 A14.6 14.6 0 0 1 91 109.4 H39 A14.6 14.6 0 0 1 39 80.2 Z " +
+    "M42.25 85.6 a22.75 22.75 0 1 1 45.5 0 a22.75 22.75 0 1 1 -45.5 0 Z " +
+    "M71.6 75.8 a14 14 0 1 1 28 0 a14 14 0 1 1 -28 0 Z",
+};
+
+export const cast: Record<CastId, Character> = {
+  pip: {
+    id: "pip",
+    name: "Pip",
+    mode: "Everyday conversation",
+    tier: "free",
+    pitch: "Wants to hear about your day, and laughs at your jokes.",
+    look: pipLook,
+  },
+  sterling: {
+    id: "sterling",
+    name: "Sterling",
+    mode: "Job interviews",
+    tier: "plus",
+    pitch: "Asks the follow-up question you were hoping to skip, then helps you answer it.",
+    look: sterlingLook,
+  },
+  bloop: {
+    id: "bloop",
+    name: "Bloop",
+    mode: "Pronunciation",
+    tier: "plus",
+    pitch: "Hears the “th” you swallowed and gets you to say it again, nicely.",
+    look: bloopLook,
+  },
+  miso: {
+    id: "miso",
+    name: "Miso",
+    mode: "Travel",
+    tier: "plus",
+    pitch: "Orders the coffee, misses the train and asks for directions with you.",
+    look: misoLook,
+  },
+};
+
+/** The Plus characters, in the order the landing shows them. */
+export const lockedCast = (["sterling", "bloop", "miso"] as const).map((id) => cast[id]);

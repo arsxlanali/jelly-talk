@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
-import { cast, type CharacterId } from "@/features/characters/cast";
+import { cast, type CastId } from "@/features/characters/cast";
 import { JellyBrain, type TouchReaction } from "../brain/jelly-brain";
 import { useJellyTouch } from "../hooks/use-jelly-touch";
 import type { Mood } from "../brain/expressions";
@@ -11,7 +11,7 @@ import { createJellyRenderer } from "../render/renderer";
 import { JellyPoster } from "./jelly-poster";
 
 type Props = {
-  character: CharacterId;
+  character: CastId;
   mood?: Mood;
   /** In a call: the character keeps eye contact and follows the turns. */
   inCall?: boolean;
