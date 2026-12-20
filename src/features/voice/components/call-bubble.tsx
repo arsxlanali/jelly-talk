@@ -8,13 +8,11 @@ import { turnOf, type Turn } from "../turn";
 /** Above this mic level the user is speaking (after the browser's noise suppression). */
 const HEARING_LEVEL = 0.02;
 const QUIET_VOICE = 0.01;
-/** Under this many seconds the time pill fills with the character's colour. */
-const LAST_SECONDS = 30;
 
 type Moment = { caption: Caption | undefined; turn: Turn };
 
 /** Polls the call every animation frame and re-renders only when the visible caption or the turn changes. */
-function useCallMoment(call: LiveCall): Moment {
+export function useCallMoment(call: LiveCall): Moment {
   const [moment, setMoment] = useState<Moment>({ caption: undefined, turn: "thinking" });
   const { caption, micLevel, voiceLevel } = call;
 
@@ -87,8 +85,8 @@ export function CallBubble({ call, userLine }: { call: LiveCall; userLine?: stri
     >
       {caption && (
         <div className="relative">
-          <span className="absolute -top-2 left-1/2 size-5 -translate-x-1/2 rotate-45 border-t-2 border-l-2 border-world-rim bg-white" />
-          <div className="jelly-surface px-5 py-3 text-center jelly-card jelly-panel">
+          <span className="absolute -top-2 left-1/2 size-5 -translate-x-1/2 rotate-45 border-t-2 border-l-2 border-world-soft bg-white" />
+          <div className="jelly-surface px-5 py-3 text-center jelly-card jelly-panel jelly-soft">
             <CaptionLine caption={caption} />
           </div>
         </div>
@@ -97,46 +95,6 @@ export function CallBubble({ call, userLine }: { call: LiveCall; userLine?: stri
         <p className="max-w-4/5 pop-in self-end rounded-md bg-world-soft px-4 py-2 text-world-muted">
           <span className="font-semibold">You: </span>
           {heard}
-        </p>
-      )}
-    </div>
-  );
-}
-
-const turnCopy: Record<Turn, (name: string) => string> = {
-  talking: (name) => `${name} is talking`,
-  listening: (name) => `${name} is listening`,
-  thinking: (name) => `${name} is thinking`,
-  yours: () => "Your turn",
-};
-
-/**
- * Whose turn it is and the time left, as two small pills. The turn is announced to screen readers; the time is
- * read when focused, not every second.
- */
-export function CallTurn({ call, name }: { call: LiveCall; name: string }) {
-  const { turn } = useCallMoment(call);
-  const left = call.clock?.left;
-  const last = left !== undefined && left <= LAST_SECONDS;
-
-  return (
-    <div className="flex items-center gap-2">
-      <p
-        role="status"
-        className="flex min-h-10 items-center gap-2 rounded-full bg-world-card px-4 font-semibold shadow-raised"
-      >
-        <span
-          aria-hidden
-          className={`size-2.5 rounded-full bg-world-rim ${turn === "yours" ? "animate-pulse motion-reduce:animate-none" : ""}`}
-        />
-        {turnCopy[turn](name)}
-      </p>
-      {left !== undefined && (
-        <p
-          className={`flex min-h-10 items-center rounded-full px-4 font-semibold tabular-nums shadow-raised transition-colors duration-slow ${last ? "bg-world-ink text-world-card" : "bg-world-card"}`}
-        >
-          <span className="sr-only">Time left: </span>
-          {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
         </p>
       )}
     </div>

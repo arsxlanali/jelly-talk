@@ -19,7 +19,7 @@ import { JellyStage, LockGlyph } from "@/features/jelly/components/jelly-stage";
 import { SpeechBubble } from "@/features/jelly/components/speech-bubble";
 import { useTouchAnswers } from "@/features/jelly/hooks/use-touch-answers";
 import type { Beat } from "@/features/jelly/stage/director";
-import { CallBubble, CallTurn } from "@/features/voice/components/call-bubble";
+import { CallBubble, useCallMoment } from "@/features/voice/components/call-bubble";
 import { CallDock } from "@/features/voice/components/call-dock";
 import { CallEnded, MicPrimer, TranscriptPanel } from "@/features/voice/components/call-panels";
 import { SoundIcon, SoundOffIcon } from "@/features/voice/components/icons";
@@ -107,7 +107,7 @@ const callBeat = (id: CharacterId): Beat => ({
   word: "",
   room: id,
   wide: { x: 0, y: 0.4, size: 0.4 },
-  narrow: { x: 0, y: 0.52, size: 0.3 },
+  narrow: { x: 0, y: 0.46, size: 0.3 },
 });
 
 /**
@@ -198,20 +198,19 @@ export function TalkStage({ initial }: { initial: CastId }) {
           if (who === caller) touch.onReaction(reaction);
         }}
       />
-      <TalkNav live={live} name={name} soundOn={touch.soundOn} onSound={touch.toggleSound} />
       <CallStatus status={call.status} name={name} />
-
       {busy ? (
         <>
-          <section className="relative z-10 mt-auto flex flex-col items-center px-6 pb-8">
-            <CallBody call={call} caller={caller} />
-          </section>
-          <CallControls call={call} panels={panels} setPanels={setPanels} />
+          <CallHeader name={name} clock={call.clock} />
+          <CallControls call={call} name={name} panels={panels} setPanels={setPanels} />
         </>
       ) : (
-        <SelectBody picked={picked} onStep={step} hint={!explored}>
-          {callable.success ? <CallBody call={call} caller={caller} /> : <UnlockOffer id={picked} />}
-        </SelectBody>
+        <>
+          <TalkNav name={name} soundOn={touch.soundOn} onSound={touch.toggleSound} />
+          <SelectBody picked={picked} onStep={step} hint={!explored}>
+            {callable.success ? <CallBody call={call} caller={caller} /> : <UnlockOffer id={picked} />}
+          </SelectBody>
+        </>
       )}
       <TranscriptPanel lines={call.lines} name={name} open={transcriptOpen} />
     </div>
@@ -234,13 +233,21 @@ function latestUserLine({ lines }: LiveCall): string | undefined {
   return latest?.speaker === "user" ? latest.text : undefined;
 }
 
-type ControlsProps = { call: LiveCall; panels: Panels; setPanels: (update: (p: Panels) => Panels) => void };
+type ControlsProps = {
+  call: LiveCall;
+  name: string;
+  panels: Panels;
+  setPanels: (update: (p: Panels) => Panels) => void;
+};
 
-/** The call's controls in the thumb zone. */
-function CallControls({ call, panels, setPanels }: ControlsProps) {
+/** The call's controls in the thumb zone, with whose turn it is on the mic. */
+function CallControls({ call, name, panels, setPanels }: ControlsProps) {
+  const { turn } = useCallMoment(call);
   return (
-    <div className="sticky bottom-0 z-10 flex justify-center px-4 pb-6">
+    <div className="sticky bottom-0 z-10 mt-auto flex justify-center px-4 pb-6">
       <CallDock
+        name={name}
+        turn={turn}
         muted={call.muted}
         captions={panels.captions}
         transcriptOpen={panels.transcript}
@@ -253,29 +260,55 @@ function CallControls({ call, panels, setPanels }: ControlsProps) {
   );
 }
 
-type NavProps = { name: string; live: boolean; soundOn: boolean; onSound: () => void };
+type NavProps = { name: string; soundOn: boolean; onSound: () => void };
 
-/** The same pale jelly pill as the landing's nav: home, and (outside a call) whether pokes answer out loud. */
-function TalkNav({ name, live, soundOn, onSound }: NavProps) {
+/** The same pale jelly pill as the landing's nav: home, and whether pokes answer out loud. */
+function TalkNav({ name, soundOn, onSound }: NavProps) {
   return (
     <nav aria-label="Page" className="relative z-30 flex justify-center px-4 pt-4">
       <div className="jelly-surface flex items-center gap-1 py-1 pr-1 pl-5 jelly-card">
         <Link href="/" className="mr-3 font-display text-xl font-semibold">
           Jelly Talk
         </Link>
-        {!live && (
-          <Button
-            kind="quiet"
-            size="icon"
-            aria-label={`${name}'s voice when you poke`}
-            aria-pressed={soundOn}
-            onClick={onSound}
-          >
-            {soundOn ? <SoundIcon /> : <SoundOffIcon />}
-          </Button>
-        )}
+        <Button
+          kind="quiet"
+          size="icon"
+          aria-label={`${name}'s voice when you poke`}
+          aria-pressed={soundOn}
+          onClick={onSound}
+        >
+          {soundOn ? <SoundIcon /> : <SoundOffIcon />}
+        </Button>
       </div>
     </nav>
+  );
+}
+
+/** In the last half minute the clock turns the world's rim colour, so the end is never a surprise. */
+const LAST_SECONDS = 30;
+
+/**
+ * In a call the top of the screen says who you are talking to and for how long, as a phone call does: the name, and
+ * "Calling…" or the time left under it.
+ */
+function CallHeader({ name, clock }: { name: string; clock: LiveCall["clock"] }) {
+  const last = clock !== undefined && clock.left <= LAST_SECONDS;
+  return (
+    <header className="relative z-30 flex flex-col items-center pt-4 text-center">
+      <p className="font-display text-3xl font-semibold">{name}</p>
+      <p
+        className={`font-semibold tabular-nums transition-colors duration-slow ${last ? "text-world-rim" : "text-world-muted"}`}
+      >
+        {clock ? (
+          <>
+            <span className="sr-only">Time left: </span>
+            {Math.floor(clock.left / 60)}:{String(clock.left % 60).padStart(2, "0")}
+          </>
+        ) : (
+          "Calling…"
+        )}
+      </p>
+    </header>
   );
 }
 
@@ -374,11 +407,10 @@ function UnlockOffer({ id }: { id: CastId }) {
 const isStartFailure = (failure: LiveCall["failure"]) =>
   failure !== undefined && failure !== "lost" && failure !== "expired";
 
-/** What sits under the character: whose turn it is in a call, the ask before it, the handoff after it. */
+/** What sits under the character outside a call: the ask before it, the handoff after it. */
 function CallBody({ call, caller }: { call: LiveCall; caller: CharacterId }) {
   const { name, invite } = cast[caller];
   const start = () => void call.start();
-  if (call.status === "live") return <CallTurn call={call} name={name} />;
   if (call.status === "ended" || (call.status === "failed" && !isStartFailure(call.failure)))
     return <CallEnded name={name} failure={call.failure} onAgain={start} />;
   return (

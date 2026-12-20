@@ -55,9 +55,3 @@ export const CaptionsIcon = () => (
     <path d="M10 10.5a2 2 0 1 0 0 3M16 10.5a2 2 0 1 0 0 3" />
   </Icon>
 );
-
-export const TranscriptIcon = () => (
-  <Icon>
-    <path d="M5 4h14v16H5zM8.5 8.5h7M8.5 12h7M8.5 15.5h4" />
-  </Icon>
-);

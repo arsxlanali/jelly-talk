@@ -75,7 +75,7 @@ const pipRoom: { wide: readonly Prop[]; narrow: readonly Prop[] } = {
     ...lamp([3.5, 1.4, -1.4], 1),
     ...plant([3.9, -1.3, -1.8], 2),
   ],
-  narrow: [...lamp([1.15, 2.05, -1.6], 1, 0.7), ...plant([-1.05, -1.65, -1.6], 2, 0.6)],
+  narrow: [...lamp([1.15, 2.05, -1.6], 1, 0.7), ...plant([-1.12, -1.3, -1.6], 2, 0.5)],
 };
 
 /** A pendant globe: a cord from the ceiling, a small cap, and a glowing jelly globe. `at` is the globe's centre. */

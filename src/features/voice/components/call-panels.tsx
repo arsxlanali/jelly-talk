@@ -98,7 +98,7 @@ export function TranscriptPanel({
     <aside
       aria-label="Transcript"
       hidden={!open}
-      className="fixed inset-x-0 bottom-24 z-20 px-4 lg:inset-y-4 lg:right-4 lg:left-auto lg:w-96 lg:px-0"
+      className="fixed inset-x-0 bottom-52 z-20 px-4 lg:inset-y-4 lg:right-4 lg:left-auto lg:w-96 lg:px-0"
     >
       <div className="jelly-surface flex max-h-96 flex-col gap-3 overflow-y-auto p-6 jelly-card jelly-panel lg:h-full lg:max-h-none">
         <h2 className="font-display text-xl font-semibold">Transcript</h2>
