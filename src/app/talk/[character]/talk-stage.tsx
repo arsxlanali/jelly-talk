@@ -406,7 +406,7 @@ function UnlockOffer({ id }: { id: CastId }) {
         </p>
       }
       action={
-        <Link href="/plus?from=locked" className={buttonClass({ size: "lg" })}>
+        <Link href={`/plus?from=locked&friend=${id}`} className={buttonClass({ size: "lg" })}>
           <LockGlyph className="size-5" />
           Unlock {name}
         </Link>

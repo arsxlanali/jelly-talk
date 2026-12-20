@@ -19,7 +19,7 @@ test("a locked friend leads to the paywall, where yearly is picked first and the
   const errors = collectErrors(page);
   await page.goto("/talk/sterling");
   await page.getByRole("link", { name: "Unlock Sterling" }).click();
-  await expect(page).toHaveURL(/\/plus\?from=locked$/);
+  await expect(page).toHaveURL(/\/plus\?from=locked&friend=sterling$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Let Sterling out.");
 
   await expect(page.getByRole("radio", { name: /Yearly/ })).toBeChecked();

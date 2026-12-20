@@ -6,34 +6,37 @@ import { HomePill } from "@/components/ui/home-pill";
 import { PaywallNotice, PlanForm } from "@/features/billing/components/paywall";
 import { usePlan } from "@/features/billing/hooks/use-plan";
 import { PLUS_CALL_SECONDS, PLUS_SECONDS_PER_DAY } from "@/features/billing/plans";
-import { cast } from "@/features/characters/cast";
+import { cast, type CastId } from "@/features/characters/cast";
 import { JellyStage } from "@/features/jelly/components/jelly-stage";
 import type { Beat } from "@/features/jelly/stage/director";
 import { checkout } from "./actions";
 
-/** Sterling, the friend Plus lets out today: beside the offer on wide screens, above it on a phone. */
-const plusBeat: Beat = {
-  id: "plus",
-  cast: ["sterling"],
-  world: "sterling",
+/** The friend the visitor came for, on their own wall: beside the offer on wide screens, above it on a phone. */
+const plusBeat = (friend: CastId): Beat => ({
+  id: `plus-${friend}`,
+  cast: [friend],
+  world: friend,
   word: "Plus",
   wide: { x: 0.5, y: 0.02, size: 0.44 },
   narrow: { x: 0, y: 0.56, size: 0.22 },
   mood: "encouraging",
-};
+});
 
 const notices = {
   cancelled: "Checkout closed. Nothing was charged.",
   error: "Checkout didn’t open. Try again in a moment.",
 } as const;
 
-const { sterling, bloop, miso } = cast;
+const { sterling } = cast;
 
-function WhatYouGet() {
+/** Who takes calls with Plus today, and who is on the way: never sell a friend who can't answer yet. */
+function WhatYouGet({ friend }: { friend: CastId }) {
+  const coming = (["bloop", "miso"] as const).map((id) => cast[id].name).join(" and ");
   return (
     <ul className="flex list-disc flex-col gap-2 pl-5 text-lg marker:text-world-muted">
       <li>
-        {sterling.name}, for {sterling.mode.toLowerCase()}. {bloop.name} and {miso.name} are joining soon.
+        {sterling.name}, for {sterling.mode.toLowerCase()}, from today.{" "}
+        {friend === "sterling" ? `${coming} are joining soon.` : `${coming} join as soon as they’re ready.`}
       </li>
       <li>
         Calls up to {PLUS_CALL_SECONDS / 60} minutes, and {PLUS_SECONDS_PER_DAY / 60} minutes a day.
@@ -54,24 +57,29 @@ function AlreadyPlus() {
   );
 }
 
-export function PlusStage({ notice }: { notice: keyof typeof notices | undefined }) {
+type Props = { notice: keyof typeof notices | undefined; friend: CastId };
+
+export function PlusStage({ notice, friend }: Props) {
   const { plan } = usePlan();
+  const { name } = cast[friend];
+  // Sterling takes Plus calls today; Bloop and Miso are still on the way.
+  const onTheWay = friend !== "sterling";
   return (
-    <div data-world="sterling" className="relative flex min-h-dvh flex-col bg-world-wall text-world-ink">
-      <JellyStage beat={plusBeat} />
+    <div data-world={friend} className="relative flex min-h-dvh flex-col bg-world-wall text-world-ink">
+      <JellyStage beat={plusBeat(friend)} />
       <HomePill />
       <main className="pointer-events-none relative z-10 flex-1 px-6 pt-64 pb-16 md:px-16 md:pt-16">
         <div className="pointer-events-auto flex max-w-xl flex-col gap-6">
           <h1 className="font-display text-5xl leading-none font-semibold text-balance md:text-7xl">
-            Let {sterling.name} out.
+            {onTheWay ? `${name} is on the way.` : `Let ${name} out.`}
           </h1>
-          <WhatYouGet />
+          <WhatYouGet friend={friend} />
           <section
             aria-label="Plans"
             className="jelly-surface flex flex-col gap-4 p-5 jelly-card jelly-panel"
           >
             {notice && plan !== "plus" && <PaywallNotice>{notices[notice]}</PaywallNotice>}
-            {plan === "plus" ? <AlreadyPlus /> : <PlanForm action={checkout} world="sterling" />}
+            {plan === "plus" ? <AlreadyPlus /> : <PlanForm action={checkout} world={friend} />}
           </section>
           <Link
             href="/talk/pip"
