@@ -96,14 +96,16 @@ const pickedBeat = (id: CastId): Beat => ({
 });
 
 /**
- * A call is just the two of you: the friends and the podiums leave, the giant word goes, and the caller stands alone
- * in the middle, bigger, with its speech bubble hanging under it (DESIGN.md §6).
+ * A call is just the two of you, at the caller's place: the friends, the podiums and the giant word leave, the
+ * caller's jelly furniture pops in, and the caller stands alone in the middle, bigger, with its speech bubble
+ * hanging under it (DESIGN.md §4).
  */
 const callBeat = (id: CharacterId): Beat => ({
   id: `call-${id}`,
   cast: [id],
   world: id,
   word: "",
+  room: id,
   wide: { x: 0, y: 0.4, size: 0.4 },
   narrow: { x: 0, y: 0.52, size: 0.3 },
 });

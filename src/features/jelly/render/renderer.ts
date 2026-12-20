@@ -1,12 +1,15 @@
 import { logger } from "@/lib/logger";
 import { MAX_PARTS, type CharacterLook, type JellyPart } from "../look";
 import type { Pose } from "../pose";
+import type { PropFrame } from "../stage/furniture";
 import {
   BODY_STRIDE,
   MAX_BODIES,
   MAX_BUBBLES,
   MAX_DROPS,
   MAX_LOOKS,
+  MAX_PROPS,
+  PROP_STRIDE,
   CAMERA_Z,
   fragmentShader,
   vertexShader,
@@ -72,6 +75,8 @@ export type SceneFrame = {
   goo: number;
   /** Loose drops floating about: world centre and radius. */
   drops: readonly (readonly [number, number, number, number])[];
+  /** Jelly furniture in the room (a call): faceless jelly shapes, at most MAX_PROPS. */
+  props: readonly PropFrame[];
   wall?: WallFrame;
   time: number;
 };
@@ -325,6 +330,39 @@ function packBody(out: Float32Array, index: number, body: BodyFrame, looks: read
   rows.forEach((row, k) => out.set(row, (index * BODY_STRIDE + k) * 4));
 }
 
+/** This frame's bodies, loose drops and furniture into their uniforms (each capped at the shader's limit). */
+function uploadShapes(
+  gl: WebGL2RenderingContext,
+  at: Uniform,
+  frame: SceneFrame,
+  out: { bodies: Float32Array; drops: Float32Array; props: Float32Array; looks: readonly CharacterLook[] },
+) {
+  const shown = frame.bodies.slice(0, MAX_BODIES);
+  shown.forEach((body, i) => packBody(out.bodies, i, body, out.looks));
+  gl.uniform4fv(at("uBody"), out.bodies);
+  gl.uniform1i(at("uBodyCount"), shown.length);
+  gl.uniform1f(at("uGoo"), frame.goo);
+  const loose = frame.drops.slice(0, MAX_DROPS);
+  loose.forEach((drop, i) => out.drops.set(drop, i * 4));
+  gl.uniform4fv(at("uDrops"), out.drops);
+  gl.uniform1i(at("uDropCount"), loose.length);
+  const furniture = frame.props.slice(0, MAX_PROPS);
+  furniture.forEach((prop, i) => packProp(out.props, i, prop));
+  gl.uniform4fv(at("uProp"), out.props);
+  gl.uniform1i(at("uPropCount"), furniture.length);
+}
+
+/** One furniture shape into the uniform array (layout in shader.ts, next to uProp). */
+function packProp(out: Float32Array, index: number, prop: PropFrame): void {
+  const rows = [
+    [...prop.at, prop.shape],
+    prop.size,
+    [...hexToRgb(prop.colour), prop.piece],
+    [prop.density, prop.glow, prop.blend, 0],
+  ];
+  rows.forEach((row, k) => out.set(row, (index * PROP_STRIDE + k) * 4));
+}
+
 /** The giant words on the landing's wall, drawn once each in the display face and kept as textures. */
 function createWords(gl: WebGL2RenderingContext) {
   const cache = new Map<string, WebGLTexture>();
@@ -454,8 +492,10 @@ export function createJellyRenderer(
     gl.uniform2f(at("uResolution"), ...resolution);
   };
   const gate = waitForLink(gl, linking, setUp);
+  // Reused every frame, so drawing allocates nothing.
   const bodies = new Float32Array(MAX_BODIES * BODY_STRIDE * 4);
   const drops = new Float32Array(MAX_DROPS * 4);
+  const props = new Float32Array(MAX_PROPS * PROP_STRIDE * 4);
 
   return {
     resize(width, height) {
@@ -472,15 +512,7 @@ export function createJellyRenderer(
     failed: gate.failed,
     draw(frame) {
       if (!gate.ready()) return false;
-      const shown = frame.bodies.slice(0, MAX_BODIES);
-      shown.forEach((body, i) => packBody(bodies, i, body, looks));
-      gl.uniform4fv(at("uBody"), bodies);
-      gl.uniform1i(at("uBodyCount"), shown.length);
-      gl.uniform1f(at("uGoo"), frame.goo);
-      const loose = frame.drops.slice(0, MAX_DROPS);
-      loose.forEach((drop, i) => drops.set(drop, i * 4));
-      gl.uniform4fv(at("uDrops"), drops);
-      gl.uniform1i(at("uDropCount"), loose.length);
+      uploadShapes(gl, at, frame, { bodies, drops, props, looks });
       gl.uniform1f(at("uTime"), frame.time);
       if (frame.wall) uploadWall(gl, at, frame.wall, words);
       gl.clearColor(0, 0, 0, 0);
