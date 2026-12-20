@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -10,11 +11,12 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { cast, type CastId } from "@/features/characters/cast";
+import { cast, castIds, type CastId } from "@/features/characters/cast";
 import { JellyStage } from "@/features/jelly/components/jelly-stage";
 import { SpeechBubble } from "@/features/jelly/components/speech-bubble";
 import { useTouchAnswers } from "@/features/jelly/hooks/use-touch-answers";
 import type { Beat } from "@/features/jelly/stage/director";
+import { Button, buttonClass } from "@/components/ui/button";
 import { SoundIcon, SoundOffIcon } from "@/features/voice/components/icons";
 import { beats, openingBeat } from "./landing-beats";
 
@@ -24,16 +26,9 @@ const TOPIC_EVERY_MS = 2600;
 
 const noCall = () => undefined;
 
-/** The roll call's order: Pip first, then the friends Plus brings. */
-const ROLL_CALL: readonly CastId[] = ["pip", "sterling", "bloop", "miso"];
-/** The share of the roll call chapter spent letting the row form before the first friend steps forward. */
-const ROW_FORMS = 0.1;
-
 /** Which friend the roll call has reached, from how far through its chapter the reader has scrolled (0–1). */
 function rollCallAt(progress: number): CastId | undefined {
-  if (progress < ROW_FORMS) return undefined;
-  const step = Math.floor(((progress - ROW_FORMS) / (1 - ROW_FORMS)) * ROLL_CALL.length);
-  return ROLL_CALL[Math.min(ROLL_CALL.length - 1, step)];
+  return castIds[Math.min(castIds.length - 1, Math.floor(progress * castIds.length))];
 }
 
 /** How far the reader has scrolled through a chapter that is taller than the screen: 0 at its top, 1 at its end. */
@@ -79,39 +74,62 @@ function useActiveScene(story: RefObject<HTMLElement | null>): { beat: Beat; spo
   return { beat: beats.find((beat) => beat.id === scene.id) ?? openingBeat, spotlight: scene.spotlight };
 }
 
-const SpotlightContext = createContext<CastId | undefined>(undefined);
+/**
+ * The roll call as a character select: scrolling walks through the cast, and a friend picked by a tap (on stage or
+ * in the card) stays picked until the scroll reaches the next one. The wall turns the picked friend's colour.
+ */
+function useRollCall(scene: { beat: Beat; spotlight: CastId | undefined }) {
+  const [chosen, setChosen] = useState<{ id: CastId; over: CastId | undefined }>();
+  const scrolled = scene.spotlight;
+  const spotlight = chosen && chosen.over === scrolled ? chosen.id : scrolled;
+  const choose = useCallback((id: CastId) => setChosen({ id, over: scrolled }), [scrolled]);
+  const beat = spotlight
+    ? { ...scene.beat, id: `${scene.beat.id}-${spotlight}`, world: spotlight, word: cast[spotlight].word }
+    : scene.beat;
+  return { beat, spotlight, choose };
+}
+
+const SpotlightContext = createContext<{ lit: CastId | undefined; choose: (id: CastId) => void }>({
+  lit: undefined,
+  choose: () => undefined,
+});
 
 /**
- * The roll call's card: the four of them with what each practises. As the chapter scrolls, the friend stepping
- * forward on stage lights up here in its own colour.
+ * The roll call's card: a button for each friend (the one picked in its own jelly colour) and what the picked one
+ * practises. Solid to the cast, like every card.
  */
 export function RollCall() {
-  const lit = useContext(SpotlightContext);
+  const { lit, choose } = useContext(SpotlightContext);
+  const shown = cast[lit ?? "pip"];
   return (
-    <ol
+    <div
       data-jelly-obstacle
-      aria-label="The cast"
-      className="jelly-surface flex jelly-press flex-col gap-1 p-3 jelly-card jelly-panel"
+      className="jelly-surface flex w-full jelly-press flex-col gap-3 p-3 jelly-card jelly-panel md:p-4"
     >
-      {ROLL_CALL.map((id) => {
-        const character = cast[id];
-        const on = id === lit;
-        return (
-          <li
-            key={id}
-            data-world={id}
-            aria-current={on ? "true" : undefined}
-            className={`flex items-baseline gap-3 rounded-sm px-3 py-1 transition-colors duration-base md:py-2 ${on ? "bg-world-fill text-world-on-fill" : ""}`}
-          >
-            <span className="w-20 font-display text-lg font-semibold md:w-24 md:text-xl">
-              {character.name}
-            </span>
-            <span className="flex-1 md:text-lg">{character.mode}</span>
-            <span className="text-sm font-semibold">{character.tier === "free" ? "Free" : "Plus"}</span>
-          </li>
-        );
-      })}
-    </ol>
+      <ol aria-label="The cast" className="flex flex-wrap justify-center gap-1 md:gap-2">
+        {castIds.map((id) => {
+          const on = id === lit;
+          return (
+            <li key={id} data-world={id} aria-current={on ? "true" : undefined}>
+              <button
+                type="button"
+                aria-pressed={on}
+                onClick={() => choose(id)}
+                className={buttonClass({ kind: on ? "jelly" : "quiet", size: "sm" })}
+              >
+                {cast[id].name}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      <p key={shown.id} className="pop-in px-2 text-lg text-pretty">
+        <span className="font-semibold">
+          {shown.mode} · {shown.tier === "free" ? "Free" : "Plus"}.
+        </span>{" "}
+        {shown.pitch}
+      </p>
+    </div>
   );
 }
 
@@ -136,41 +154,35 @@ function StoryNav({ world, soundOn, onSound }: NavProps) {
         <a href="#hello" className="mr-3 font-display text-xl font-semibold">
           Jelly Talk
         </a>
-        <a
-          href="#talk"
-          className="hidden squish rounded-full px-3 py-2 font-semibold hover:bg-world-soft md:block"
-        >
+        <a href="#talk" className={`hidden md:inline-flex ${buttonClass({ kind: "quiet", size: "sm" })}`}>
           How it works
         </a>
-        <a
-          href="#cast"
-          className="hidden squish rounded-full px-3 py-2 font-semibold hover:bg-world-soft md:block"
-        >
+        <a href="#cast" className={`hidden md:inline-flex ${buttonClass({ kind: "quiet", size: "sm" })}`}>
           The cast
         </a>
-        <a href="#start" className="squish rounded-full px-3 py-2 font-semibold hover:bg-world-soft">
+        <a href="#start" className={buttonClass({ kind: "quiet", size: "sm" })}>
           Plus
         </a>
-        <button
-          type="button"
+        <Button
+          kind="quiet"
+          size="icon"
           aria-label="Answer pokes out loud"
           aria-pressed={soundOn}
           onClick={onSound}
-          className="grid size-11 squish place-items-center rounded-full hover:bg-world-soft"
         >
           {soundOn ? <SoundIcon /> : <SoundOffIcon />}
-        </button>
+        </Button>
       </div>
     </nav>
   );
 }
 
 /**
- * The dark jelly bar at the bottom, always one tap from a call: Pip offers a topic; a Plus character says what it
- * practises and points to the prices.
+ * The dark jelly bar at the bottom, always one tap from the talk screen: Pip offers a topic; a Plus character says
+ * what it practises and opens the talk screen on itself.
  */
-function StoryBar({ beat }: { beat: Beat }) {
-  const lead = cast[beat.cast[0] ?? "pip"];
+function StoryBar({ lead: leadId }: { lead: CastId }) {
+  const lead = cast[leadId];
   const free = lead.tier === "free";
   const topic = usePipTopic(free);
   const subject = free ? topic : lead.mode.toLowerCase();
@@ -184,12 +196,8 @@ function StoryBar({ beat }: { beat: Beat }) {
           </span>{" "}
           <span className="hidden sm:inline">with {lead.name}</span>
         </p>
-        <Link
-          href={free ? "/talk/pip" : "#start"}
-          data-world={lead.id}
-          className="jelly-surface inline-flex min-h-12 shrink-0 jelly items-center px-6 font-display text-lg font-semibold"
-        >
-          {free ? "Talk" : "See Plus"}
+        <Link href={free ? "/talk" : `/talk/${lead.id}`} data-world={lead.id} className={buttonClass()}>
+          {free ? "Talk" : "Meet"}
         </Link>
       </div>
     </div>
@@ -202,7 +210,7 @@ function StoryBar({ beat }: { beat: Beat }) {
  */
 export function LandingStory({ children }: { children: ReactNode }) {
   const story = useRef<HTMLDivElement>(null);
-  const { beat, spotlight } = useActiveScene(story);
+  const { beat, spotlight, choose } = useRollCall(useActiveScene(story));
   const touch = useTouchAnswers({ character: "pip", inCall: false, sendNote: noCall });
   return (
     <div
@@ -214,16 +222,17 @@ export function LandingStory({ children }: { children: ReactNode }) {
       <JellyStage
         beat={beat}
         spotlight={spotlight}
-        bubble={<SpeechBubble bubble={touch.bubble} />}
+        onSelect={choose}
+        aroundStar={<SpeechBubble bubble={touch.bubble} />}
         onReaction={(reaction, who) => {
           if (who === "pip") touch.onReaction(reaction);
         }}
       />
       <StoryNav world={beat.world} soundOn={touch.soundOn} onSound={touch.toggleSound} />
-      <SpotlightContext value={spotlight}>
+      <SpotlightContext value={{ lit: spotlight, choose }}>
         <main className="relative z-10">{children}</main>
       </SpotlightContext>
-      <StoryBar beat={beat} />
+      <StoryBar lead={spotlight ?? beat.cast[0] ?? "pip"} />
     </div>
   );
 }

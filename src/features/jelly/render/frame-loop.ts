@@ -117,3 +117,19 @@ export function startFrameLoop(loop: Loop): () => void {
     document.removeEventListener("visibilitychange", run);
   };
 }
+
+/**
+ * Steps a scene every frame with nothing drawn (no GPU, or the renderer gave up): the posters stay, and touches still
+ * get their answers. Returns `stop`.
+ */
+export function startStepLoop(step: (dt: number) => void): () => void {
+  let frame = 0;
+  let last = 0;
+  const tick = (now: number) => {
+    step(last === 0 ? 1 / 60 : Math.min((now - last) / 1000, 0.1));
+    last = now;
+    frame = requestAnimationFrame(tick);
+  };
+  frame = requestAnimationFrame(tick);
+  return () => cancelAnimationFrame(frame);
+}

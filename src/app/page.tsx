@@ -8,6 +8,7 @@ import {
   yearlyPerMonth,
 } from "@/features/billing/plans";
 import { cast, lockedCast, type CastId } from "@/features/characters/cast";
+import { buttonClass } from "@/components/ui/button";
 import { LandingStory, RollCall } from "./landing-story";
 
 const freeMinutes = FREE_CALL_SECONDS / 60;
@@ -15,8 +16,11 @@ const freeMinutes = FREE_CALL_SECONDS / 60;
 type SceneProps = {
   id: string;
   world: CastId;
-  /** Where the text stands on wide screens: opposite the character. On a phone it always sits at the bottom. */
-  side: "left" | "right" | "top";
+  /**
+   * Where the text stands on wide screens: opposite the character. On a phone it always sits at the bottom.
+   * `ends`: the heading at the top and the card at the bottom, leaving the middle to a character select.
+   */
+  side: "left" | "right" | "ends";
   /** How long the chapter holds: a normal chapter, the roll call, or the end (no hold). */
   hold?: "chapter" | "roll-call" | "end";
   children: ReactNode;
@@ -25,7 +29,13 @@ type SceneProps = {
 const placeText = {
   left: "md:justify-center",
   right: "md:items-end md:justify-center",
-  top: "md:items-center md:justify-start md:pt-32 md:text-center",
+  ends: "items-center text-center",
+};
+
+const holdText = {
+  left: "max-w-lg",
+  right: "max-w-lg",
+  ends: "h-full w-full max-w-2xl items-center justify-between",
 };
 
 const holdFor = { chapter: "chapter", "roll-call": "chapter-long", end: "min-h-svh snap-start" };
@@ -49,7 +59,7 @@ function Scene({ id, world, side, hold = "chapter", children }: SceneProps) {
       <div
         className={`flex flex-col justify-end px-6 pb-28 md:px-16 md:pt-28 md:pb-24 ${pinned ? "sticky top-0 h-svh pt-24" : "min-h-svh pt-80"} ${placeText[side]}`}
       >
-        <div className="pointer-events-auto flex max-w-lg flex-col gap-4">{children}</div>
+        <div className={`pointer-events-auto flex flex-col gap-4 ${holdText[side]}`}>{children}</div>
       </div>
     </section>
   );
@@ -81,11 +91,7 @@ function Title({ id, children }: { id: string; children: ReactNode }) {
 
 function TalkButton({ children }: { children: ReactNode }) {
   return (
-    <Link
-      href="/talk/pip"
-      data-world="pip"
-      className="jelly-surface inline-flex min-h-14 w-fit jelly items-center px-8 font-display text-xl font-semibold"
-    >
+    <Link href="/talk" data-world="pip" className={`w-fit ${buttonClass({ size: "lg" })}`}>
       {children}
     </Link>
   );
@@ -193,11 +199,11 @@ function FixesScene() {
 /** The roll call: the row holds while each friend steps forward in turn (scroll-driven, see LandingStory). */
 function CastScene() {
   return (
-    <Scene id="cast" world="pip" side="top" hold="roll-call">
-      <Title id="cast-title">Pip has friends.</Title>
-      <p className="hidden text-xl font-semibold md:block">
-        Each one practises something different. Poke them.
-      </p>
+    <Scene id="cast" world="pip" side="ends" hold="roll-call">
+      <div className="flex flex-col items-center gap-2">
+        <Title id="cast-title">Pip has friends.</Title>
+        <p className="text-lg font-semibold md:text-xl">Each one practises something different. Pick one.</p>
+      </div>
       <RollCall />
     </Scene>
   );

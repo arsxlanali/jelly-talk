@@ -1,3 +1,4 @@
+import { cast } from "@/features/characters/cast";
 import type { Beat } from "@/features/jelly/stage/director";
 
 /**
@@ -21,7 +22,7 @@ export const beats: readonly Beat[] = [
     id: "talk",
     cast: ["pip"],
     world: "pip",
-    word: "Chit-chat",
+    word: cast.pip.word,
     wide: { x: -0.44, y: -0.04, size: 0.44 },
     narrow: { x: 0, y: 0.42, size: 0.27 },
     mood: "listening",
@@ -40,15 +41,15 @@ export const beats: readonly Beat[] = [
     cast: ["pip", "sterling", "bloop", "miso"],
     world: "pip",
     word: "Plus",
-    wide: { x: 0, y: -0.36, size: 0.4 },
-    narrow: { x: 0, y: 0.48, size: 0.24 },
+    wide: { x: 0, y: 0.04, size: 0.34 },
+    narrow: { x: 0, y: 0.02, size: 0.22 },
     mood: "happy",
   },
   {
     id: "sterling",
     cast: ["sterling"],
     world: "sterling",
-    word: "Interview",
+    word: cast.sterling.word,
     wide: { x: 0.42, y: -0.04, size: 0.48 },
     narrow: { x: 0, y: 0.42, size: 0.28 },
   },
@@ -56,7 +57,7 @@ export const beats: readonly Beat[] = [
     id: "bloop",
     cast: ["bloop"],
     world: "bloop",
-    word: "Th-th-think",
+    word: cast.bloop.word,
     wide: { x: -0.42, y: -0.08, size: 0.46 },
     narrow: { x: 0, y: 0.42, size: 0.28 },
     mood: "happy",
@@ -65,7 +66,7 @@ export const beats: readonly Beat[] = [
     id: "miso",
     cast: ["miso"],
     world: "miso",
-    word: "Tickets",
+    word: cast.miso.word,
     wide: { x: 0.42, y: -0.1, size: 0.48 },
     narrow: { x: 0, y: 0.42, size: 0.28 },
     mood: "encouraging",

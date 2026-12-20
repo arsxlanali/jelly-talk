@@ -16,7 +16,7 @@ test("a stranger lands on Pip, scrolls past the Plus cast and the prices, and ge
   // waits for the stage to mount (the story is hydrated) before tapping anything.
   await expect(page.locator("canvas[data-stage]")).not.toHaveAttribute("data-stage", "starting");
 
-  // The roll call holds while the reader scrolls; the friend it has reached lights up.
+  // The roll call is a character select: it holds while the reader scrolls through the cast, and a tap picks.
   const rollCall = page.getByRole("list", { name: "The cast" });
   await rollCall.scrollIntoViewIfNeeded();
   await expect(rollCall.getByRole("listitem")).toHaveCount(4);
@@ -25,6 +25,9 @@ test("a stranger lands on Pip, scrolls past the Plus cast and the prices, and ge
     if (chapter) window.scrollTo(0, chapter.offsetTop + (chapter.offsetHeight - innerHeight) * 0.95);
   });
   await expect(rollCall.locator('[aria-current="true"]')).toContainText("Miso");
+  await rollCall.getByRole("button", { name: "Bloop" }).click();
+  await expect(rollCall.locator('[aria-current="true"]')).toContainText("Bloop");
+  await expect(page.getByText("Pronunciation · Plus.")).toBeVisible();
 
   // The story: each Plus character gets its own chapter, then the prices from the plans.
   for (const name of ["Sterling", "Bloop", "Miso"]) {
@@ -38,7 +41,7 @@ test("a stranger lands on Pip, scrolls past the Plus cast and the prices, and ge
   await expect(prices.getByText("$12.99")).toBeVisible();
 
   await prices.getByRole("link", { name: "Talk to Pip" }).click();
-  await expect(page).toHaveURL(/\/talk\/pip$/);
+  await expect(page).toHaveURL(/\/talk$/);
   await expect(page.getByRole("button", { name: "Talk to Pip" })).toBeVisible();
   expect(errors).toEqual([]);
 });

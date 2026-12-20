@@ -2,19 +2,34 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { cast, type CastId } from "@/features/characters/cast";
+import type { Mood } from "../brain/expressions";
 import type { TouchReaction } from "../brain/jelly-brain";
 import { useJellyTouch } from "../hooks/use-jelly-touch";
-import { startFrameLoop } from "../render/frame-loop";
+import { startFrameLoop, startStepLoop } from "../render/frame-loop";
 import { createJellyRenderer } from "../render/renderer";
 import { JellyPoster } from "./jelly-poster";
 import { STAGE_LENS, StageDirector, type Beat } from "../stage/director";
 
+/** The star in a call: how it feels, and both voices' loudness (RMS 0–1), read every frame. */
+export type StarVoice = {
+  mood: Mood;
+  inCall: boolean;
+  voiceLevel: () => number;
+  userLevel: () => number;
+};
+
 type Props = {
   beat: Beat;
-  /** What the lead says right now, shown above its head (a speech bubble). */
-  bubble?: ReactNode;
-  /** The friend stepping forward in a roll call. */
+  /** The friend picked in a character select: it takes the middle, big, and the drops orbit it. */
   spotlight?: CastId;
+  /** A tap on a friend who is not in the spotlight picks it, instead of poking it. */
+  onSelect?: (id: CastId) => void;
+  /** The star in a call (its face and mouth follow); the friends shrink back to watch. */
+  voice?: StarVoice;
+  /** What rides along with the star, in a box its size: a speech bubble above its head, the call's time ring. */
+  aroundStar?: ReactNode;
+  /** Give the star a real button ("Poke Pip") for the keyboard and screen readers. */
+  pokeButton?: boolean;
   /** A touch landed on one of the characters. */
   onReaction?: (reaction: TouchReaction, who: CastId) => void;
 };
@@ -80,43 +95,39 @@ function feelPresses(elements: readonly HTMLElement[], presses: readonly number[
   elements.forEach((element, i) => element.style.setProperty("--press", (presses[i] ?? 0).toFixed(3)));
 }
 
-type Overlays = { bubble: RefObject<HTMLDivElement | null>; chips: RefObject<Map<CastId, HTMLElement>> };
+type Overlays = {
+  star: RefObject<HTMLDivElement | null>;
+  posters: RefObject<Map<CastId, HTMLElement>>;
+};
 
-/** Moves the name chips under each character in a row, and the bubble above the lead's head. */
+/** A body's square box on screen (the poster's framing: ±1.2 body units around its middle). */
+function boxOf(at: { x: number; y: number; size: number }, canvas: HTMLCanvasElement) {
+  const { toScreen, pixelsPerUnit } = screenMapping(canvas);
+  const middle = toScreen(at.x, at.y);
+  const side = 2.4 * at.size * pixelsPerUnit;
+  return { left: middle.x - side / 2, top: middle.y - side / 2, side };
+}
+
+function placeBox(element: HTMLElement, box: { left: number; top: number; side: number }) {
+  element.style.transform = `translate(${box.left}px, ${box.top}px)`;
+  element.style.width = element.style.height = `${box.side}px`;
+}
+
+/** Moves what rides with the bodies: the star's box and the still posters. */
 function placeOverlays(director: StageDirector, canvas: HTMLCanvasElement, overlays: Overlays) {
-  const { toScreen } = screenMapping(canvas);
   const placed = director.placements();
-  const lead = placed[0];
-  const bubble = overlays.bubble.current;
-  if (bubble && lead) {
-    const head = toScreen(lead.x, lead.y + lead.size * 1.05);
-    bubble.style.transform = `translate(${head.x}px, ${head.y}px)`;
-  }
-  for (const [id, chip] of overlays.chips.current) {
-    const at = placed.length > 1 ? placed.find((p) => p.id === id) : undefined;
-    chip.style.opacity = at ? "1" : "0";
-    if (at) {
-      const foot = toScreen(at.x, at.y - at.size * 1.05);
-      chip.style.transform = `translate(${foot.x}px, ${foot.y}px) translate(-50%, 0)`;
-    }
+  const star = director.starPlacement();
+  const box = overlays.star.current;
+  if (box && star) placeBox(box, boxOf(star, canvas));
+  for (const [id, poster] of overlays.posters.current) {
+    const at = placed.find((p) => p.id === id);
+    poster.style.opacity = at ? "1" : "0";
+    if (at) placeBox(poster, boxOf(at, canvas));
   }
 }
 
-function mountStage(
-  canvas: HTMLCanvasElement,
-  director: StageDirector,
-  overlays: Overlays,
-  onLive: () => void,
-  onFail: () => void,
-): () => void {
-  const looks = director.lookOrder.map((id) => cast[id].look);
-  const walls = wallColours();
-  const renderer = createJellyRenderer(canvas, looks, { backdrop: walls.pip, wall: true, gpuOnly: true });
-  if (!renderer) {
-    onFail();
-    return () => undefined;
-  }
-  renderer.setLens(STAGE_LENS.halfHeight, STAGE_LENS.camera);
+/** The screen size, reduced motion and the pointer, fed to the director; returns the cleanup. */
+function watchStage(canvas: HTMLCanvasElement, director: StageDirector): () => void {
   const fit = () =>
     director.setViewport(canvas.clientWidth / Math.max(canvas.clientHeight, 1), innerWidth >= WIDE);
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -128,74 +139,135 @@ function mountStage(
   window.addEventListener("resize", fit);
   motion.addEventListener("change", applyMotion);
   window.addEventListener("pointermove", follow);
-  const stop = startFrameLoop({
-    canvas,
-    renderer,
-    maxPixels: MAX_PIXELS,
-    frame: (dt) => {
-      const obstacles = readObstacles(canvas);
-      director.setObstacles(obstacles.rects);
-      const frame = director.step(dt);
-      feelPresses(obstacles.elements, director.pressOn());
-      placeOverlays(director, canvas, overlays);
-      return frame;
-    },
-    onFirstFrame: onLive,
-    onGiveUp: onFail,
-  });
   return () => {
-    stop();
     window.removeEventListener("resize", fit);
     motion.removeEventListener("change", applyMotion);
     window.removeEventListener("pointermove", follow);
-    renderer.dispose();
   };
 }
 
-type OverlayProps = {
-  bubbleRef: RefObject<HTMLDivElement | null>;
-  chips: Overlays["chips"];
-  bubble: ReactNode;
+type Mount = {
+  canvas: HTMLCanvasElement;
+  director: StageDirector;
+  overlays: Overlays;
+  voice: RefObject<StarVoice | undefined>;
+  onLive: () => void;
+  onStill: () => void;
 };
 
-/** What rides along with the bodies, moved every frame by `placeOverlays`: the lead's bubble and the name chips. */
-function StageOverlays({ bubbleRef, chips, bubble }: OverlayProps) {
+/**
+ * Runs the stage: on a GPU it draws every frame; without one (or once drawing gives up) it keeps stepping the scene
+ * undrawn, so the posters stand where the bodies would and every touch still gets its answer. Returns the cleanup.
+ */
+function mountStage({ canvas, director, overlays, voice, onLive, onStill }: Mount): () => void {
+  const looks = director.lookOrder.map((id) => cast[id].look);
+  const walls = wallColours();
+  const renderer = createJellyRenderer(canvas, looks, { backdrop: walls.pip, wall: true, gpuOnly: true });
+  renderer?.setLens(STAGE_LENS.halfHeight, STAGE_LENS.camera);
+  const unwatch = watchStage(canvas, director);
+  const frame = (dt: number) => {
+    const obstacles = readObstacles(canvas);
+    director.setObstacles(obstacles.rects);
+    const star = director.starPlacement();
+    if (star && voice.current) {
+      director.brainOf(star.id).setVoiceLevel(voice.current.voiceLevel());
+      director.brainOf(star.id).setUserLevel(voice.current.userLevel());
+    }
+    const scene = director.step(dt);
+    feelPresses(obstacles.elements, director.pressOn());
+    placeOverlays(director, canvas, overlays);
+    return scene;
+  };
+  let stop: () => void = () => undefined;
+  const still = () => {
+    stop();
+    onStill();
+    stop = startStepLoop(frame);
+  };
+  if (renderer) {
+    stop = startFrameLoop({
+      canvas,
+      renderer,
+      maxPixels: MAX_PIXELS,
+      frame,
+      onFirstFrame: onLive,
+      onGiveUp: still,
+    });
+  } else still();
+  return () => {
+    stop();
+    unwatch();
+    renderer?.dispose();
+  };
+}
+
+const register = (map: RefObject<Map<CastId, HTMLElement>>, id: CastId) => (element: HTMLElement | null) => {
+  if (element) map.current.set(id, element);
+  else map.current.delete(id);
+};
+
+type OverlayProps = Overlays & { still: boolean; children: ReactNode };
+
+/**
+ * What rides along with the bodies, moved every frame by `placeOverlays`: the star's box (its bubble, ring and poke
+ * button: `children`), and without a GPU the still posters standing in for the bodies.
+ */
+function StageOverlays({ star, posters, still, children }: OverlayProps) {
   return (
     <div className="pointer-events-none fixed top-0 left-0 z-20">
-      <div ref={bubbleRef} className="absolute -top-20 -left-36 h-0 w-72">
-        {bubble}
+      {still &&
+        CAST_IDS.map((id) => (
+          <div key={id} ref={register(posters, id)} className="absolute top-0 left-0 opacity-0">
+            <JellyPoster id={`still-${id}`} look={cast[id].look} className="size-full" />
+          </div>
+        ))}
+      <div ref={star} className="absolute top-0 left-0">
+        {children}
       </div>
-      {CAST_IDS.map((id) => (
-        <p
-          key={id}
-          ref={(element) => {
-            if (element) chips.current.set(id, element);
-            else chips.current.delete(id);
-          }}
-          aria-hidden
-          data-world={id}
-          className="absolute top-0 left-0 rounded-full bg-world-ink px-3 py-1 font-display text-sm font-semibold whitespace-nowrap text-world-card opacity-0 transition-opacity duration-base"
-        >
-          {cast[id].name}
-        </p>
-      ))}
     </div>
   );
 }
 
-/**
- * The landing's stage: one full-screen jelly scene behind the page. The cast travels, changes into each other,
- * splits and melts back as the story scrolls by (`beat`), in front of a wall whose colour floods in from behind
- * them. Every character can be poked, dragged and pinched. Vertical drags on the empty wall still scroll the page.
- */
-export function JellyStage({ beat, bubble, spotlight, onReaction }: Props) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const directorRef = useRef<StageDirector>(undefined);
-  const beatRef = useRef(beat);
-  const touched = useRef<CastId>("pip");
-  const bubbleRef = useRef<HTMLDivElement>(null);
-  const chips = useRef(new Map<CastId, HTMLElement>());
+/** Mood and call state go straight into the star's brain; the friends off the spotlight are never in a call. */
+function useStarVoice(
+  director: RefObject<StageDirector | undefined>,
+  star: CastId,
+  voice: StarVoice | undefined,
+) {
+  const voiceRef = useRef(voice);
+  const mood = voice?.mood ?? "neutral";
+  const inCall = voice?.inCall ?? false;
+  useEffect(() => {
+    voiceRef.current = voice;
+  }, [voice]);
+  useEffect(() => {
+    const brains = director.current;
+    if (!brains || !voiceRef.current) return;
+    for (const id of CAST_IDS) {
+      brains.brainOf(id).setInCall(id === star && inCall);
+      if (id === star) brains.brainOf(id).setMood(mood);
+    }
+    brains.setFocus(inCall);
+  }, [director, star, mood, inCall]);
+  return voiceRef;
+}
+
+type StageRefs = {
+  canvas: RefObject<HTMLCanvasElement | null>;
+  director: RefObject<StageDirector | undefined>;
+};
+
+/** Mounts the director and renderer once, on the canvas; returns what the canvas shows: starting, live or still. */
+function useMountedStage(
+  refs: StageRefs,
+  beat: Beat,
+  overlays: Overlays,
+  voice: RefObject<StarVoice | undefined>,
+) {
   const [state, setState] = useState<"starting" | "live" | "still">("starting");
+  const beatRef = useRef(beat);
+  const { canvas: canvasRef, director: directorRef } = refs;
+  const { star, posters } = overlays;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -209,42 +281,85 @@ export function JellyStage({ beat, bubble, spotlight, onReaction }: Props) {
     const director = new StageDirector(looks, wallColours());
     directorRef.current = director;
     director.setBeat(beatRef.current);
-    const stop = mountStage(
+    const stop = mountStage({
       canvas,
       director,
-      { bubble: bubbleRef, chips },
-      () => setState("live"),
-      () => setState("still"),
-    );
+      overlays: { star, posters },
+      voice,
+      onLive: () => setState("live"),
+      onStill: () => setState("still"),
+    });
     return () => {
       stop();
       directorRef.current = undefined;
     };
-  }, []);
-
-  useEffect(() => {
-    directorRef.current?.setSpotlight(spotlight);
-  }, [spotlight]);
+  }, [canvasRef, directorRef, star, posters, voice]);
 
   useEffect(() => {
     beatRef.current = beat;
     directorRef.current?.setBeat(beat);
-  }, [beat]);
+  }, [beat, directorRef]);
+  return state;
+}
 
-  const find = useCallback((clientX: number, clientY: number) => {
-    const [director, canvas] = [directorRef.current, canvasRef.current];
-    if (!director || !canvas) return undefined;
-    const { toWorld, pixelsPerUnit } = screenMapping(canvas);
-    const hit = director.touchAt(toWorld(clientX, clientY));
-    if (!hit) return undefined;
-    touched.current = hit.id;
-    return {
-      brain: hit.brain,
-      at: (x: number, y: number) => director.localOf(hit.id, toWorld(x, y)) ?? hit.local,
-      unitsPerPixel: 1 / (pixelsPerUnit * hit.size),
-    };
-  }, []);
+type TouchOptions = Pick<Props, "spotlight" | "onSelect" | "onReaction"> & { star: CastId };
+
+/** Touches on the bodies: a friend off the spotlight is picked, anyone else is poked, dragged and pinched. */
+function useStageTouch(refs: StageRefs, { star, spotlight, onSelect, onReaction }: TouchOptions) {
+  const touched = useRef<CastId>("pip");
+  const { canvas: canvasRef, director: directorRef } = refs;
+  const find = useCallback(
+    (clientX: number, clientY: number) => {
+      const [director, canvas] = [directorRef.current, canvasRef.current];
+      if (!director || !canvas) return undefined;
+      const { toWorld, pixelsPerUnit } = screenMapping(canvas);
+      const hit = director.touchAt(toWorld(clientX, clientY));
+      if (!hit) return undefined;
+      if (onSelect && spotlight && hit.id !== spotlight) {
+        onSelect(hit.id);
+        return undefined;
+      }
+      touched.current = hit.id;
+      return {
+        brain: hit.brain,
+        at: (x: number, y: number) => director.localOf(hit.id, toWorld(x, y)) ?? hit.local,
+        unitsPerPixel: 1 / (pixelsPerUnit * hit.size),
+      };
+    },
+    [canvasRef, directorRef, onSelect, spotlight],
+  );
   const touch = useJellyTouch(find, (reaction) => onReaction?.(reaction, touched.current));
+  /** The keyboard's poke: the middle of the star's body. */
+  const pokeStar = () => {
+    const { x, y } = cast[star].look.hitArea;
+    const reaction = directorRef.current?.brainOf(star).poke({ x, y });
+    if (reaction) onReaction?.(reaction, star);
+  };
+  return { touch, pokeStar };
+}
+
+/**
+ * One full-screen jelly scene behind the page. The cast travels, changes into each other, splits and melts back as
+ * the story scrolls by (`beat`), in front of a wall whose colour floods in from behind them; with a `spotlight` it is
+ * a character select. Every character can be poked, dragged and pinched. Vertical drags on the wall still scroll.
+ */
+export function JellyStage(props: Props) {
+  const { beat, spotlight, voice, aroundStar, pokeButton = false } = props;
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const directorRef = useRef<StageDirector>(undefined);
+  const overlays = {
+    star: useRef<HTMLDivElement>(null),
+    posters: useRef(new Map<CastId, HTMLElement>()),
+  };
+  const refs = { canvas: canvasRef, director: directorRef };
+  const star = spotlight ?? beat.cast[0] ?? "pip";
+  const voiceRef = useStarVoice(directorRef, star, voice);
+  const state = useMountedStage(refs, beat, overlays, voiceRef);
+  const { touch, pokeStar } = useStageTouch(refs, { ...props, star });
+
+  useEffect(() => {
+    directorRef.current?.setSpotlight(spotlight);
+  }, [spotlight]);
 
   return (
     <>
@@ -257,34 +372,22 @@ export function JellyStage({ beat, bubble, spotlight, onReaction }: Props) {
         className={`fixed top-0 left-0 size-full touch-pan-y transition-opacity duration-slow ease-standard ${state === "live" ? "" : "opacity-0"}`}
         {...touch}
       />
-      {state === "still" && <StillStage beat={beat} />}
-      <StageOverlays bubbleRef={bubbleRef} chips={chips} bubble={bubble} />
-    </>
-  );
-}
-
-/**
- * Without WebGL2: the cast as still drawings, standing where the beat puts them (opposite the text on wide screens,
- * above it on a phone). The wall's colour comes from the page behind.
- */
-function StillStage({ beat }: { beat: Beat }) {
-  const side =
-    beat.wide.x < 0 ? "md:justify-start" : beat.wide.x > 0 ? "md:justify-end" : "md:justify-center";
-  return (
-    <div
-      aria-hidden
-      className={`pointer-events-none fixed inset-0 flex items-start justify-center pt-24 md:items-center md:px-16 md:pt-0 ${side}`}
-    >
-      <div className="flex flex-wrap justify-center">
-        {beat.cast.map((id) => (
-          <JellyPoster
-            key={id}
-            id={`still-${id}`}
-            look={cast[id].look}
-            className={beat.cast.length > 1 ? "size-36 md:size-48" : "size-56 md:size-96"}
+      <StageOverlays {...overlays} still={state === "still"}>
+        {aroundStar}
+        {pokeButton && (
+          <button
+            type="button"
+            aria-label={`Poke ${cast[star].name}`}
+            // touch-none: a drag on the jelly stretches it instead of scrolling the page.
+            className="pointer-events-auto absolute inset-1/5 touch-none rounded-full"
+            {...touch}
+            onClick={(event) => {
+              // detail 0 means the keyboard pressed it: poke the middle of the body.
+              if (event.detail === 0) pokeStar();
+            }}
           />
-        ))}
-      </div>
-    </div>
+        )}
+      </StageOverlays>
+    </>
   );
 }

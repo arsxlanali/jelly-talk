@@ -14,6 +14,29 @@ test("the talk page for Pip loads, and an unknown character shows the not-found 
   await expect(page.locator('meta[name="robots"][content~="noindex"]').first()).toBeAttached();
 });
 
+test("the talk page is a character select: the arrows flip through the cast, and a Plus friend offers Plus", async ({
+  page,
+}) => {
+  await page.goto("/talk");
+  await expect(page.getByRole("heading", { name: "Pip" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Talk to Pip" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Next character" }).click();
+  await expect(page.getByRole("heading", { name: "Sterling" })).toBeVisible();
+  await expect(page).toHaveURL(/\/talk\/sterling$/);
+  await expect(page.getByRole("button", { name: /^Talk to/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Unlock Sterling" })).toBeVisible();
+
+  // The keyboard flips too, and wraps around: left from Pip is Miso.
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("heading", { name: "Miso" })).toBeVisible();
+
+  // A shared link opens on that friend.
+  await page.goto("/talk/bloop");
+  await expect(page.getByRole("heading", { name: "Bloop" })).toBeVisible();
+});
+
 test("a blocked microphone explains what to do and never asks for a voice token", async ({ page }) => {
   // Simulate the user pressing "Block" on the browser's mic prompt.
   await page.addInitScript(() => {

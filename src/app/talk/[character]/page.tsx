@@ -1,11 +1,11 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { characterIdSchema } from "@/features/characters/cast";
+import { castIdSchema } from "@/features/characters/cast";
 import { TalkStage } from "./talk-stage";
 
 // Cache Components needs at least one known param; any other value is resolved at request time and 404s below.
 export function generateStaticParams() {
-  return characterIdSchema.options.map((character) => ({ character }));
+  return castIdSchema.options.map((character) => ({ character }));
 }
 
 /** Same shape as the call screen, so nothing jumps when it arrives (only seen for names not known at build time). */
@@ -19,9 +19,9 @@ function TalkSkeleton() {
 }
 
 async function Talk({ params }: Pick<PageProps<"/talk/[character]">, "params">) {
-  const parsed = characterIdSchema.safeParse((await params).character);
+  const parsed = castIdSchema.safeParse((await params).character);
   if (!parsed.success) notFound();
-  return <TalkStage character={parsed.data} />;
+  return <TalkStage initial={parsed.data} />;
 }
 
 // params are read inside Suspense so the shell can prerender (node_modules/next/dist/docs/messages/blocking-route.md).
