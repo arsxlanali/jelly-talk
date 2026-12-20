@@ -2,6 +2,7 @@ import type { CharacterLook } from "../look";
 import type { Pose } from "../pose";
 import { Ears, EARS_REST } from "./ears";
 import { CallBehaviour, type CallBeat } from "./call-behaviour";
+import { JellyDeform } from "./deform";
 import { JellyDrag } from "./drag";
 import { expressions, type Expression, type Mood, type Reaction } from "./expressions";
 import { Blinker, Saccades } from "./eyes";
@@ -38,6 +39,11 @@ const ANNOYED_SECONDS = 1.6;
 /** The whole body slides with the drag, heavier than the grabbed spot, so it lags and wobbles. */
 const SHIFT: readonly [number, number] = [70, 8];
 const SHIFT_FOLLOW = 0.45;
+/** How deep a held press sinks in before it is moved; once the finger drags this far, the dent becomes a pull. */
+const PRESS_DEPTH = 0.45;
+const PRESS_TO_PULL = 0.25;
+/** A touch sends a ripple over the skin; past this age it has died out. */
+const RIPPLE_SECONDS = 1.5;
 
 /**
  * Turns what is happening (pointer, pokes, drags, mood, and both voices in a call) into a Pose every frame. Plain TypeScript with an
@@ -70,6 +76,9 @@ export class JellyBrain {
   private dentAt: Point = { x: 0, y: 0 };
   private wobble = { amount: 0, phase: 0 };
   private readonly drag = new JellyDrag();
+  private readonly deform: JellyDeform;
+  private ripple = { x: 0, y: 0, age: RIPPLE_SECONDS, amount: 0 };
+  private shiftVelocity = { x: 0, y: 0 };
   private readonly springs = {
     squash: spring(1),
     tilt: spring(0),
@@ -99,6 +108,8 @@ export class JellyBrain {
     this.saccades = new Saccades(random);
     this.call = new CallBehaviour(look.personality.energy, random);
     this.ears = new Ears(random);
+    const { springiness, wobble } = look.personality;
+    this.deform = new JellyDeform(springiness, wobble, { x: 0, y: look.floorY - look.hitArea.y });
     // Hello: the first thing a visitor sees is the character waving an ear at them.
     this.ears.wave(WAVE_SECONDS);
   }
@@ -146,6 +157,7 @@ export class JellyBrain {
     if (!this.touches(point)) return false;
     const { x, y } = this.look.hitArea;
     this.drag.grab(point, { x, y });
+    this.startRipple(point, 0.012);
     return true;
   }
 
@@ -156,6 +168,7 @@ export class JellyBrain {
     if (this.calm) return "tear";
     this.wobble.amount = Math.max(this.wobble.amount, 0.06 * this.look.personality.wobble);
     this.springs.squash.velocity -= 1.5;
+    this.deform.shiver(3, this.random);
     return "tear";
   }
 
@@ -171,15 +184,17 @@ export class JellyBrain {
   }
 
   /**
-   * Two fingers on the body: `scale` is their distance now over their distance at the start. Pinching in squashes,
-   * spreading stretches. `undefined` lets go; reports a pinch when it was a real one.
+   * Two fingers on the body: `scale` is their distance now over their distance at the start, `angle` the line
+   * between them (radians, y up). Pinching in squashes the body along that line and it bulges across it; spreading
+   * stretches it. `undefined` lets go, and it springs back past rest; reports a pinch when it was a real one.
    */
-  pinch(scale: number | undefined): TouchReaction | undefined {
+  pinch(scale: number | undefined, angle = 0): TouchReaction | undefined {
     const was = this.pinchScale;
-    this.pinchScale = scale === undefined ? undefined : Math.min(1.35, Math.max(0.55, scale));
+    this.pinchScale = scale === undefined ? undefined : Math.min(1.3, Math.max(0.65, scale));
+    this.deform.squeeze(this.pinchScale, angle);
     if (this.pinchScale !== undefined || was === undefined) return undefined;
     this.react("giggle", GIGGLE_SECONDS);
-    if (!this.calm) this.wobble.amount = Math.max(this.wobble.amount, 0.07 * this.look.personality.wobble);
+    if (!this.calm) this.deform.shiver(Math.abs(was - 1) * 4, this.random);
     return Math.abs(was - 1) > 0.1 ? "pinch" : undefined;
   }
 
@@ -198,6 +213,7 @@ export class JellyBrain {
     this.dentAt = point;
     this.springs.dent.velocity += this.calm ? 0.6 : 2.4 + 2.5 * strength;
     if (!this.calm) this.knock(point, strength, direction);
+    this.startRipple(point, 0.02 + 0.025 * strength);
     return hit ? "hit" : pester ? "pester" : "poke";
   }
 
@@ -211,6 +227,7 @@ export class JellyBrain {
     const expression = expressions[this.expressionName(beat)];
 
     this.drag.step(delta);
+    this.stepDeform(delta);
     if (!this.calm) {
       this.springs.lean.velocity += beat.nod;
       this.springs.squash.velocity += beat.stretch;
@@ -249,6 +266,37 @@ export class JellyBrain {
     this.springs.shiftY.velocity += direction.y * 1.2 * strength;
     this.wobble.amount = Math.max(this.wobble.amount, (0.045 + 0.06 * strength) * wobble);
     this.ears.flop(0.4 + strength);
+    // The spot pressed sinks towards the middle; a hit also throws the whole body the way it was going.
+    const at = this.fromCentre(point);
+    const push = 2.5 * strength;
+    this.deform.knock(at, { x: direction.x * push - at.x * 0.8, y: direction.y * push - at.y * 0.8 }, wobble);
+  }
+
+  private fromCentre(point: Point): Point {
+    return { x: point.x - this.look.hitArea.x, y: point.y - this.look.hitArea.y };
+  }
+
+  private startRipple(point: Point, amount: number): void {
+    if (this.calm) return;
+    this.ripple = { ...point, age: 0, amount };
+  }
+
+  /** The body's own stretch and bend: held after a dragging finger, jolted when the whole body is shoved. */
+  private stepDeform(dt: number): void {
+    const { grabX, grabY, pullX, pullY } = this.drag.values();
+    const held = this.drag.holding && !this.calm;
+    this.deform.hold(held ? this.fromCentre({ x: grabX, y: grabY }) : undefined, { x: pullX, y: pullY });
+    const { shiftX, shiftY } = this.springs;
+    if (!this.calm && dt > 0) {
+      const acceleration = {
+        x: (shiftX.velocity - this.shiftVelocity.x) / dt,
+        y: (shiftY.velocity - this.shiftVelocity.y) / dt,
+      };
+      this.deform.jolt(acceleration, dt);
+    }
+    this.shiftVelocity = { x: shiftX.velocity, y: shiftY.velocity };
+    this.deform.step(dt);
+    this.ripple.age += dt;
   }
 
   /**
@@ -287,8 +335,7 @@ export class JellyBrain {
     const breath = this.calm ? 0 : Math.sin((this.time * 2 * Math.PI) / personality.breathSeconds) * 0.018;
     const talking = this.calm ? 0 : (this.beat?.mouthOpen ?? 0) * 0.06;
 
-    if (this.pinchScale !== undefined) stepSpring(this.springs.squash, this.pinchScale, 300, 26, dt);
-    else stepSpring(this.springs.squash, 1 + breath + talking, stiffness, c, dt);
+    stepSpring(this.springs.squash, 1 + breath + talking, stiffness, c, dt);
     const { pullX: followX, pullY: followY } = this.drag.values();
     const held = this.drag.holding ? SHIFT_FOLLOW : 0;
     stepSpring(this.springs.shiftX, followX * held, SHIFT[0], SHIFT[1], dt);
@@ -298,9 +345,16 @@ export class JellyBrain {
     stepSpring(this.springs.tilt, expression.tilt - pulled * 0.35, stiffness * 0.5, c + 3, dt);
     stepSpring(this.springs.lean, expression.lean, stiffness * 0.5, c + 3, dt);
     stepSpring(this.springs.bounce, 0, stiffness * 0.7, c, dt);
-    stepSpring(this.springs.dent, 0, DENT[0], DENT[1], dt);
+    stepSpring(this.springs.dent, this.pressDepth(), DENT[0], DENT[1], dt);
     this.wobble.amount *= Math.exp(-dt * 2.6);
     this.wobble.phase += dt * 15;
+  }
+
+  /** A held, unmoved press stays sunk in; as the finger drags away the dent gives way to the pull. */
+  private pressDepth(): number {
+    if (!this.drag.holding || this.calm) return 0;
+    const { pullX, pullY } = this.drag.values();
+    return PRESS_DEPTH * Math.max(0, 1 - Math.hypot(pullX, pullY) / PRESS_TO_PULL);
   }
 
   private stepFace(expression: Expression, dt: number): void {
@@ -386,6 +440,11 @@ export class JellyBrain {
       browSlant: s.browSlant.value,
       browSly: s.browSly.value,
       ...this.earPose,
+      deform: this.deform.values(),
+      rippleX: this.ripple.x,
+      rippleY: this.ripple.y,
+      rippleAge: this.ripple.age,
+      rippleAmount: this.ripple.age < RIPPLE_SECONDS ? this.ripple.amount : 0,
     };
   }
 }

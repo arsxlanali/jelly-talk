@@ -44,6 +44,11 @@ uniform vec4 uMotion;                // wobble amount, wobble phase, -, -
 uniform vec4 uDent;                  // x, y, radius, depth
 uniform vec4 uPull;                  // grab x, grab y, pull x, pull y
 uniform vec4 uDroplet;               // a piece pulled off: world centre, radius (0 = none)
+uniform vec2 uCentre;                // the body's middle, which it bends about
+uniform vec4 uDeform;                // inverse of the body's stretch and shear: rows (x, y)
+uniform vec3 uBendX, uBendY;         // bend: how x and y move with x², y² and xy
+uniform vec2 uDeformScale;           // depth scale that keeps the volume; how much distances may shrink
+uniform vec4 uRipple;                // a ripple from a touch: x, y, age (s), height
 uniform vec4 uEyes;                  // open, look x, look y, happy
 uniform vec4 uExpression;            // mouth open, smile, blush, -
 uniform vec3 uBrow;                  // raise, slant (+ worried, - cross), sly
@@ -98,12 +103,22 @@ vec3 toBody(vec3 p) {
   p.xz /= uSquash.x;
   p.y /= uSquash.y;
   p.y += uFloor;
+  // The whole body's stretch (ringing after a knock, dragged after a finger, squeezed by two), anchored at its feet
+  // so it never sinks through the floor; then its bend, about its middle. Points far out bend as if they were at
+  // the rim, so the ear tips do not whip about.
+  vec2 base = vec2(uCentre.x, uFloor);
+  vec2 c = p.xy - base;
+  p.xy = vec2(dot(uDeform.xy, c), dot(uDeform.zw, c)) + base;
+  vec2 n = (p.xy - uCentre) / max(1.0, length(p.xy - uCentre) / 0.9);
+  vec3 basis = vec3(n.x * n.x, n.y * n.y, n.x * n.y);
+  p.xy -= vec2(dot(uBendX, basis), dot(uBendY, basis));
+  p.z /= uDeformScale.x;
   p.x += sin(p.y * 5.0 + uMotion.y) * uMotion.x;
   p.z += cos(p.y * 4.0 + uMotion.y * 1.3) * uMotion.x * 0.6;
   vec2 fromDent = p.xy - uDent.xy;
   p.z += uDent.w * exp(-dot(fromDent, fromDent) / (uDent.z * uDent.z)) * smoothstep(-0.1, 0.35, p.z);
   vec2 fromGrab = p.xy - uPull.xy;
-  p.xy -= uPull.zw * (exp(-dot(fromGrab, fromGrab) / 0.16) * 0.85 + 0.15);
+  p.xy -= uPull.zw * exp(-dot(fromGrab, fromGrab) / 0.16) * 0.8;
   return p;
 }
 
@@ -144,7 +159,13 @@ float sdShape(vec3 q) {
 // The jelly alone (no eyes), in world units. Squash and warps stretch space, so the distance is scaled down to keep
 // the march from overstepping. A piece pulled off melts back in through the smooth minimum.
 float sdJelly(vec3 p) {
-  float body = sdShape(toBody(p)) * min(min(uSquash.x, uSquash.y), 1.0) * 0.75;
+  vec3 q = toBody(p);
+  float body = sdShape(q) * min(min(uSquash.x, uSquash.y), 1.0) * uDeformScale.y * 0.75;
+  // A ring running out over the front from where it was touched, dying as it spreads.
+  if (uRipple.w > 0.0) {
+    float r = length(q.xy - uRipple.xy), t = uRipple.z;
+    body += uRipple.w * exp(-4.0 * t - r * 1.3) * sin(15.0 * r - 19.0 * t) * smoothstep(-0.1, 0.3, q.z);
+  }
   if (uDroplet.w <= 0.0) return body;
   return smin(body, length(p - uDroplet.xyz) - uDroplet.w, 0.22);
 }

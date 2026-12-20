@@ -193,12 +193,36 @@ describe("JellyBrain", () => {
     expect(b.release()).toBe("stretch");
   });
 
-  it("squashes under a pinch and pops back after, reporting the pinch", () => {
+  it("squashes along the pinch and widens across it, then springs back, reporting the pinch", () => {
     const b = brain();
-    b.pinch(0.6);
-    expect(last(run(b, 0.4)).squashY).toBeLessThan(0.7);
+    b.pinch(0.6, Math.PI / 2);
+    const [x, , , y] = last(run(b, 0.4)).deform.inverse;
+    // The inverse grows where the body shrinks: squashed top to bottom, wider side to side.
+    expect(y).toBeGreaterThan(1.4);
+    expect(x).toBeLessThan(0.9);
     expect(b.pinch(undefined)).toBe("pinch");
-    expect(last(run(b, 2)).squashY).toBeGreaterThan(0.95);
+    const [rx, , , ry] = last(run(b, 3)).deform.inverse;
+    expect(rx).toBeCloseTo(1, 1);
+    expect(ry).toBeCloseTo(1, 1);
+  });
+
+  it("sends a ripple over the skin from a poke, which dies out", () => {
+    const b = brain();
+    b.poke(centre);
+    const pose = last(run(b, 0.1));
+    expect(pose.rippleAmount).toBeGreaterThan(0);
+    expect(pose.rippleX).toBeCloseTo(centre.x);
+    expect(last(run(b, 2)).rippleAmount).toBe(0);
+  });
+
+  it("keeps a held press sunk in until the finger drags it into a pull", () => {
+    const b = brain();
+    b.poke(centre);
+    b.grab(centre);
+    const pressed = last(run(b, 1)).dentDepth;
+    expect(pressed).toBeGreaterThan(0.15);
+    b.pull({ x: centre.x + 0.6, y: centre.y });
+    expect(last(run(b, 1)).dentDepth).toBeLessThan(pressed / 3);
   });
 
   describe("in a call", () => {

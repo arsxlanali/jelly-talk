@@ -100,7 +100,11 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
 - **Sadness is part of the act.** After about 8 s with nobody talking in a call, Pip's ears droop, it looks at the
   floor and sighs, then perks up every few seconds to nudge you; it also mopes for a moment when the time runs out.
 - **Touch has weight.** A tap pokes, a fast hit (or a quick slap on a phone) knocks the body away with an "ouch"
-  and a glare, a drag slides the whole body after the finger, two fingers squash it. Outside a call the character
+  and a glare, a drag slides the whole body after the finger, two fingers squash it. The body deforms as one piece
+  and keeps its volume: a press sinks in, then turns into a pull that leans the whole body after the finger; a pinch
+  squashes along the line between the fingers and bulges across it, standing on its feet; every touch sends a ripple
+  over the skin, and letting go rings past rest. The canvas reaches a quarter of the box past each side, so none of
+  this is cut off. Outside a call the character
   answers in a speech bubble (`pop-in`: `duration-slow`, `ease-emphasised`, a fade under reduced motion) and a short
   clip in its own call voice; in a call the live model answers out loud.
 - **Page changes:** the View Transitions API between talk and result where supported, otherwise an instant swap.

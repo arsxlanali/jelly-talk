@@ -82,6 +82,7 @@ function uploadShape(gl: WebGL2RenderingContext, at: Uniform, look: CharacterLoo
   // Generous: hops, squash, stretching and a torn-off piece all reach outside the resting shape.
   gl.uniform4f(at("uBound"), 0, (top + bottom) / 2, 0, (top - bottom) / 2 + 0.75);
   gl.uniform1f(at("uFloor"), look.floorY);
+  gl.uniform2f(at("uCentre"), look.hitArea.x, look.hitArea.y);
   gl.uniform4fv(at("uBubbles"), bubblesInside(look));
   const ears = look.ears;
   gl.uniform4f(at("uEarShape"), ears?.root[0] ?? 0, ears?.root[1] ?? 0, ears?.length ?? 0, ears?.radius ?? 0);
@@ -201,6 +202,12 @@ export function createJellyRenderer(
       gl.uniform4f(at("uExpression"), pose.mouthOpen, pose.smile, pose.blush, 0);
       gl.uniform3f(at("uBrow"), pose.browRaise, pose.browSlant, pose.browSly);
       gl.uniform4f(at("uEars"), pose.earLeft, pose.earRight, pose.earTipLeft, pose.earTipRight);
+      const { inverse, bend, depth, tight } = pose.deform;
+      gl.uniform4f(at("uDeform"), ...inverse);
+      gl.uniform3f(at("uBendX"), bend[0], bend[1], bend[2]);
+      gl.uniform3f(at("uBendY"), bend[3], bend[4], bend[5]);
+      gl.uniform2f(at("uDeformScale"), depth, tight);
+      gl.uniform4f(at("uRipple"), pose.rippleX, pose.rippleY, pose.rippleAge, pose.rippleAmount);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
