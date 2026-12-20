@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { z } from "zod";
 import type { CharacterId } from "@/features/characters/cast";
-import type { Interview } from "@/features/characters/interview";
+import type { InterviewRequest } from "@/features/characters/interview";
 import { logger } from "@/lib/logger";
 import { startMicCapture, type MicCapture } from "../audio/capture";
 import { PcmPlayer } from "../audio/player";
@@ -155,7 +155,7 @@ const refusalSchema = z.object({
 
 async function requestGrant(
   character: CharacterId,
-  interview: Interview | undefined,
+  interview: InterviewRequest | undefined,
 ): Promise<VoiceSessionGrant | CallFailure> {
   try {
     const response = await fetch("/api/voice/session", {
@@ -178,7 +178,7 @@ async function requestGrant(
 /** Mic first, so a blocked mic never spends a token; then the token; then the provider session. */
 async function openCall(
   call: Call,
-  request: { character: CharacterId; interview: Interview | undefined; provider: VoiceProvider },
+  request: { character: CharacterId; interview: InterviewRequest | undefined; provider: VoiceProvider },
   onEvent: (event: VoiceEvent) => void,
 ): Promise<VoiceSessionGrant | CallFailure> {
   try {
@@ -234,7 +234,7 @@ export function useLiveCall(character: CharacterId, provider: VoiceProvider = ge
   const [sessionId, setSessionId] = useState<string>();
   const callRef = useRef<Call>(undefined);
   /** Sterling's last interview setup: calling again repeats the same interview. */
-  const interviewRef = useRef<Interview>(undefined);
+  const interviewRef = useRef<InterviewRequest>(undefined);
 
   const finish = useCallback((call: Call, outcome: Outcome) => {
     // Late events from an older call (its socket closing after End) must not end the current one.
@@ -274,7 +274,7 @@ export function useLiveCall(character: CharacterId, provider: VoiceProvider = ge
   const { clock, setClock, startTimer } = useCallTimer(finish);
 
   const start = useCallback(
-    async (interview: Interview | undefined = interviewRef.current) => {
+    async (interview: InterviewRequest | undefined = interviewRef.current) => {
       if (callRef.current) return;
       interviewRef.current = interview;
       const call = createCall();

@@ -7,10 +7,13 @@ import { PLUS_CALL_SECONDS } from "@/features/billing/plans";
 import {
   INTERVIEW_STEPS,
   interviewLevels,
+  interviewRequestSchema,
   interviewSchema,
+  JOB_AD_MAX_CHARS,
   ROLE_MAX_CHARS,
   roleSuggestions,
   type Interview,
+  type InterviewRequest,
 } from "@/features/characters/interview";
 import type { CallFailure } from "../hooks/use-live-call";
 import { failureCopy } from "./call-panels";
@@ -26,20 +29,20 @@ const subscribe = (onChange: () => void) => {
   return () => window.removeEventListener(SAVED_EVENT, onChange);
 };
 
-function saveInterview(interview: Interview) {
+function saveInterview(interview: InterviewRequest) {
   localStorage.setItem(SAVED_KEY, JSON.stringify(interview));
   window.dispatchEvent(new Event(SAVED_EVENT));
 }
 
 /** The saved setup, read after hydration (the server has no localStorage), or undefined. */
-function useSavedInterview(): Interview | undefined {
+function useSavedInterview(): InterviewRequest | undefined {
   const raw = useSyncExternalStore(
     subscribe,
     () => localStorage.getItem(SAVED_KEY),
     () => null,
   );
   try {
-    const parsed = interviewSchema.safeParse(JSON.parse(raw ?? "null"));
+    const parsed = interviewRequestSchema.safeParse(JSON.parse(raw ?? "null"));
     return parsed.success ? parsed.data : undefined;
   } catch {
     return undefined;
@@ -52,7 +55,7 @@ const levelLabel = (interview: Interview) =>
 type StartProps = {
   failure?: CallFailure;
   connecting: boolean;
-  onStart: (interview: Interview) => void;
+  onStart: (interview: InterviewRequest) => void;
   /** Opens the setup on the stage: Sterling steps aside and the questions come in. */
   onSetUp: () => void;
 };
@@ -76,7 +79,8 @@ export function InterviewStart({ failure, connecting, onStart, onSetUp }: StartP
           {saved ? (
             <p>
               Rehearsing for <span className="font-semibold">{saved.role}</span>,{" "}
-              {levelLabel(saved).toLowerCase()}.{" "}
+              {levelLabel(saved).toLowerCase()}
+              {saved.jobAd ? ", with the job ad" : ""}.{" "}
               <button
                 type="button"
                 onClick={onSetUp}
@@ -103,26 +107,25 @@ export function InterviewStart({ failure, connecting, onStart, onSetUp }: StartP
   );
 }
 
-type Step = { at: "job" } | { at: "other" } | { at: "level"; role: string };
+type Step =
+  { at: "job" } | { at: "other" } | { at: "level"; role: string } | { at: "ad"; interview: Interview };
 
 /**
- * The setup, on the stage beside Sterling: the two questions one per step (the job, or a typed one, then the level);
- * picking the level saves the setup and starts the interview. Escape or the close button goes back to the select.
+ * The setup, on the stage beside Sterling, one question per step: the job (or a typed one), the level, then the job
+ * ad if they have it. Starting saves the setup. Escape or the close button goes back to the select.
  */
 export function InterviewSetup({
   onDone,
   onClose,
 }: {
-  onDone: (interview: Interview) => void;
+  onDone: (interview: InterviewRequest) => void;
   onClose: () => void;
 }) {
   const [{ step, back }, setView] = useState<{ step: Step; back: boolean }>({
     step: { at: "job" },
     back: false,
   });
-  const go = (next: Step) => setView({ step: next, back: false });
-  const goBack = () => setView({ step: { at: "job" }, back: true });
-  const done = (interview: Interview) => {
+  const done = (interview: InterviewRequest) => {
     saveInterview(interview);
     onDone(interview);
   };
@@ -136,23 +139,67 @@ export function InterviewSetup({
     >
       {/* Keyed by the step, so each one slides in: from the right going forward, from the left going back. */}
       <div key={step.at} className={`flex flex-col gap-5 ${back ? "step-back" : "step-forward"}`}>
-        {step.at === "level" ? (
-          <LevelStep role={step.role} onBack={goBack} onDone={done} onClose={onClose} />
-        ) : step.at === "other" ? (
-          <OtherJobStep onBack={goBack} onNext={(role) => go({ at: "level", role })} onClose={onClose} />
-        ) : (
-          <JobStep
-            onPick={(role) => go({ at: "level", role })}
-            onOther={() => go({ at: "other" })}
-            onClose={onClose}
-          />
-        )}
+        <StepView
+          step={step}
+          go={(next) => setView({ step: next, back: false })}
+          goBack={(to) => setView({ step: to, back: true })}
+          done={done}
+          onClose={onClose}
+        />
       </div>
     </section>
   );
 }
 
-type HeaderProps = { step: 1 | 2; title: string; detail?: string; onBack?: () => void; onClose: () => void };
+type StepViewProps = {
+  step: Step;
+  go: (next: Step) => void;
+  goBack: (to: Step) => void;
+  done: (interview: InterviewRequest) => void;
+  onClose: () => void;
+};
+
+function StepView({ step, go, goBack, done, onClose }: StepViewProps) {
+  const toJob = () => goBack({ at: "job" });
+  switch (step.at) {
+    case "job":
+      return (
+        <JobStep
+          onPick={(role) => go({ at: "level", role })}
+          onOther={() => go({ at: "other" })}
+          onClose={onClose}
+        />
+      );
+    case "other":
+      return <OtherJobStep onBack={toJob} onNext={(role) => go({ at: "level", role })} onClose={onClose} />;
+    case "level":
+      return (
+        <LevelStep
+          role={step.role}
+          onBack={toJob}
+          onDone={(interview) => go({ at: "ad", interview })}
+          onClose={onClose}
+        />
+      );
+    case "ad":
+      return (
+        <JobAdStep
+          interview={step.interview}
+          onBack={() => goBack({ at: "level", role: step.interview.role })}
+          onDone={done}
+          onClose={onClose}
+        />
+      );
+  }
+}
+
+type HeaderProps = {
+  step: 1 | 2 | 3;
+  title: string;
+  detail?: string;
+  onBack?: () => void;
+  onClose: () => void;
+};
 
 function StepHeader({ step, title, detail, onBack, onClose }: HeaderProps) {
   return (
@@ -163,7 +210,7 @@ function StepHeader({ step, title, detail, onBack, onClose }: HeaderProps) {
         </Button>
       )}
       <div className="flex-1">
-        <p className="text-sm font-semibold text-world-muted">Step {step} of 2</p>
+        <p className="text-sm font-semibold text-world-muted">Step {step} of 3</p>
         <h2 id="interview-step-title" className="font-display text-2xl font-semibold text-balance">
           {title}
         </h2>
@@ -314,5 +361,52 @@ function LevelStep({
         ))}
       </ul>
     </>
+  );
+}
+
+/** Optional: the job ad, pasted. The server boils it down to a brief, so Sterling asks about this exact job. */
+function JobAdStep({
+  interview,
+  onBack,
+  onDone,
+  onClose,
+}: {
+  interview: Interview;
+  onBack: () => void;
+  onDone: (interview: InterviewRequest) => void;
+  onClose: () => void;
+}) {
+  const [jobAd, setJobAd] = useState("");
+  const pasted = jobAd.trim();
+  return (
+    <form
+      className="flex flex-col gap-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onDone(pasted ? { ...interview, jobAd: pasted } : interview);
+      }}
+    >
+      <StepHeader
+        step={3}
+        title="Got the job ad?"
+        detail="Paste it and Sterling asks about this exact job. Optional."
+        onBack={onBack}
+        onClose={onClose}
+      />
+      <label className="flex flex-col gap-2">
+        <span className="sr-only">The job ad</span>
+        <textarea
+          value={jobAd}
+          onChange={(event) => setJobAd(event.target.value)}
+          maxLength={JOB_AD_MAX_CHARS}
+          rows={6}
+          placeholder="Paste the ad: the company, what they’re looking for, the duties…"
+          className="resize-none rounded-sm border-2 border-world-soft bg-white px-3 py-2 text-base placeholder:text-world-muted focus-visible:border-world-ink focus-visible:outline-2 focus-visible:outline-focus"
+        />
+      </label>
+      <Button size="lg" type="submit">
+        {pasted ? "Start interview" : "Start without it"}
+      </Button>
+    </form>
   );
 }

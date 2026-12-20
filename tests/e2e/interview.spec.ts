@@ -1,6 +1,7 @@
 import { expect, test } from "./fixtures";
 import { mockCall, sessionId } from "./mock-call";
 
+const jobAd = "St Mary's is hiring a night nurse for its surgical ward. You'll lead clear handovers.";
 const report = {
   fluency: "You kept going without long pauses.",
   grammar: "Past tenses were mostly right.",
@@ -63,6 +64,11 @@ test.describe("Sterling on Plus, with the voice service mocked", () => {
     await setup.getByRole("button", { name: "Nurse" }).click();
     await expect(setup.getByRole("heading", { name: "How senior is the job?" })).toBeVisible();
     await setup.getByRole("button", { name: /^First job/ }).click();
+    // Optional third step: the job ad. Empty, the button says so; pasted, Sterling gets a brief of it.
+    await expect(setup.getByRole("heading", { name: "Got the job ad?" })).toBeVisible();
+    await expect(setup.getByRole("button", { name: "Start without it" })).toBeVisible();
+    await setup.getByLabel("The job ad").fill(jobAd);
+    await setup.getByRole("button", { name: "Start interview" }).click();
     await expect(setup).toBeHidden();
 
     await expect(page.getByRole("button", { name: "End call" })).toBeVisible();
@@ -70,7 +76,7 @@ test.describe("Sterling on Plus, with the voice service mocked", () => {
       .poll(() => call.grantRequest)
       .toEqual({
         character: "sterling",
-        interview: { role: "Nurse", level: "first_job" },
+        interview: { role: "Nurse", level: "first_job", jobAd },
       });
     await expect(page.getByText("Question 1 of 5")).toBeVisible();
 
@@ -84,7 +90,7 @@ test.describe("Sterling on Plus, with the voice service mocked", () => {
 
     // The setup is remembered: practising for the same job again is one tap, and "Change" reopens the setup.
     await page.goto("/talk/sterling");
-    await expect(page.getByText("Rehearsing for Nurse, first job.")).toBeVisible();
+    await expect(page.getByText("Rehearsing for Nurse, first job, with the job ad.")).toBeVisible();
     await page.getByRole("button", { name: "Change" }).click();
     await expect(page.getByRole("heading", { name: "Which job is the interview for?" })).toBeVisible();
     // Closing goes back to the select.

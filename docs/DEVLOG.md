@@ -497,3 +497,10 @@ nextjs` and redeploying fixed it.
 - **Small catches:** making Sterling callable would have sent free visitors to his call screen (now gated by tier
   before the call). The clip script broke on the `@/` alias once prompts imported a value (a Node resolve hook fixed
   it). A nested `<form>` inside the setup was found in the console during screenshots.
+- **Sterling needed the job, not just its title.** The engineer asked for the company or job ad and memory. Chosen:
+  an optional pasted job ad plus light memory; résumé upload is listed as next. The ad is never put into the Live
+  prompt as it is: Live bills the whole context again on every turn, and the ad is untrusted text. A flash call turns
+  it into a brief of at most 5 requirements, inside the same spend guard. If that call fails, the interview starts
+  without the brief instead of failing. Memory is one lookup of the last finished Sterling call (role, fixes, tip),
+  backed by a new `(user_id, character_id, started_at)` index. The feedback also aims "next time" at the ad's
+  requirements.
