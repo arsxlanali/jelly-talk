@@ -6,7 +6,10 @@ import type { CharacterLook } from "@/features/jelly/look";
  * src/server/services/character-prompts.ts so they never ship to the client. All four are shown; Sterling, Bloop and
  * Miso are Plus and locked, so only Pip can be called today (docs/implementation-plan.md).
  */
-export type CastId = "pip" | "sterling" | "bloop" | "miso";
+export const castIdSchema = z.enum(["pip", "sterling", "bloop", "miso"]);
+export type CastId = z.infer<typeof castIdSchema>;
+/** Everyone, in the order they stand in a row or a character select. */
+export const castIds = castIdSchema.options;
 /** The characters a call can be started with. */
 export const characterIdSchema = z.enum(["pip"]);
 export type CharacterId = z.infer<typeof characterIdSchema>;
@@ -18,6 +21,8 @@ export type Character = {
   tier: "free" | "plus";
   /** What practising with them is like, in one line. */
   pitch: string;
+  /** The giant word on their wall, behind them. */
+  word: string;
   look: CharacterLook;
 };
 
@@ -198,6 +203,7 @@ export const cast: Record<CastId, Character> = {
     mode: "Everyday conversation",
     tier: "free",
     pitch: "Wants to hear about your day, and laughs at your jokes.",
+    word: "Chit-chat",
     look: pipLook,
   },
   sterling: {
@@ -206,6 +212,7 @@ export const cast: Record<CastId, Character> = {
     mode: "Job interviews",
     tier: "plus",
     pitch: "Asks the follow-up question you were hoping to skip, then helps you answer it.",
+    word: "Interview",
     look: sterlingLook,
   },
   bloop: {
@@ -214,6 +221,7 @@ export const cast: Record<CastId, Character> = {
     mode: "Pronunciation",
     tier: "plus",
     pitch: "Hears the “th” you swallowed and gets you to say it again, nicely.",
+    word: "Th-th-think",
     look: bloopLook,
   },
   miso: {
@@ -222,6 +230,7 @@ export const cast: Record<CastId, Character> = {
     mode: "Travel",
     tier: "plus",
     pitch: "Orders the coffee, misses the train and asks for directions with you.",
+    word: "Tickets",
     look: misoLook,
   },
 };

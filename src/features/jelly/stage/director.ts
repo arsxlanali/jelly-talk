@@ -38,8 +38,9 @@ const MAX_SHOVE = 0.6;
 const SHOVE_SPRING: readonly [number, number] = [30, 5];
 /** How far a press can squash a body (pinch scale at full depth). */
 const SQUASH = 0.4;
-/** The friend in the spotlight steps forward this much bigger. */
-const SPOTLIGHT_GROW = 1.16;
+/** In a character select, the friends beside the one picked stand this big next to it (in a call, smaller still). */
+const SIDEKICK = 0.5;
+const AUDIENCE = 0.34;
 const TRAVEL: readonly [number, number] = [28, 7];
 const GROW: readonly [number, number] = [40, 9];
 /** Wall units per world unit at the bodies' plane: the wall is further away, so it is seen bigger. */
@@ -104,6 +105,8 @@ export class StageDirector {
   private obstacles: readonly StageRect[] = [];
   private presses: number[] = [];
   private spotlight: CastId | undefined;
+  /** In a call: the friends shrink back and watch, so the one you talk to has the stage. */
+  private focus = false;
 
   constructor(
     private readonly looks: Record<CastId, CharacterLook>,
@@ -164,11 +167,35 @@ export class StageDirector {
     return this.presses;
   }
 
-  /** One friend steps forward and the others turn to look at it (the roll call). */
+  /**
+   * A character select: the picked friend steps into the middle, big, with the drops orbiting it; the rest stand
+   * smaller beside it (above it on a phone) in the cast's order and turn to look at it. Picking another slides the row along.
+   */
   setSpotlight(id: CastId | undefined): void {
     if (id === this.spotlight) return;
     this.spotlight = id;
     if (id) this.brains[id].pop(0.6);
+  }
+
+  /** In a call the friends beside the picked one shrink back to watch. */
+  setFocus(focus: boolean): void {
+    this.focus = focus;
+  }
+
+  /** A character's brain, for what the page feeds it directly: its mood, a call, the voices' loudness. */
+  brainOf(id: CastId): JellyBrain {
+    return this.brains[id];
+  }
+
+  /** Who has the stage: the friend in the spotlight if it is on stage, else the lead. */
+  private star(): Actor | undefined {
+    return this.actors.find((actor) => actor.to === this.spotlight && !actor.leaving) ?? this.actors[0];
+  }
+
+  /** Where the star stands and how big, for what rides along with it on the page (its bubble, the poke button). */
+  starPlacement(): { id: CastId; x: number; y: number; size: number } | undefined {
+    const star = this.star();
+    return star && this.placements().find((placed) => placed.id === star.to);
   }
 
   /** The character under a point, its brain and the point in its own body units (for pokes, drags and pinches). */
@@ -220,10 +247,11 @@ export class StageDirector {
     this.stepContacts(delta);
     this.aimEyes();
     const lead = this.actors[0];
+    const star = this.star();
     return {
       bodies: this.actors.map((actor) => this.bodyOf(actor, poses)),
       goo: lead ? lead.size.value * (0.06 + 0.29 * this.stir) : 0,
-      drops: lead && !this.calm ? this.drops(lead) : [],
+      drops: star && !this.calm ? this.drops(star) : [],
       wall: this.wall(),
       time: this.time,
     };
@@ -296,7 +324,10 @@ export class StageDirector {
     };
   }
 
-  /** Where each character should stand: the lead's place, and the rest in a row beside it (two by two on a phone). */
+  /**
+   * Where each character in the beat should stand, in the beat's cast order: the lead's place, and the rest in a row
+   * beside it (two by two on a phone), or a character select around the friend in the spotlight.
+   */
   private slots(beat: Beat): { x: number; y: number; size: number }[] {
     const place = this.wide ? beat.wide : beat.narrow;
     const half = STAGE_LENS.halfHeight;
@@ -304,10 +335,41 @@ export class StageDirector {
     const size = (place.size * 2 * half) / BODY_HEIGHT;
     const count = beat.cast.length;
     if (count <= 1) return [{ ...centre, size }];
+    const star = this.spotlight ? beat.cast.indexOf(this.spotlight) : -1;
+    if (star >= 0) return this.selectSlots(beat.cast.length, star, centre, size);
     const each = size * (this.wide ? 0.62 : 0.55);
     return beat.cast.map((_, i) => {
       const [column, row] = this.wide ? [i - (count - 1) / 2, 0] : [(i % 2) - 0.5, Math.floor(i / 2) - 0.5];
       return { x: centre.x + column * each * 1.6, y: centre.y - row * each * 2, size: each };
+    });
+  }
+
+  /**
+   * The character select: the star in the middle at full size; the rest smaller, standing on the same floor, to its
+   * left and right in cast order on wide screens, and in a row above it on a phone (where the page's text sits
+   * below). Shrunk as a whole if the row would run off the screen.
+   */
+  private selectSlots(count: number, star: number, centre: Point, full: number) {
+    const halfWidth = STAGE_LENS.halfHeight * this.aspect * 0.95;
+    const side = full * (this.focus ? AUDIENCE : SIDEKICK);
+    const offsets = Array.from({ length: count }, (_, i) => i - star);
+    if (!this.wide) {
+      const others = offsets.filter((k) => k !== 0);
+      const rowY = centre.y + full * 1.15 + side * 0.6;
+      return offsets.map((k) => {
+        if (k === 0) return { ...centre, size: full };
+        const j = others.indexOf(k) - (others.length - 1) / 2;
+        return { x: centre.x + j * side * 1.75, y: rowY, size: side };
+      });
+    }
+    const far = Math.max(...offsets.map(Math.abs));
+    const reach = full * 0.85 + (far - 0.5) * side * 1.55 + side * 0.8;
+    const fit = Math.min(1, (halfWidth - Math.abs(centre.x)) / Math.max(reach, 1e-3));
+    return offsets.map((k) => {
+      if (k === 0) return { ...centre, size: full * fit };
+      const along = Math.sign(k) * (full * 0.85 + (Math.abs(k) - 0.5) * side * 1.55) * fit;
+      // On the star's floor: both stand where their own bottoms meet it.
+      return { x: centre.x + along, y: centre.y + (side - full) * 0.95 * fit, size: side * fit };
     });
   }
 
@@ -316,13 +378,10 @@ export class StageDirector {
     const lead = this.actors[0];
     if (!beat || !lead) return;
     const slots = this.slots(beat);
-    const others = this.actors.slice(1).filter((actor) => !actor.leaving);
     this.actors.forEach((actor) => {
       const home = { x: lead.x.value, y: lead.y.value, size: lead.size.value * 0.3 };
-      const slot = actor === lead ? slots[0] : actor.leaving ? home : slots[1 + others.indexOf(actor)];
-      const grow = actor.to === this.spotlight && !actor.leaving ? SPOTLIGHT_GROW : 1;
-      const target = slot ?? home;
-      this.travel(actor, { ...target, size: target.size * grow }, dt);
+      const slot = actor === lead ? slots[0] : actor.leaving ? home : slots[beat.cast.indexOf(actor.to)];
+      this.travel(actor, slot ?? home, dt);
       actor.morph = this.calm ? 1 : Math.min(1, actor.morph + dt / MORPH_SECONDS);
       if (actor.morph >= 1) actor.from = actor.to;
     });
@@ -372,7 +431,7 @@ export class StageDirector {
 
   /** Eyes go to the text pressing in, else to the friend in the spotlight, else to the pointer. */
   private aimEyes(): void {
-    const star = this.actors.find((actor) => actor.to === this.spotlight && !actor.leaving);
+    const star = this.spotlight ? this.star() : undefined;
     for (const actor of this.actors) {
       const watching = star && star !== actor ? { x: star.x.value, y: star.y.value } : undefined;
       const target = actor.pressedAt ?? watching ?? this.pointer;
@@ -467,14 +526,14 @@ export class StageDirector {
     };
   }
 
-  /** A few loose drops orbiting the lead, at their own distances, tilts and speeds. */
-  private drops(lead: Actor): (readonly [number, number, number, number])[] {
-    const size = lead.size.value;
+  /** A few loose drops orbiting the star, at their own distances, tilts and speeds. */
+  private drops(star: Actor): (readonly [number, number, number, number])[] {
+    const size = star.size.value;
     return DROPS.map(({ far, pace, tilt }, i) => {
       const angle = this.time * pace + i * 2.4;
       return [
-        lead.x.value + Math.cos(angle) * far * size * 0.95,
-        lead.y.value + (Math.sin(angle) * tilt * 0.45 + Math.sin(this.time * 0.8 + i) * 0.08) * far * size,
+        star.x.value + Math.cos(angle) * far * size * 0.95,
+        star.y.value + (Math.sin(angle) * tilt * 0.45 + Math.sin(this.time * 0.8 + i) * 0.08) * far * size,
         Math.sin(angle) * far * size * 0.6,
         (0.035 + 0.02 * (i % 3)) * size,
       ] as const;
