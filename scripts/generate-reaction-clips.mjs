@@ -14,12 +14,20 @@
  * Conversion uses macOS's built-in afconvert.
  */
 import { execFileSync } from "node:child_process";
+import { registerHooks } from "node:module";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+// The modules use the app's "@/…" alias (tsconfig paths), which Node doesn't know: point it at src/*.ts.
+registerHooks({
+  resolve: (specifier, context, next) =>
+    specifier.startsWith("@/")
+      ? next(pathToFileURL(join(root, "src", `${specifier.slice(2)}.ts`)).href, context)
+      : next(specifier, context),
+});
 const { reactionLines } = await import(join(root, "src/features/characters/reactions.ts"));
 const { characterPrompts, characterVoices } = await import(
   join(root, "src/server/services/character-prompts.ts")
