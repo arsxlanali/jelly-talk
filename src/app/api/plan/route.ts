@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { planOf, type Plan } from "@/server/services/entitlements";
 import { signedInVisitor } from "@/server/services/visitor";
 
@@ -6,6 +7,8 @@ import { signedInVisitor } from "@/server/services/visitor";
  * creates a user. Every paid feature re-checks the plan on the server, so this only decides what the page shows.
  */
 export async function GET() {
+  // Per visitor, never prerendered: stop the build here, before anything reads env or the session.
+  await connection();
   const visitor = await signedInVisitor();
   const plan: Plan = visitor.ok ? await planOf(visitor.userId) : "free";
   return Response.json({ plan }, { headers: { "Cache-Control": "no-store" } });
