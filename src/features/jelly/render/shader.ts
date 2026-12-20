@@ -248,7 +248,7 @@ vec4 paint(vec3 q, vec3 bodyNormal, float pixel) {
 // March through the jelly along a refracted ray: how far it travels inside (for absorption), where it leaves, and
 // whether it grazes a bubble on the way.
 vec2 throughJelly(vec3 p, vec3 dir, out vec3 exitPoint) {
-  float t = 0.02, before = 0.0, bubble = 0.0;
+  float t = 0.02, bubble = 0.0;
   for (int i = 0; i < 32; i++) {
     vec3 at = p + dir * t;
     float d = sdJelly(at);
@@ -259,15 +259,7 @@ vec2 throughJelly(vec3 p, vec3 dir, out vec3 exitPoint) {
       float s = length(q - uBubbles[b].xyz) / uBubbles[b].w;
       bubble = max(bubble, 1.0 - smoothstep(0.3, 1.0, s));
     }
-    before = t;
     t += max(-d, 0.02);
-  }
-  // The march overshoots the far side by up to a step, and that step shows as contour rings in the colour. Halving
-  // the last step a few times puts the exit, and so the thickness, where it really is.
-  for (int i = 0; i < 5; i++) {
-    float mid = 0.5 * (before + t);
-    if (sdJelly(p + dir * mid) > 0.0) t = mid;
-    else before = mid;
   }
   exitPoint = p + dir * t;
   return vec2(t, bubble);
@@ -352,6 +344,14 @@ void main() {
       if (hit.x < closest) { closest = hit.x; closestT = t; material = hit.y; }
       if (hit.x < 0.0005 * t || t > tEnd) break;
       t += hit.x;
+    }
+    // Settle every hit on the surface, then measure what is left. Edge alpha reads that distance, and the march's
+    // own leftover (up to 0.0005 t, different from pixel to pixel with the number of steps taken) made the body
+    // partly transparent in rings around the spot facing the camera. Near misses at the outline keep their own
+    // distance, so the edge stays antialiased.
+    if (closest < 0.01) {
+      for (int i = 0; i < 4; i++) closestT += map(ro + rd * closestT).x;
+      closest = min(closest, abs(map(ro + rd * closestT).x));
     }
     float pixel = pixelAngle * closestT;
     float alpha = 1.0 - smoothstep(0.0, pixel * 1.5, closest);

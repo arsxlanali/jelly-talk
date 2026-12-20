@@ -206,3 +206,18 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   path now counts as at least a little thick.
 - **Ears:** horn-like because they tapered to a point and stood up. Now leaves with round lobes, out to the sides
   with the tips hanging over at rest (lop-eared), on a looser tip spring; they still perk up to listen.
+
+### 2026-12-20: The rings were never in the jelly
+
+- **The engineer still saw "circles in the centre"** after the first fix. My captures used a software renderer
+  that drops the canvas to 0.6× resolution, which smeared the rings into something I misread; on the real GPU
+  (Chromium on Metal) they were obvious. Debugging moved to the GPU for good.
+- **Isolating, not guessing:** each ingredient was rendered alone and read back as pixel values down one column.
+  Thickness, normals, even a perfect sphere's _exact_ normal all showed the same bumps, while the hit point
+  matched an analytic ray–sphere hit to under 0.0005. Everything measured passed through the same last step:
+  edge alpha, computed from the march's leftover distance (up to 0.0005 t, varying with the number of steps
+  taken). Against a 1.5-pixel smoothstep that made the body up to ~15% transparent in onion rings, letting the
+  halo through.
+- **Fix:** re-measure the distance after settling the hit, so real hits are opaque and only true near misses at
+  the outline get partial alpha. My earlier claim (commit 7c4b9a6) that halving the inner march's last step
+  removed the rings was wrong; that change, a later over-stepping march and a dither were all reverted.
