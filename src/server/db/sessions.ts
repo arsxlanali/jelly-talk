@@ -1,0 +1,104 @@
+import "server-only";
+import { z } from "zod";
+import { callFeedbackSchema, type CallFeedback } from "@/features/feedback/schema";
+import type { TranscriptLine } from "@/features/voice/call-log";
+import { serviceClient } from "./client";
+import type { Json } from "./types";
+
+const transcriptSchema = z.array(z.object({ speaker: z.enum(["user", "character"]), text: z.string() }));
+
+type DbFailure = { ok: false; reason: "database_unavailable"; cause: string };
+const failure = (cause: string): DbFailure => ({ ok: false, reason: "database_unavailable", cause });
+
+/** A transcript as stored JSON: plain objects, so it fits the column's Json type without a cast. */
+const asJson = (lines: readonly TranscriptLine[]): Json =>
+  lines.map(({ speaker, text }) => ({ speaker, text }));
+
+/** Records a call the server just started, so its feedback can be asked for later. */
+export async function createSession(call: {
+  userId: string;
+  characterId: string;
+  seconds: number;
+  expiresAt: string;
+}): Promise<{ ok: true; id: string } | DbFailure> {
+  const { data, error } = await serviceClient()
+    .from("sessions")
+    .insert({
+      user_id: call.userId,
+      character_id: call.characterId,
+      seconds: call.seconds,
+      expires_at: call.expiresAt,
+    })
+    .select("id")
+    .single();
+  return error ? failure(error.message) : { ok: true, id: data.id };
+}
+
+export type Claim =
+  | { ok: true; transcript: TranscriptLine[]; characterId: string }
+  /** Not the owner, already written, out of attempts, or too late: nothing to do. */
+  | { ok: false; reason: "not_claimable" }
+  | DbFailure;
+
+/** Claims one feedback run for the owner's call (claim_call_feedback in the call_sessions migration). */
+export async function claimCallFeedback(
+  sessionId: string,
+  userId: string,
+  transcript: readonly TranscriptLine[],
+): Promise<Claim> {
+  const result = await serviceClient().rpc("claim_call_feedback", {
+    p_session: sessionId,
+    p_user: userId,
+    p_transcript: asJson(transcript),
+  });
+  if (result.error) return failure(result.error.message);
+  const [row] = result.data;
+  if (!row) return { ok: false, reason: "not_claimable" };
+  const stored = transcriptSchema.safeParse(row.transcript);
+  return stored.success
+    ? { ok: true, transcript: stored.data, characterId: row.character_id }
+    : failure("stored transcript has an unexpected shape");
+}
+
+export type FeedbackOutcome =
+  | { status: "ready"; feedback: CallFeedback; costUsd: number }
+  | { status: "too_short" }
+  | { status: "failed"; costUsd: number };
+
+/** Stores how a feedback run ended. Returns whether it was stored. */
+export async function saveFeedback(sessionId: string, outcome: FeedbackOutcome): Promise<boolean> {
+  const { error } = await serviceClient()
+    .from("sessions")
+    .update({
+      feedback_status: outcome.status,
+      feedback: outcome.status === "ready" ? outcome.feedback : null,
+      feedback_cost_usd: "costUsd" in outcome ? outcome.costUsd : 0,
+    })
+    .eq("id", sessionId);
+  return !error;
+}
+
+const rowSchema = z.object({
+  character_id: z.string(),
+  feedback_status: z.enum(["waiting", "writing", "ready", "too_short", "failed"]),
+  feedback_attempts: z.number().int(),
+  feedback: callFeedbackSchema.nullable(),
+});
+export type SessionRow = z.infer<typeof rowSchema>;
+
+/** The owner's view of a call, or undefined if it doesn't exist or isn't theirs. */
+export async function readSession(
+  sessionId: string,
+  userId: string,
+): Promise<{ ok: true; row: SessionRow | undefined } | DbFailure> {
+  const { data, error } = await serviceClient()
+    .from("sessions")
+    .select("character_id, feedback_status, feedback_attempts, feedback")
+    .eq("id", sessionId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) return failure(error.message);
+  if (!data) return { ok: true, row: undefined };
+  const row = rowSchema.safeParse(data);
+  return row.success ? { ok: true, row: row.data } : failure("session row has an unexpected shape");
+}

@@ -62,3 +62,9 @@ export async function releaseVoiceCall(userId: string, ipHash: string, seconds: 
   });
   return !error;
 }
+
+/** Adds what a model call cost to today's spend (add_spend in the call_sessions migration). */
+export async function addSpend(usd: number) {
+  const { error } = await serviceClient().rpc("add_spend", { p_usd: usd });
+  return !error;
+}
