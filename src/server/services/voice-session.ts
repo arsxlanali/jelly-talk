@@ -1,7 +1,8 @@
 import "server-only";
 import { type CreateAuthTokenConfig, GoogleGenAI, Modality } from "@google/genai";
 import type { CharacterId } from "@/features/characters/cast";
-import type { Interview } from "@/features/characters/interview";
+import type { StoredInterview } from "@/features/characters/interview";
+import type { LastInterview } from "@/server/db/sessions";
 import { callInstructions, characterVoices } from "./character-prompts";
 import { LIVE_API_VERSION, LIVE_MODEL } from "./live-model";
 import { voiceEnv } from "@/lib/env";
@@ -25,10 +26,10 @@ const secondsFrom = (now: Date, seconds: number) => new Date(now.getTime() + sec
  */
 export function buildTokenConfig(
   character: CharacterId,
-  call: { seconds: number; interview: Interview | undefined },
+  call: { seconds: number; interview: StoredInterview | undefined; last?: LastInterview },
   now: Date,
 ): CreateAuthTokenConfig {
-  const { seconds, interview } = call;
+  const { seconds, interview, last } = call;
   return {
     uses: 1,
     newSessionExpireTime: secondsFrom(now, CONNECT_WINDOW_SECONDS),
@@ -37,7 +38,7 @@ export function buildTokenConfig(
       model: LIVE_MODEL,
       config: {
         responseModalities: [Modality.AUDIO],
-        systemInstruction: callInstructions(character, interview),
+        systemInstruction: callInstructions(character, interview, last),
         speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: characterVoices[character] } } },
         inputAudioTranscription: {},
         outputAudioTranscription: {},
@@ -57,11 +58,16 @@ const gemini = () =>
 /** Mints a token for one call of `seconds` (already reserved by the voice guard), expiring shortly after it. */
 export async function mintVoiceToken(
   character: CharacterId,
-  context: { requestId: string; seconds: number; interview: Interview | undefined },
+  context: {
+    requestId: string;
+    seconds: number;
+    interview: StoredInterview | undefined;
+    last?: LastInterview;
+  },
   now = new Date(),
 ): Promise<VoiceSession> {
-  const { seconds, interview } = context;
-  const config = buildTokenConfig(character, { seconds, interview }, now);
+  const { seconds, interview, last } = context;
+  const config = buildTokenConfig(character, { seconds, interview, last }, now);
   const started = performance.now();
   try {
     const token = await gemini().authTokens.create({ config });

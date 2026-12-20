@@ -8,4 +8,13 @@ describe("interviewNotes", () => {
     expect(notes).toContain("a senior role");
     expect(notes).toContain("nextTime");
   });
+
+  it("adds the job ad's requirements when there was one, so nextTime can aim at them", () => {
+    const notes = interviewNotes({
+      role: "Nurse",
+      level: "mid",
+      brief: { company: null, requirements: ["Clear handovers"], focus: "Safe care." },
+    });
+    expect(notes).toContain('"Clear handovers"');
+  });
 });

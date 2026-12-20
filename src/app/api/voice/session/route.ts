@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { interviewSchema } from "@/features/characters/interview";
+import { interviewRequestSchema } from "@/features/characters/interview";
 import { voiceSwitch } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { clientIp, startVoiceCall, type CallStart } from "@/server/services/voice-call";
@@ -9,7 +9,7 @@ import { currentVisitor } from "@/server/services/visitor";
 /** Sterling's calls are interviews, so they come with the role and level; nobody else's do. */
 const bodySchema = z.discriminatedUnion("character", [
   z.object({ character: z.literal("pip") }).strict(),
-  z.object({ character: z.literal("sterling"), interview: interviewSchema }).strict(),
+  z.object({ character: z.literal("sterling"), interview: interviewRequestSchema }).strict(),
 ]);
 
 const noStore = { "Cache-Control": "no-store" };

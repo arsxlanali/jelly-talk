@@ -25,7 +25,7 @@ function deps(
   claim: Claim,
   run: ModelRun = {
     ok: true,
-    feedback: modelFeedback,
+    data: modelFeedback,
     costUsd: 0.002,
     tokens: { input: 900, output: 400 },
     ms: 1800,

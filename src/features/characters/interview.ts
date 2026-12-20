@@ -49,3 +49,27 @@ export const interviewSchema = z.object({
   level: interviewLevelSchema,
 });
 export type Interview = z.infer<typeof interviewSchema>;
+
+/** Long enough for a real job ad, short enough that summarising it stays cheap and quick. */
+export const JOB_AD_MAX_CHARS = 4000;
+
+/** What the learner sends to start Sterling's interview: the setup, and the job ad if they pasted one. */
+export const interviewRequestSchema = interviewSchema.extend({
+  jobAd: z.string().trim().max(JOB_AD_MAX_CHARS).optional(),
+});
+export type InterviewRequest = z.infer<typeof interviewRequestSchema>;
+
+/**
+ * A job ad boiled down to what Sterling needs (written by the model, so parsed like any model output). Only this ever
+ * reaches his instructions: the raw ad is long (Live re-bills the whole context on every turn) and is untrusted text.
+ */
+export const jobBriefSchema = z.object({
+  company: z.string().max(80).nullable(),
+  requirements: z.array(z.string().min(1).max(120)).min(1).max(5),
+  focus: z.string().min(1).max(200),
+});
+export type JobBrief = z.infer<typeof jobBriefSchema>;
+
+/** The interview as stored with the call and given to Sterling: the setup, plus the brief when there was an ad. */
+export const storedInterviewSchema = interviewSchema.extend({ brief: jobBriefSchema.optional() });
+export type StoredInterview = z.infer<typeof storedInterviewSchema>;

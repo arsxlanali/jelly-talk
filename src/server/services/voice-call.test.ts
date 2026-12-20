@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { JobBrief } from "@/features/characters/interview";
+import type { LastInterview } from "@/server/db/sessions";
 import type { ReservationLimits, Reservation } from "@/server/db/usage";
+import type { FlashRun } from "./flash-model";
 import { clientIp, hashIp, IP_CALLS_PER_DAY, startVoiceCall, WORST_USD_PER_MINUTE } from "./voice-call";
 import type { VoiceSession } from "./voice-session";
 
@@ -11,6 +14,18 @@ const caller = {
   ip: "203.0.113.7",
   requestId: "req-1",
 } as const;
+const jobBrief: JobBrief = {
+  company: "St Mary's Hospital",
+  requirements: ["Night shifts on a surgical ward", "Clear handovers"],
+  focus: "Calm, safe care for patients after surgery.",
+};
+let briefRun: FlashRun<JobBrief> = {
+  ok: true,
+  data: jobBrief,
+  costUsd: 0.001,
+  tokens: { input: 600, output: 120 },
+  ms: 900,
+};
 const minted: VoiceSession = {
   ok: true,
   token: "auth_tokens/abc",
@@ -35,6 +50,9 @@ function deps(
     release: vi.fn(() => Promise.resolve(true)),
     mint: vi.fn(() => Promise.resolve(session)),
     record: vi.fn(() => Promise.resolve(recorded)),
+    brief: vi.fn(() => Promise.resolve(briefRun)),
+    lastInterview: vi.fn(() => Promise.resolve<LastInterview | undefined>(undefined)),
+    addSpend: vi.fn(() => Promise.resolve(true)),
   };
 }
 
@@ -168,8 +186,54 @@ describe("startVoiceCall", () => {
       const d = deps({ ok: true, seconds: 600, usd: 1 });
       const start = await startVoiceCall({ ...sterling, plan: "plus" }, d, now);
       expect(start.ok).toBe(true);
-      expect(d.mint).toHaveBeenCalledWith("sterling", { requestId: "req-1", seconds: 600, interview }, now);
+      expect(d.mint).toHaveBeenCalledWith(
+        "sterling",
+        { requestId: "req-1", seconds: 600, interview, last: undefined },
+        now,
+      );
       expect(d.record).toHaveBeenCalledWith(expect.objectContaining({ characterId: "sterling", interview }));
+    });
+
+    it("boils a pasted job ad down to a brief: Sterling and the stored call get the brief, never the raw ad", async () => {
+      briefRun = { ok: true, data: jobBrief, costUsd: 0.001, tokens: { input: 600, output: 120 }, ms: 900 };
+      const d = deps({ ok: true, seconds: 600, usd: 1 });
+      const jobAd = "We are hiring a night nurse for our surgical ward…";
+      await startVoiceCall({ ...sterling, plan: "plus", interview: { ...interview, jobAd } }, d, now);
+      expect(d.brief).toHaveBeenCalledWith(jobAd, "Software engineer");
+      const withBrief = { ...interview, brief: jobBrief };
+      expect(d.mint).toHaveBeenCalledWith(
+        "sterling",
+        { requestId: "req-1", seconds: 600, interview: withBrief, last: undefined },
+        now,
+      );
+      expect(d.record).toHaveBeenCalledWith(expect.objectContaining({ interview: withBrief }));
+      expect(d.addSpend).toHaveBeenCalledWith(0.001);
+    });
+
+    it("still starts the interview if the brief fails, and counts what the failed call cost", async () => {
+      briefRun = { ok: false, cause: "timed out", costUsd: 0.0004, ms: 6000 };
+      const d = deps({ ok: true, seconds: 600, usd: 1 });
+      const start = await startVoiceCall(
+        { ...sterling, plan: "plus", interview: { ...interview, jobAd: "An ad" } },
+        d,
+        now,
+      );
+      expect(start.ok).toBe(true);
+      expect(d.record).toHaveBeenCalledWith(expect.objectContaining({ interview }));
+      expect(d.addSpend).toHaveBeenCalledWith(0.0004);
+    });
+
+    it("gives Sterling his notes from the learner's last interview, and skips the brief without an ad", async () => {
+      const last: LastInterview = {
+        role: "Nurse",
+        fixes: [{ said: "I am working there since 2021", better: "I've worked there since 2021" }],
+        nextTime: "Open with one sentence on who you are.",
+      };
+      const d = deps({ ok: true, seconds: 600, usd: 1 });
+      d.lastInterview.mockResolvedValueOnce(last);
+      await startVoiceCall({ ...sterling, plan: "plus" }, d, now);
+      expect(d.brief).not.toHaveBeenCalled();
+      expect(d.mint).toHaveBeenCalledWith("sterling", expect.objectContaining({ last }), now);
     });
   });
 });
