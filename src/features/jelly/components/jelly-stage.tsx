@@ -13,6 +13,8 @@ type Props = {
   beat: Beat;
   /** What the lead says right now, shown above its head (a speech bubble). */
   bubble?: ReactNode;
+  /** The friend stepping forward in a roll call. */
+  spotlight?: CastId;
   /** A touch landed on one of the characters. */
   onReaction?: (reaction: TouchReaction, who: CastId) => void;
 };
@@ -52,6 +54,30 @@ function screenMapping(canvas: HTMLCanvasElement) {
     }),
     pixelsPerUnit: height / (2 * half),
   };
+}
+
+/**
+ * The page's text that the cast bumps into: every `[data-jelly-obstacle]` on screen, as a box in world units. Read
+ * every frame (they scroll); rects of a few elements are cheap while layout is clean.
+ */
+function readObstacles(canvas: HTMLCanvasElement) {
+  const { toWorld } = screenMapping(canvas);
+  const elements = [...document.querySelectorAll<HTMLElement>("[data-jelly-obstacle]")].filter((element) => {
+    const rect = element.getBoundingClientRect();
+    return rect.bottom > 0 && rect.top < innerHeight;
+  });
+  const rects = elements.map((element) => {
+    const rect = element.getBoundingClientRect();
+    const corner = toWorld(rect.left, rect.bottom);
+    const far = toWorld(rect.right, rect.top);
+    return { left: corner.x, bottom: corner.y, right: far.x, top: far.y };
+  });
+  return { elements, rects };
+}
+
+/** Lets each box give a little where it presses into a body (`--press`, 0–1, read by the `jelly-press` utility). */
+function feelPresses(elements: readonly HTMLElement[], presses: readonly number[]) {
+  elements.forEach((element, i) => element.style.setProperty("--press", (presses[i] ?? 0).toFixed(3)));
 }
 
 type Overlays = { bubble: RefObject<HTMLDivElement | null>; chips: RefObject<Map<CastId, HTMLElement>> };
@@ -107,7 +133,10 @@ function mountStage(
     renderer,
     maxPixels: MAX_PIXELS,
     frame: (dt) => {
+      const obstacles = readObstacles(canvas);
+      director.setObstacles(obstacles.rects);
       const frame = director.step(dt);
+      feelPresses(obstacles.elements, director.pressOn());
       placeOverlays(director, canvas, overlays);
       return frame;
     },
@@ -159,7 +188,7 @@ function StageOverlays({ bubbleRef, chips, bubble }: OverlayProps) {
  * splits and melts back as the story scrolls by (`beat`), in front of a wall whose colour floods in from behind
  * them. Every character can be poked, dragged and pinched. Vertical drags on the empty wall still scroll the page.
  */
-export function JellyStage({ beat, bubble, onReaction }: Props) {
+export function JellyStage({ beat, bubble, spotlight, onReaction }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const directorRef = useRef<StageDirector>(undefined);
   const beatRef = useRef(beat);
@@ -194,6 +223,10 @@ export function JellyStage({ beat, bubble, onReaction }: Props) {
   }, []);
 
   useEffect(() => {
+    directorRef.current?.setSpotlight(spotlight);
+  }, [spotlight]);
+
+  useEffect(() => {
     beatRef.current = beat;
     directorRef.current?.setBeat(beat);
   }, [beat]);
@@ -218,6 +251,8 @@ export function JellyStage({ beat, bubble, onReaction }: Props) {
       <canvas
         ref={canvasRef}
         aria-hidden
+        // starting until mounted (the page is hydrated), then live (WebGL) or still (posters).
+        data-stage={state}
         // pan-y: a vertical drag on the wall still scrolls; taps, sideways drags and pinches reach the jelly.
         className={`fixed top-0 left-0 size-full touch-pan-y transition-opacity duration-slow ease-standard ${state === "live" ? "" : "opacity-0"}`}
         {...touch}

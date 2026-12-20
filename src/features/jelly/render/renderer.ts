@@ -36,8 +36,14 @@ export type WallFrame = {
   words: { from: string; to: string };
   /** Where each word sits on the wall, and half its width (its height follows the texture's shape). */
   wordAt: { from: WordPlace; to: WordPlace };
+  /**
+   * Where the page's text sits, as [left, bottom, right, top] at the bodies' plane: the word fades there so it never
+   * runs behind a line you are reading. At most MAX_QUIET; the rest are ignored.
+   */
+  quiet: readonly (readonly [number, number, number, number])[];
 };
 
+const MAX_QUIET = 4;
 
 export type SceneFrame = {
   bodies: readonly BodyFrame[];
@@ -343,6 +349,9 @@ function uploadWall(
   const { from, to } = wall.wordAt;
   gl.uniform4f(at("uWordFromRect"), from.x, from.y, from.halfWidth, from.halfWidth / WORD_ASPECT);
   gl.uniform4f(at("uWordToRect"), to.x, to.y, to.halfWidth, to.halfWidth / WORD_ASPECT);
+  const quiet = wall.quiet.slice(0, MAX_QUIET);
+  gl.uniform1i(at("uQuietCount"), quiet.length);
+  if (quiet.length > 0) gl.uniform4fv(at("uQuiet"), quiet.flat());
   [wall.words.from, wall.words.to].forEach((word, unit) => {
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, words.texture(word));

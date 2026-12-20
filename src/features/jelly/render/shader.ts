@@ -84,6 +84,8 @@ uniform vec3 uWallFrom, uWallTo;       // the wall's colour, and the colour floo
 uniform vec4 uFlood;                   // where the flood started (on the wall), how far it has spread, -
 uniform sampler2D uWordFrom, uWordTo;  // the giant word on each colour (alpha)
 uniform vec4 uWordFromRect, uWordToRect; // each word's centre on the wall, half width, half height
+uniform vec4 uQuiet[4];                // the page's text boxes at the bodies' plane: left, bottom, right, top
+uniform int uQuietCount;
 uniform float uTime;
 
 const float IOR = 1.36;
@@ -317,6 +319,14 @@ vec3 wallColour(vec3 base, sampler2D word, vec4 rect, vec2 q) {
   // derivatives, which picked the smallest mip level (the whole word averaged) and drew a faint line along the edge.
   float ink = texture(word, clamp(vec2(u.x * 0.5 + 0.5, 0.5 - u.y * 0.5), 0.0, 1.0)).a;
   ink *= step(abs(u.x), 1.0) * step(abs(u.y), 1.0);
+  // Faded behind the page's text (boxes scaled out to the wall, which sits further back), with a soft edge.
+  float toWall = (uLens.y + ${WALL_Z.toFixed(1)}) / uLens.y;
+  for (int k = 0; k < 4; k++) {
+    if (k >= uQuietCount) break;
+    vec4 box = uQuiet[k] * toWall;
+    vec2 outside = max(max(box.xy - q, q - box.zw), 0.0);
+    ink *= mix(0.12, 1.0, smoothstep(0.0, 0.5, length(outside)));
+  }
   return mix(base, mix(base, vec3(1.0), 0.72), ink);
 }
 

@@ -112,4 +112,37 @@ describe("StageDirector", () => {
     expect(frame.wall?.from).toBe("#c7c4f5");
     expect(frame.drops).toEqual([]);
   });
+
+  it("is pushed aside and squashed by text running into it, then springs back once it has passed", () => {
+    const d = director();
+    d.setViewport(16 / 9, true);
+    d.setBeat(beat("hello"));
+    run(d, 1);
+    // Where it stands, without the idle bob.
+    const standing = () => d.placements()[0] ?? { x: 0, y: 0, size: 0 };
+    const rest = standing();
+    // A text box coming down onto the top of the body.
+    d.setObstacles([{ left: rest.x - 2, right: rest.x + 2, bottom: rest.y + 0.3, top: rest.y + 3 }]);
+    run(d, 0.6);
+    expect(standing().y).toBeLessThan(rest.y - 0.1);
+    expect(d.pressOn()[0]).toBeGreaterThan(0.2);
+    d.setObstacles([]);
+    run(d, 2);
+    expect(standing().y).toBeCloseTo(rest.y, 2);
+    expect(d.pressOn()).toEqual([]);
+  });
+
+  it("brings the friend in the spotlight forward", () => {
+    const d = director();
+    d.setViewport(16 / 9, true);
+    d.setBeat(beat("cast", { cast: ["pip", "sterling", "bloop", "miso"] }));
+    const sizeOf = (frame: SceneFrame, id: number) => frame.bodies.find((b) => b.to === id)?.size ?? 0;
+    const row = run(d, 3);
+    d.setSpotlight("bloop");
+    const lit = run(d, 2);
+    const bloop = d.lookOrder.indexOf("bloop");
+    const miso = d.lookOrder.indexOf("miso");
+    expect(sizeOf(lit, bloop)).toBeGreaterThan(sizeOf(row, bloop) * 1.1);
+    expect(sizeOf(lit, miso)).toBeCloseTo(sizeOf(row, miso), 2);
+  });
 });

@@ -6,6 +6,7 @@ import type { CharacterLook } from "../look";
 import type { Pose } from "../pose";
 import type { BodyFrame, SceneFrame, WallFrame, WordPlace } from "../render/renderer";
 import { WALL_Z } from "../render/shader";
+import { deepestContact, type StageRect } from "./contact";
 
 type Point = { x: number; y: number };
 
@@ -29,6 +30,16 @@ export const STAGE_LENS = { halfHeight: 3, camera: 10 } as const;
 /** A character at size 1 is about this tall, in world units. */
 const BODY_HEIGHT = 1.9;
 const MORPH_SECONDS = 0.7;
+/** The part of a body text bumps into: a circle this big (world units at size 1), a little inside the outline. */
+const BODY_RADIUS = 0.8;
+/** How much of a press moves the body aside, up to a share of its radius; the rest squashes it. */
+const SHOVE = 0.75;
+const MAX_SHOVE = 0.6;
+const SHOVE_SPRING: readonly [number, number] = [30, 5];
+/** How far a press can squash a body (pinch scale at full depth). */
+const SQUASH = 0.4;
+/** The friend in the spotlight steps forward this much bigger. */
+const SPOTLIGHT_GROW = 1.16;
 const TRAVEL: readonly [number, number] = [28, 7];
 const GROW: readonly [number, number] = [40, 9];
 /** Wall units per world unit at the bodies' plane: the wall is further away, so it is seen bigger. */
@@ -43,6 +54,11 @@ type Actor = {
   size: Spring;
   /** Off to melt back into the lead. */
   leaving: boolean;
+  /** Pushed aside by the page's text, on its own soft spring so it wobbles back when the text has passed. */
+  shoveX: Spring;
+  shoveY: Spring;
+  /** Where text is pressing into it right now (world units), to look at. */
+  pressedAt: Point | undefined;
 };
 
 /** The wall: the beat it shows, the one flooding in over it (radius above 0) and where that flood started. */
@@ -84,6 +100,10 @@ export class StageDirector {
   private time = 0;
   /** 1 while bodies split, travel or melt back (they stay stringy, joined by goo), easing to 0 once they stand still. */
   private stir = 0;
+  private pointer: Point | undefined;
+  private obstacles: readonly StageRect[] = [];
+  private presses: number[] = [];
+  private spotlight: CastId | undefined;
 
   constructor(
     private readonly looks: Record<CastId, CharacterLook>,
@@ -129,11 +149,26 @@ export class StageDirector {
     for (const id of beat.cast) this.brains[id].setMood(beat.mood ?? "neutral");
   }
 
-  /** Where the pointer is (world units at the bodies' plane): every character on stage watches it. */
+  /** Where the pointer is (world units at the bodies' plane): characters watch it when nothing else has their eye. */
   setPointer(point: Point | undefined): void {
-    for (const actor of this.actors) {
-      this.brains[actor.to].setPointer(point && this.toLocal(actor, point));
-    }
+    this.pointer = point;
+  }
+
+  /** The page's text, as boxes on the stage: a body they run into is pushed aside and squashed until they pass. */
+  setObstacles(rects: readonly StageRect[]): void {
+    this.obstacles = rects;
+  }
+
+  /** How hard each box (same order as `setObstacles`) presses into a body this frame, 0–1, so it can give a little too. */
+  pressOn(): readonly number[] {
+    return this.presses;
+  }
+
+  /** One friend steps forward and the others turn to look at it (the roll call). */
+  setSpotlight(id: CastId | undefined): void {
+    if (id === this.spotlight) return;
+    this.spotlight = id;
+    if (id) this.brains[id].pop(0.6);
   }
 
   /** The character under a point, its brain and the point in its own body units (for pokes, drags and pinches). */
@@ -159,12 +194,20 @@ export class StageDirector {
   placements(): { id: CastId; x: number; y: number; size: number }[] {
     return this.actors
       .filter((actor) => !actor.leaving)
-      .map((actor) => ({ id: actor.to, x: actor.x.value, y: actor.y.value, size: actor.size.value }));
+      .map((actor) => ({
+        id: actor.to,
+        x: actor.x.value + actor.shoveX.value,
+        y: actor.y.value + actor.shoveY.value,
+        size: actor.size.value,
+      }));
   }
 
   private toLocal(actor: Actor, point: Point): Point {
     const size = Math.max(actor.size.value, 1e-3);
-    return { x: (point.x - actor.x.value) / size, y: (point.y - this.bob(actor) - actor.y.value) / size };
+    return {
+      x: (point.x - actor.x.value - actor.shoveX.value) / size,
+      y: (point.y - this.bob(actor) - actor.y.value - actor.shoveY.value) / size,
+    };
   }
 
   step(dt: number): SceneFrame {
@@ -174,6 +217,8 @@ export class StageDirector {
     this.moveActors(delta);
     this.stepFlood(delta);
     this.stepStir(delta);
+    this.stepContacts(delta);
+    this.aimEyes();
     const lead = this.actors[0];
     return {
       bodies: this.actors.map((actor) => this.bodyOf(actor, poses)),
@@ -202,6 +247,9 @@ export class StageDirector {
       y: spring(place.y),
       size: spring(place.size),
       leaving: false,
+      shoveX: spring(0),
+      shoveY: spring(0),
+      pressedAt: undefined,
     };
   }
 
@@ -272,7 +320,9 @@ export class StageDirector {
     this.actors.forEach((actor) => {
       const home = { x: lead.x.value, y: lead.y.value, size: lead.size.value * 0.3 };
       const slot = actor === lead ? slots[0] : actor.leaving ? home : slots[1 + others.indexOf(actor)];
-      this.travel(actor, slot ?? home, dt);
+      const grow = actor.to === this.spotlight && !actor.leaving ? SPOTLIGHT_GROW : 1;
+      const target = slot ?? home;
+      this.travel(actor, { ...target, size: target.size * grow }, dt);
       actor.morph = this.calm ? 1 : Math.min(1, actor.morph + dt / MORPH_SECONDS);
       if (actor.morph >= 1) actor.from = actor.to;
     });
@@ -284,7 +334,6 @@ export class StageDirector {
     );
   }
 
-  /** Flies towards its place on springs; the brain feels the acceleration, so the body leans and lags. */
   /** Goo only while the cast moves: settled in a row, neighbours keep their own outlines instead of fusing. */
   private stepStir(dt: number): void {
     const moving = this.actors.some(
@@ -293,6 +342,45 @@ export class StageDirector {
     this.stir = moving ? 1 : Math.max(0, this.stir - dt / STIR_SETTLE_SECONDS);
   }
 
+  /**
+   * Text running into a body shoves it aside on a soft spring and squashes it along the push (a pinch, so its face
+   * goes "squished"); once the text has passed it springs back with a shiver. Measured from where the body stands,
+   * not where it was shoved to, so the push settles instead of chasing itself.
+   */
+  private stepContacts(dt: number): void {
+    this.presses = this.obstacles.map(() => 0);
+    for (const actor of this.actors) {
+      const radius = actor.size.value * BODY_RADIUS;
+      const centre = { x: actor.x.value, y: actor.y.value + this.bob(actor) };
+      const contact = actor.leaving || this.calm ? undefined : deepestContact(centre, radius, this.obstacles);
+      // Capped, so a big card squashes a body instead of sliding it out of sight behind the card.
+      const shove = contact ? Math.min(contact.depth * SHOVE, radius * MAX_SHOVE) : 0;
+      stepSpring(actor.shoveX, contact ? contact.push.x * shove : 0, ...SHOVE_SPRING, dt);
+      stepSpring(actor.shoveY, contact ? contact.push.y * shove : 0, ...SHOVE_SPRING, dt);
+      const brain = this.brains[actor.to];
+      if (contact) {
+        const depth = Math.min(1, contact.depth / Math.max(radius, 1e-3));
+        brain.pinch(1 - SQUASH * depth, Math.atan2(contact.push.y, contact.push.x));
+        this.presses[contact.index] = Math.max(this.presses[contact.index] ?? 0, depth);
+        actor.pressedAt = contact.at;
+      } else if (actor.pressedAt) {
+        brain.pinch(undefined);
+        actor.pressedAt = undefined;
+      }
+    }
+  }
+
+  /** Eyes go to the text pressing in, else to the friend in the spotlight, else to the pointer. */
+  private aimEyes(): void {
+    const star = this.actors.find((actor) => actor.to === this.spotlight && !actor.leaving);
+    for (const actor of this.actors) {
+      const watching = star && star !== actor ? { x: star.x.value, y: star.y.value } : undefined;
+      const target = actor.pressedAt ?? watching ?? this.pointer;
+      this.brains[actor.to].setPointer(target && this.toLocal(actor, target));
+    }
+  }
+
+  /** Flies towards its place on springs; the brain feels the acceleration, so the body leans and lags. */
   private travel(actor: Actor, to: { x: number; y: number; size: number }, dt: number): void {
     if (this.calm) {
       [actor.x.value, actor.y.value, actor.size.value] = [to.x, to.y, to.size];
@@ -348,6 +436,7 @@ export class StageDirector {
       flood: { ...flood.at, radius: flood.radius },
       words: { from: flood.from.word, to: to.word },
       wordAt: { from: this.wordPlace(flood.from), to: this.wordPlace(to) },
+      quiet: this.obstacles.map(({ left, bottom, right, top }) => [left, bottom, right, top] as const),
     };
   }
 
@@ -369,7 +458,7 @@ export class StageDirector {
   private bodyOf(actor: Actor, poses: Record<CastId, Pose>): BodyFrame {
     const morph = ease(actor.morph);
     return {
-      at: [actor.x.value, actor.y.value + this.bob(actor), 0],
+      at: [actor.x.value + actor.shoveX.value, actor.y.value + this.bob(actor) + actor.shoveY.value, 0],
       size: Math.max(actor.size.value, 0.01),
       from: this.order.indexOf(actor.from),
       to: this.order.indexOf(actor.to),
