@@ -2,9 +2,9 @@ import { z } from "zod";
 
 /** How senior the job is: Sterling pitches his questions at this level. */
 export const interviewLevels = [
-  { id: "first_job", label: "First job" },
-  { id: "mid", label: "A few years in" },
-  { id: "senior", label: "Senior" },
+  { id: "first_job", label: "First job", hint: "Your studies, projects and part-time work" },
+  { id: "mid", label: "A few years in", hint: "Real results from the jobs you've had" },
+  { id: "senior", label: "Senior", hint: "Leading people, hard calls and their impact" },
 ] as const;
 export const interviewLevelSchema = z.enum(["first_job", "mid", "senior"]);
 export type InterviewLevel = z.infer<typeof interviewLevelSchema>;
@@ -30,13 +30,7 @@ export function questionReached(characterLines: readonly string[]): number {
 }
 
 /** Quick picks under the role field: jobs English learners most often interview for abroad. */
-export const roleSuggestions = [
-  "Software engineer",
-  "Nurse",
-  "Sales",
-  "Customer support",
-  "Marketing",
-] as const;
+export const roleSuggestions = ["Software engineer", "Nurse", "Sales", "Teacher"] as const;
 
 /**
  * The job a learner is preparing for. The role is free text that ends up inside Sterling's instructions, so it is

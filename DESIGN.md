@@ -83,6 +83,10 @@ Shared, not per character: `success #1A7A50` (corrected sentences), `danger #C24
 - Radius: `sm 8px` (inputs, chips) · `md 16px` (buttons, sheets) · `full` (avatars, the mic button). Characters have their own organic shapes.
 - Elevation: two levels only, for sheets and dialogs (the jelly material has its own depth). `raised` = `0 1px 2px rgb(29 28 51 / .06), 0 4px 12px rgb(29 28 51 / .06)` for
   sheets; `overlay` = `0 12px 40px rgb(29 28 51 / .18)` for dialogs. No other shadows.
+- **Stage setup** (`slide-in-left` in `globals.css`): a short task that belongs to one character happens on its stage,
+  not over it. The character springs aside to the right (a beat), and a `card` jelly panel slides in from the left
+  over `slow` with `emphasised` easing (a fade with reduced motion). One question per step; picking the last answer
+  starts the call, and the character springs back to the centre. Sterling's interview setup is the first use.
 - Icons: one outline set (Lucide), 1.5 px stroke, 20/24 px; decorative icons `aria-hidden`.
 - **The jelly material** (`.jelly` in `globals.css`): a top-to-bottom fill (`fill-light` → `fill` → `fill-deep`), a
   2 px `rim`, a white highlight streak with a dot near the top, an inner shade at the bottom and a soft drop in the

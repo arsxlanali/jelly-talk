@@ -235,6 +235,50 @@
   }
 }
 
+/*
+ * A panel arriving from the left while the character steps aside to the right (DESIGN.md §4, the stage setup):
+ * Sterling's interview setup. Reduced motion fades it in instead.
+ */
+@keyframes slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-48px);
+  }
+}
+
+/* One step of a setup replacing the last: from the right going forward, from the left going back. */
+@keyframes step-forward {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes step-back {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@utility step-forward {
+  animation: step-forward var(--duration-base) var(--ease-standard) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation-name: fade-in;
+  }
+}
+@utility step-back {
+  animation: step-back var(--duration-base) var(--ease-standard) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation-name: fade-in;
+  }
+}
+
+@utility slide-in-left {
+  animation: slide-in-left var(--duration-slow) var(--ease-emphasised) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation-name: fade-in;
+  }
+}
+
 @layer base {
   html {
     color-scheme: light;
