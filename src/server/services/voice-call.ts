@@ -1,12 +1,18 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { FREE_CALL_SECONDS, FREE_SECONDS_PER_DAY } from "@/features/billing/plans";
-import type { CharacterId } from "@/features/characters/cast";
+import {
+  FREE_CALL_SECONDS,
+  FREE_SECONDS_PER_DAY,
+  PLUS_CALL_SECONDS,
+  PLUS_SECONDS_PER_DAY,
+} from "@/features/billing/plans";
+import { cast, type CharacterId } from "@/features/characters/cast";
 import type { VoiceSessionGrant } from "@/features/voice/provider";
 import { guardEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { createSession } from "@/server/db/sessions";
 import { releaseVoiceCall, reserveVoiceCall, type Refusal } from "@/server/db/usage";
+import type { Plan } from "./entitlements";
 import { mintVoiceToken } from "./voice-session";
 
 /**
@@ -15,10 +21,22 @@ import { mintVoiceToken } from "./voice-session";
  * daily ceiling a real ceiling.
  */
 export const WORST_USD_PER_MINUTE = 0.1;
-/** Call starts a day from one IP: enough for a household or a classroom pair, not for a script making new users. */
+/** Free call starts a day from one IP: enough for a household or a classroom pair, not for a script making new users. */
 export const IP_CALLS_PER_DAY = 5;
+/** A paying user is already capped by their own minutes; the IP limit only has to stop a runaway client. */
+export const PLUS_IP_CALLS_PER_DAY = 40;
 /** Less time than this left today is not worth a call: refuse instead of a call that ends as it starts. */
 export const MIN_CALL_SECONDS = 30;
+
+/** What each plan may use: one short call a day on Free; longer calls and half an hour a day on Plus. */
+export const planLimits: Record<Plan, { callSeconds: number; secondsPerDay: number; ipCalls: number }> = {
+  free: { callSeconds: FREE_CALL_SECONDS, secondsPerDay: FREE_SECONDS_PER_DAY, ipCalls: IP_CALLS_PER_DAY },
+  plus: {
+    callSeconds: PLUS_CALL_SECONDS,
+    secondsPerDay: PLUS_SECONDS_PER_DAY,
+    ipCalls: PLUS_IP_CALLS_PER_DAY,
+  },
+};
 
 /** The visitor's address, as Vercel sets it: it overwrites any X-Forwarded-For the client sends. */
 export function clientIp(headers: Headers): string {
@@ -32,9 +50,9 @@ export function hashIp(ip: string, salt: string, now: Date): string {
 }
 
 export type CallStart =
-  { ok: true; grant: VoiceSessionGrant } | { ok: false; reason: Refusal | "unavailable" };
+  { ok: true; grant: VoiceSessionGrant } | { ok: false; reason: Refusal | "unavailable" | "not_entitled" };
 
-type Caller = { character: CharacterId; userId: string; ip: string; requestId: string };
+type Caller = { character: CharacterId; userId: string; plan: Plan; ip: string; requestId: string };
 
 export const callDeps = {
   reserve: reserveVoiceCall,
@@ -50,17 +68,22 @@ export const callDeps = {
  * never gets a token. The call is recorded as a session, whose id the browser uses to ask for feedback afterwards.
  */
 export async function startVoiceCall(
-  { character, userId, ip, requestId }: Caller,
+  { character, userId, plan, ip, requestId }: Caller,
   deps = callDeps,
   now = new Date(),
 ): Promise<CallStart> {
+  if (cast[character].tier === "plus" && plan !== "plus") {
+    logger.info("voice_call_refused", { requestId, character, reason: "not_entitled" });
+    return { ok: false, reason: "not_entitled" };
+  }
+  const limits = planLimits[plan];
   const env = guardEnv();
   const ipHash = hashIp(ip, env.IP_HASH_SALT, now);
   const reservation = await deps.reserve(userId, ipHash, {
-    wantSeconds: FREE_CALL_SECONDS,
+    wantSeconds: limits.callSeconds,
     minSeconds: MIN_CALL_SECONDS,
-    userCapSeconds: FREE_SECONDS_PER_DAY,
-    ipCapCalls: IP_CALLS_PER_DAY,
+    userCapSeconds: limits.secondsPerDay,
+    ipCapCalls: limits.ipCalls,
     usdPerSecond: WORST_USD_PER_MINUTE / 60,
     ceilingUsd: env.SPEND_CEILING_USD_DAILY,
   });

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { logger } from "@/lib/logger";
+import { planOf } from "@/server/services/entitlements";
 import { getCallResult } from "@/server/services/call-feedback";
 import { signedInVisitor } from "@/server/services/visitor";
 
@@ -15,7 +16,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/sessions/[i
   const visitor = await signedInVisitor();
   if (!visitor.ok) return json({ error: "not_found" }, 404);
 
-  const lookup = await getCallResult(id.data, visitor.userId);
+  const lookup = await getCallResult(id.data, visitor.userId, (await planOf(visitor.userId)) === "plus");
   if (lookup.ok) return json(lookup.result, 200);
   if (lookup.reason === "unavailable") logger.error("call_result_failed", { requestId });
   return json({ error: lookup.reason }, lookup.reason === "not_found" ? 404 : 503);

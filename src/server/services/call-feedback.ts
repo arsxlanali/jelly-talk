@@ -44,17 +44,24 @@ export const feedbackDeps = {
   addSpend,
 };
 
-type Finish = { sessionId: string; userId: string; transcript: readonly TranscriptLine[]; requestId: string };
+type Finish = {
+  sessionId: string;
+  userId: string;
+  transcript: readonly TranscriptLine[];
+  requestId: string;
+  /** Plus: the full report comes back too. */
+  fullReport: boolean;
+};
 
 /**
  * The owner's call result, or why there is none. `fullReport` is false for free visitors, so the report stays on the
- * server; Plus (with the checkout) passes true.
+ * server; Plus passes true.
  */
 export async function getCallResult(
   sessionId: string,
   userId: string,
+  fullReport: boolean,
   deps = feedbackDeps,
-  fullReport = false,
 ): Promise<ResultLookup> {
   const read = await deps.read(sessionId, userId);
   if (!read.ok) return { ok: false, reason: "unavailable" };
@@ -66,20 +73,23 @@ export async function getCallResult(
  * already written (or out of attempts) just returns what is stored. The model's cost is logged and added to today's
  * spend, which the voice guard's ceiling reads.
  */
-export async function finishCall({ sessionId, userId, transcript, requestId }: Finish, deps = feedbackDeps) {
+export async function finishCall(
+  { sessionId, userId, transcript, requestId, fullReport }: Finish,
+  deps = feedbackDeps,
+) {
   const claim = await deps.claim(sessionId, userId, transcript);
   if (!claim.ok) {
     if (claim.reason === "database_unavailable") {
       logger.error("feedback_claim_failed", { requestId, cause: claim.cause });
       return { ok: false, reason: "unavailable" } satisfies ResultLookup;
     }
-    return getCallResult(sessionId, userId, deps);
+    return getCallResult(sessionId, userId, fullReport, deps);
   }
 
   if (learnerWordCount(claim.transcript) < MIN_LEARNER_WORDS) {
     await deps.save(sessionId, { status: "too_short" });
     logger.info("feedback_skipped", { requestId, reason: "too_short" });
-    return getCallResult(sessionId, userId, deps);
+    return getCallResult(sessionId, userId, fullReport, deps);
   }
 
   const character = castIdSchema.safeParse(claim.characterId);
@@ -109,5 +119,5 @@ export async function finishCall({ sessionId, userId, transcript, requestId }: F
   } else {
     logger.error("feedback_failed", { requestId, model: FEEDBACK_MODEL, ms: run.ms, cause: run.cause });
   }
-  return getCallResult(sessionId, userId, deps);
+  return getCallResult(sessionId, userId, fullReport, deps);
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Offer } from "@/components/ui/offer";
+import { usePlan } from "@/features/billing/hooks/use-plan";
 import { TRIAL_DAYS } from "@/features/billing/plans";
 import {
   cast,
@@ -154,6 +155,9 @@ function useArrowKeys(step: (by: number) => void, enabled: boolean) {
   }, [step, enabled]);
 }
 
+/** Nobody locked: a Plus visitor. One array, so the stage sees the same value every render. */
+const noneLocked: readonly CastId[] = [];
+
 /**
  * The talk screen is a character select: the whole cast on the picked friend's wall, the picked one big in the
  * middle with drops orbiting it. Pip can be called; a Plus friend shows what Plus gives. In a call the others leave:
@@ -161,6 +165,7 @@ function useArrowKeys(step: (by: number) => void, enabled: boolean) {
  */
 export function TalkStage({ initial }: { initial: CastId }) {
   const { picked, pick, step, explored } = usePicked(initial);
+  const plus = usePlan().plan === "plus";
   const callable = characterIdSchema.safeParse(picked);
   const caller: CharacterId = callable.success ? callable.data : "pip";
   const call = useLiveCall(caller);
@@ -185,7 +190,7 @@ export function TalkStage({ initial }: { initial: CastId }) {
       <JellyStage
         beat={busy ? callBeat(caller) : pickedBeat(picked)}
         spotlight={picked}
-        locked={lockedIds}
+        locked={plus ? noneLocked : lockedIds}
         onSelect={busy ? undefined : pick}
         voice={{
           mood,
@@ -214,12 +219,8 @@ export function TalkStage({ initial }: { initial: CastId }) {
       ) : (
         <>
           <TalkNav name={name} soundOn={touch.soundOn} onSound={touch.toggleSound} />
-          <SelectBody picked={picked} onStep={step} hint={!explored}>
-            {callable.success ? (
-              <CallBody call={call} caller={caller} finish={finish} />
-            ) : (
-              <UnlockOffer id={picked} />
-            )}
+          <SelectBody picked={picked} onStep={step} hint={!explored} plus={plus}>
+            <FriendBody picked={picked} plus={plus} call={call} finish={finish} />
           </SelectBody>
         </>
       )}
@@ -333,14 +334,15 @@ function SelectBody({ children, ...picker }: PickerProps & { children: ReactNode
   );
 }
 
-type PickerProps = { picked: CastId; onStep: (by: number) => void; hint: boolean };
+type PickerProps = { picked: CastId; onStep: (by: number) => void; hint: boolean; plus: boolean };
 
 /**
  * The picked friend's name plate between two arrows: who it is, what it practises, and a padlock if it comes with
  * Plus. Until the first pick it also says that tapping a friend picks it.
  */
-function Picker({ picked, onStep, hint }: PickerProps) {
+function Picker({ picked, onStep, hint, plus }: PickerProps) {
   const { name, mode, tier } = cast[picked];
+  const locked = tier === "plus" && !plus;
   return (
     <div className="flex w-full max-w-md items-center justify-between gap-3">
       <Button kind="quiet" size="icon" aria-label="Previous character" onClick={() => onStep(-1)}>
@@ -349,7 +351,7 @@ function Picker({ picked, onStep, hint }: PickerProps) {
       <div className="flex flex-col items-center text-center" aria-live="polite">
         <div className="flex items-center gap-2">
           <h1 className="font-display text-4xl font-semibold md:text-5xl">{name}</h1>
-          {tier === "plus" && (
+          {locked && (
             <span className="grid size-8 place-items-center rounded-full bg-world-ink text-world-card">
               <LockGlyph />
               <span className="sr-only">Locked: comes with Plus</span>
@@ -404,7 +406,7 @@ function UnlockOffer({ id }: { id: CastId }) {
         </p>
       }
       action={
-        <Link href="/#start" className={buttonClass({ size: "lg" })}>
+        <Link href="/plus?from=locked" className={buttonClass({ size: "lg" })}>
           <LockGlyph className="size-5" />
           Unlock {name}
         </Link>
@@ -414,18 +416,51 @@ function UnlockOffer({ id }: { id: CastId }) {
   );
 }
 
+/** A Plus friend who can't take calls yet: honest about it, and back to someone who can. */
+function ComingSoon({ id }: { id: CastId }) {
+  return (
+    <Offer
+      card={
+        <p>
+          {cast[id].name} is still learning their lines.{" "}
+          <span className="text-world-muted">They’ll be ready for calls very soon.</span>
+        </p>
+      }
+      action={
+        <Link href="/talk/pip" className={buttonClass({ size: "lg" })}>
+          Talk to Pip
+        </Link>
+      }
+    />
+  );
+}
+
+type FriendProps = Omit<BodyProps, "caller"> & { picked: CastId };
+
+/** Under the picked friend: their call if they take calls, otherwise the way to Plus, or a note that they're coming. */
+function FriendBody({ picked, plus, call, finish }: FriendProps) {
+  const callable = characterIdSchema.safeParse(picked);
+  if (callable.success) return <CallBody call={call} caller={callable.data} finish={finish} plus={plus} />;
+  return plus ? <ComingSoon id={picked} /> : <UnlockOffer id={picked} />;
+}
+
 /** Failures before the call started belong with the start button; the rest end a call. */
 const isStartFailure = (failure: LiveCall["failure"]) =>
   failure !== undefined && failure !== "lost" && failure !== "expired";
 
-type BodyProps = { call: LiveCall; caller: CharacterId; finish: ReturnType<typeof useFinishCall> };
+type BodyProps = {
+  call: LiveCall;
+  caller: CharacterId;
+  finish: ReturnType<typeof useFinishCall>;
+  plus: boolean;
+};
 
 /** What sits under the character outside a call: the ask before it, the handoff to the result screen after it. */
-function CallBody({ call, caller, finish }: BodyProps) {
+function CallBody({ call, caller, finish, plus }: BodyProps) {
   const { name, invite } = cast[caller];
   const start = () => void call.start();
   if (call.failure === "cap_reached" || call.failure === "ip_limited")
-    return <DailyCapOffer name={name} failure={call.failure} />;
+    return <DailyCapOffer name={name} failure={call.failure} plus={plus} />;
   if (call.status === "ended" || (call.status === "failed" && !isStartFailure(call.failure)))
     return (
       <CallEnded
