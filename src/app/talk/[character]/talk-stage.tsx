@@ -21,7 +21,12 @@ import { useTouchAnswers } from "@/features/jelly/hooks/use-touch-answers";
 import type { Beat } from "@/features/jelly/stage/director";
 import { CallBubble, useCallMoment } from "@/features/voice/components/call-bubble";
 import { CallDock } from "@/features/voice/components/call-dock";
-import { CallEnded, MicPrimer, TranscriptPanel } from "@/features/voice/components/call-panels";
+import {
+  CallEnded,
+  DailyCapOffer,
+  MicPrimer,
+  TranscriptPanel,
+} from "@/features/voice/components/call-panels";
 import { SoundIcon, SoundOffIcon } from "@/features/voice/components/icons";
 import { useLiveCall, type LiveCall } from "@/features/voice/hooks/use-live-call";
 
@@ -411,6 +416,8 @@ const isStartFailure = (failure: LiveCall["failure"]) =>
 function CallBody({ call, caller }: { call: LiveCall; caller: CharacterId }) {
   const { name, invite } = cast[caller];
   const start = () => void call.start();
+  if (call.failure === "cap_reached" || call.failure === "ip_limited")
+    return <DailyCapOffer name={name} failure={call.failure} />;
   if (call.status === "ended" || (call.status === "failed" && !isStartFailure(call.failure)))
     return <CallEnded name={name} failure={call.failure} onAgain={start} />;
   return (

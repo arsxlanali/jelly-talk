@@ -52,7 +52,8 @@ Until then, the gate is at the deployment, not in the UI:
   domains, which is why Production stays off. Testers open a preview logged in to Vercel, or through a Shareable
   Link (Hobby allows one, and it can be revoked). Source: vercel.com/docs/deployment-protection, checked 2026-12-19.
 - The real guards (anonymous session, per-user daily cap, per-IP limit, global spend ceiling) replace this before
-  the production URL is shared.
+  the production URL is shared. **Done in ADR 0009**: with its migration applied and its env set, Production can
+  turn `VOICE_ENABLED` on; the switch stays as a kill switch.
 
 ## Open checks (first real call, then update this ADR)
 

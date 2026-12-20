@@ -41,7 +41,11 @@ export const voiceSwitchSchema = z.object({
 });
 
 export const supabaseEnvSchema = z.object({
-  NEXT_PUBLIC_SUPABASE_URL: z.url(),
+  // The bare project URL. The dashboard also shows ".../rest/v1/", which makes every auth call fail with
+  // "Invalid path specified in request URL".
+  NEXT_PUBLIC_SUPABASE_URL: z.url().refine((url) => new URL(url).pathname === "/", {
+    message: "must be the bare project URL, like https://<ref>.supabase.co, without /rest/v1",
+  }),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
 });
@@ -55,6 +59,8 @@ export const stripeEnvSchema = z.object({
 
 export const guardEnvSchema = z.object({
   SPEND_CEILING_USD_DAILY: z.coerce.number().positive(),
+  /** Salts the daily hash of a visitor's IP, so stored hashes can't be matched back to addresses. */
+  IP_HASH_SALT: z.string().min(16),
 });
 
 export const voiceEnv = createEnv("voice", voiceEnvSchema);

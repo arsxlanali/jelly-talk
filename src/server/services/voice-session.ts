@@ -1,14 +1,11 @@
 import "server-only";
 import { type CreateAuthTokenConfig, GoogleGenAI, Modality } from "@google/genai";
-import { FREE_CALL_SECONDS } from "@/features/billing/plans";
 import type { CharacterId } from "@/features/characters/cast";
 import { characterPrompts, characterVoices } from "./character-prompts";
 import { LIVE_API_VERSION, LIVE_MODEL } from "./live-model";
 import { voiceEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
-/** Free-tier call length, from the plans (the single source); the token expiry is the server-side backstop. */
-export const MAX_CALL_SECONDS = FREE_CALL_SECONDS;
 /** Time allowed between minting the token and opening the socket. */
 const CONNECT_WINDOW_SECONDS = 60;
 /** Grace after the cap so the final turn and transcript can finish arriving. */
@@ -25,11 +22,11 @@ const secondsFrom = (now: Date, seconds: number) => new Date(now.getTime() + sec
  * Token config. Everything set under liveConnectConstraints.config is locked for sessions using the token,
  * so a client cannot swap the model, the character's instructions and voice, or the modality to run its own workload on our bill.
  */
-export function buildTokenConfig(character: CharacterId, now: Date): CreateAuthTokenConfig {
+export function buildTokenConfig(character: CharacterId, seconds: number, now: Date): CreateAuthTokenConfig {
   return {
     uses: 1,
     newSessionExpireTime: secondsFrom(now, CONNECT_WINDOW_SECONDS),
-    expireTime: secondsFrom(now, MAX_CALL_SECONDS + EXPIRY_GRACE_SECONDS),
+    expireTime: secondsFrom(now, seconds + EXPIRY_GRACE_SECONDS),
     liveConnectConstraints: {
       model: LIVE_MODEL,
       config: {
@@ -51,12 +48,14 @@ const gemini = () =>
     httpOptions: { apiVersion: LIVE_API_VERSION },
   }));
 
+/** Mints a token for one call of `seconds` (already reserved by the voice guard), expiring shortly after it. */
 export async function mintVoiceToken(
   character: CharacterId,
-  context: { requestId: string },
+  context: { requestId: string; seconds: number },
   now = new Date(),
 ): Promise<VoiceSession> {
-  const config = buildTokenConfig(character, now);
+  const { seconds } = context;
+  const config = buildTokenConfig(character, seconds, now);
   const started = performance.now();
   try {
     const token = await gemini().authTokens.create({ config });
@@ -65,7 +64,7 @@ export async function mintVoiceToken(
       requestId: context.requestId,
       character,
       model: LIVE_MODEL,
-      maxSeconds: MAX_CALL_SECONDS,
+      maxSeconds: seconds,
       ms: Math.round(performance.now() - started),
     });
     return {
@@ -73,7 +72,7 @@ export async function mintVoiceToken(
       token: token.name,
       model: LIVE_MODEL,
       apiVersion: LIVE_API_VERSION,
-      maxSeconds: MAX_CALL_SECONDS,
+      maxSeconds: seconds,
       expiresAt: config.expireTime ?? "",
     };
   } catch (error) {

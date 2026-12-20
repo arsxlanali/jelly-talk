@@ -73,6 +73,19 @@ test.describe("with a working microphone", () => {
     await expect(page.getByRole("alert").filter({ hasText: "aren't switched on" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   });
+
+  test("today's free call used: no retry that would fail again, but the way to Plus", async ({ page }) => {
+    await page.route("**/api/voice/session", (route) =>
+      route.fulfill({ status: 429, json: { error: "cap_reached" } }),
+    );
+
+    await page.goto("/talk/pip");
+    await page.getByRole("button", { name: "Talk to Pip" }).click();
+
+    await expect(page.getByRole("alert").filter({ hasText: "today's free call used" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "See Plus" })).toHaveAttribute("href", "/#start");
+  });
 });
 
 /** One second of a quiet 220 Hz tone as 24 kHz PCM16, base64: enough for the player, captions and mouth to run. */

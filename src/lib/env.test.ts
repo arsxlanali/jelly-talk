@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { guardEnvSchema, parseEnv, stripeEnvSchema, voiceEnvSchema, voiceSwitchSchema } from "./env";
+import {
+  guardEnvSchema,
+  parseEnv,
+  stripeEnvSchema,
+  supabaseEnvSchema,
+  voiceEnvSchema,
+  voiceSwitchSchema,
+} from "./env";
 
 const stripe = {
   STRIPE_SECRET_KEY: "sk_test_123",
@@ -15,9 +22,30 @@ describe("parseEnv", () => {
   });
 
   it("coerces numbers", () => {
-    expect(parseEnv("guard", guardEnvSchema, { SPEND_CEILING_USD_DAILY: "5" }).SPEND_CEILING_USD_DAILY).toBe(
-      5,
+    const guard = parseEnv("guard", guardEnvSchema, {
+      SPEND_CEILING_USD_DAILY: "5",
+      IP_HASH_SALT: "a-salt-of-enough-length",
+    });
+    expect(guard.SPEND_CEILING_USD_DAILY).toBe(5);
+  });
+
+  it("takes the bare Supabase URL and refuses the /rest/v1 one the dashboard also shows", () => {
+    const keys = {
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "sb_publishable_x",
+      SUPABASE_SERVICE_ROLE_KEY: "sb_secret_x",
+    };
+    const bare = { ...keys, NEXT_PUBLIC_SUPABASE_URL: "https://abcd.supabase.co" };
+    expect(parseEnv("Supabase", supabaseEnvSchema, bare).NEXT_PUBLIC_SUPABASE_URL).toBe(
+      "https://abcd.supabase.co",
     );
+    const rest = { ...keys, NEXT_PUBLIC_SUPABASE_URL: "https://abcd.supabase.co/rest/v1/" };
+    expect(() => parseEnv("Supabase", supabaseEnvSchema, rest)).toThrow(/NEXT_PUBLIC_SUPABASE_URL/);
+  });
+
+  it("refuses a short IP salt, which would make the stored hashes guessable", () => {
+    expect(() =>
+      parseEnv("guard", guardEnvSchema, { SPEND_CEILING_USD_DAILY: "5", IP_HASH_SALT: "short" }),
+    ).toThrow(/IP_HASH_SALT/);
   });
 
   it("names the group and every missing variable in one error", () => {
