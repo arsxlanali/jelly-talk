@@ -10,6 +10,9 @@ export type Pose = {
   tilt: number;
   lean: number;
   yaw: number;
+  /** Where the whole body has slid to (dragged, knocked by a hit), in body units. */
+  shiftX: number;
+  shiftY: number;
   /** Lift off the floor. */
   bounce: number;
   wobbleAmount: number;
@@ -41,4 +44,17 @@ export type Pose = {
   /** −1 frown, 0 flat, 1 big smile. */
   smile: number;
   blush: number;
+  /** Brows (and the upper lids that follow them): raised (+) or lowered (−); inner ends up (+, sad) or down (−,
+   * cross); sly lifts the right brow and lowers the left. */
+  browRaise: number;
+  browSlant: number;
+  browSly: number;
+  /**
+   * Ears, in radians out from straight up: the base half of each ear, and its tip (also absolute, so it can lag
+   * behind the base and flop). About 0.55 and 1.05 at rest; π/2 is straight out to the side.
+   */
+  earLeft: number;
+  earRight: number;
+  earTipLeft: number;
+  earTipRight: number;
 };

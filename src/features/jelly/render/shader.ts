@@ -33,6 +33,7 @@ uniform float uDensity;              // how strongly the jelly absorbs light
 uniform vec4 uFace;                  // eye spacing, eye y, eye half-width, eye half-height
 uniform vec3 uFaceExtra;             // eye depth (z), mouth y, mouth half-width
 uniform mat3 uToBody;                // undoes tilt, lean and turn
+uniform vec2 uShift;                 // the whole body slid sideways or up (drag, knock)
 uniform vec4 uSquash;                // squash x, squash y, bounce, -
 uniform vec4 uMotion;                // wobble amount, wobble phase, -, -
 uniform vec4 uDent;                  // x, y, radius, depth
@@ -40,6 +41,9 @@ uniform vec4 uPull;                  // grab x, grab y, pull x, pull y
 uniform vec4 uDroplet;               // a piece pulled off: world centre, radius (0 = none)
 uniform vec4 uEyes;                  // open, look x, look y, happy
 uniform vec4 uExpression;            // mouth open, smile, blush, -
+uniform vec3 uBrow;                  // raise, slant (+ worried, - cross), sly
+uniform vec4 uEars;                  // left base, right base, left tip, right tip: radians out from straight up
+uniform vec4 uEarShape;              // right ear's root x, y; length (0 = no ears); widest radius
 
 const float VIEW = ${VIEW_HALF.toFixed(3)};
 const float CAMERA = ${CAMERA_Z.toFixed(1)};
@@ -83,6 +87,7 @@ float sdPart(int i, vec3 p) {
 // A world point in the body's own space: undo the hop, turn and squash about the floor, then the wobble, the poke
 // dent and the pull of a drag. Shape and face both live here, so the face squashes, turns and stretches with the jelly.
 vec3 toBody(vec3 p) {
+  p.xy -= uShift;
   p.y -= uSquash.z + uFloor;
   p = uToBody * p;
   p.xz /= uSquash.x;
@@ -97,13 +102,38 @@ vec3 toBody(vec3 p) {
   return p;
 }
 
+// One tapered segment from a point along a unit direction for a length, its radius going from r0 to r1.
+float sdSegment(vec3 p, vec3 from, vec3 dir, float len, float r0, float r1) {
+  vec3 rel = p - from;
+  float h = clamp(dot(rel, dir) / len, 0.0, 1.0);
+  return length(rel - dir * h * len) - mix(r0, r1, h);
+}
+
+// One floppy ear: a base half and a tip half, each at its own angle out from straight up, joined softly. Flattened
+// front to back, so it reads as a soft leaf, not a tube; the distance is scaled back to stay safe to march.
+float sdEar(vec3 q, float side, float base, float tip) {
+  const float FLAT = 1.8;
+  vec3 p = q - vec3(side * uEarShape.x, uEarShape.y, 0.0);
+  p.z *= FLAT;
+  float piece = uEarShape.z * 0.5, r = uEarShape.w;
+  vec3 d1 = vec3(side * sin(base), cos(base), 0.0);
+  vec3 d2 = vec3(side * sin(tip), cos(tip), 0.0);
+  // A leaf, not a horn: narrow at the root, widest at the bend, ending in a round lobe instead of a point.
+  float lower = sdSegment(p, vec3(0.0), d1, piece, r * 0.6, r);
+  float upper = sdSegment(p, d1 * piece, d2, piece, r, r * 0.9);
+  return smin(lower, upper, 0.05) / FLAT;
+}
+
 float sdShape(vec3 q) {
   float d = sdPart(0, q);
   for (int i = 1; i < 4; i++) {
     if (i >= uPartCount) break;
     d = smin(d, sdPart(i, q), uPartAt[i].w);
   }
-  return d;
+  if (uEarShape.z <= 0.0) return d;
+  // Blended in, not stuck on: the ears are the same jelly, grown out of the head.
+  d = smin(d, sdEar(q, -1.0, uEars.x, uEars.z), 0.1);
+  return smin(d, sdEar(q, 1.0, uEars.y, uEars.w), 0.1);
 }
 
 // The jelly alone (no eyes), in world units. Squash and warps stretch space, so the distance is scaled down to keep
@@ -123,7 +153,11 @@ float sdEyes(vec3 p) {
     float side = i == 0 ? -1.0 : 1.0;
     float y = uFace.y + uEyes.z * 0.035 + uFace.w * 0.3 * uEyes.w;
     vec3 centre = vec3(side * uFace.x + uEyes.y * 0.05, y, uFaceExtra.x);
-    d = min(d, sdEllipsoid(q - centre, radius));
+    vec3 e = q - centre;
+    // The upper lid follows the brow: a frown lowers it into a glare, a worried brow droops its outer corner.
+    float raise = uBrow.x + uBrow.z * side * 0.5;
+    float lid = radius.y * (1.0 - clamp(-raise, 0.0, 1.0) * 0.85) - uBrow.y * side * e.x * 0.9;
+    d = min(d, max(sdEllipsoid(e, radius), e.y - lid));
   }
   return d * 0.75;
 }
@@ -166,6 +200,20 @@ vec3 studio(vec3 d) {
   return col;
 }
 
+// One painted brow: a short arched stroke with tapered ends, raised, slanted and made sly by uBrow.
+float brow(vec2 uv, float side, float pixel) {
+  float raise = uBrow.x + uBrow.z * side * 0.5;
+  vec2 centre = vec2(side * (uFace.x + uFace.z * 0.15), uFace.y + uFace.w * (1.9 + 0.75 * raise));
+  vec2 dir = normalize(vec2(1.0, -uBrow.y * side * 0.55));
+  vec2 rel = uv - centre;
+  float len = uFace.z * 1.15;
+  float t = clamp(dot(rel, dir), -len, len);
+  float along = t / len;
+  vec2 near = dir * t + vec2(0.0, (1.0 - along * along) * uFace.z * 0.25);
+  float d = length(rel - near) - uFace.z * 0.2 * (1.0 - 0.45 * along * along);
+  return 1.0 - smoothstep(-pixel, pixel, d);
+}
+
 // Paint on the jelly's skin: cheeks and the mouth (a smile arc that opens into an oval, or a D when laughing).
 vec4 paint(vec3 q, vec3 bodyNormal, float pixel) {
   float facing = smoothstep(0.1, 0.4, bodyNormal.z);
@@ -176,6 +224,10 @@ vec4 paint(vec3 q, vec3 bodyNormal, float pixel) {
     vec2 cheek = vec2(side * (uFace.x + uFace.z * 1.6), uFace.y - uFace.w * 1.3);
     float blush = 1.0 - smoothstep(0.0, uFace.z * 1.5, length((uv - cheek) / vec2(1.3, 1.0)));
     ink = mix(ink, vec4(uBlush, 1.0), blush * uExpression.z * 0.55);
+  }
+  for (int i = 0; i < 2; i++) {
+    float side = i == 0 ? -1.0 : 1.0;
+    ink = mix(ink, vec4(uInk, 1.0), brow(uv, side, pixel));
   }
   vec2 m = uv - vec2(0.0, uFaceExtra.y);
   float w = uFaceExtra.z, open = uExpression.x, smile = uExpression.y;
@@ -202,9 +254,10 @@ vec2 throughJelly(vec3 p, vec3 dir, out vec3 exitPoint) {
     float d = sdJelly(at);
     if (d > 0.0) break;
     vec3 q = toBody(at);
+    // Solid little spheres of air, bright in the middle (hollow rings read as circles drawn on the jelly).
     for (int b = 0; b < ${MAX_BUBBLES}; b++) {
-      float s = length(q - uBubbles[b].xyz) - uBubbles[b].w;
-      bubble = max(bubble, 1.0 - smoothstep(0.0, 0.018, abs(s)));
+      float s = length(q - uBubbles[b].xyz) / uBubbles[b].w;
+      bubble = max(bubble, 1.0 - smoothstep(0.3, 1.0, s));
     }
     t += max(-d, 0.02);
   }
@@ -226,26 +279,42 @@ vec3 shadeJelly(vec3 p, vec3 rd, float pixel) {
 
   // Beer–Lambert: each colour fades by how much jelly it crossed; thick middles go deep, thin edges stay light.
   vec3 absorption = -log(max(uBase, vec3(0.02))) * uDensity;
-  vec3 transmitted = studio(outward) * exp(-absorption * inside.x);
+  // Thin parts (ears, feet, edges) would let almost all light through and go pale; real jelly keeps its colour
+  // there, so every path counts as at least a little thick.
+  vec3 transmitted = studio(outward) * exp(-absorption * max(inside.x, 0.4));
   // A little milkiness: light scattered inside, lit from above, so the body keeps its colour from every angle.
   float lit = clamp(dot(n, normalize(vec3(-0.4, 0.9, 0.5))) * 0.5 + 0.5, 0.0, 1.0);
-  vec3 jelly = mix(transmitted, uBase * (0.55 + 0.6 * lit), 0.28);
-  jelly += vec3(1.0) * inside.y * 0.18;
+  vec3 jelly = mix(transmitted, uBase * (0.55 + 0.6 * lit), 0.12);
+  // Light gathers in the bottom of a jelly and glows there, brighter and more saturated than the top.
+  float pool = 1.0 - smoothstep(0.0, 0.6, toBody(p).y - uFloor);
+  jelly = mix(jelly, uBase * 1.25, pool * 0.35);
+  jelly += vec3(1.0) * inside.y * 0.3;
 
   vec4 skin = paint(toBody(p), uToBody * n, pixel);
   jelly = mix(jelly, skin.rgb, skin.a);
-  return mix(jelly, studio(reflect(rd, n)), fresnel);
+  jelly = mix(jelly, studio(reflect(rd, n)), fresnel);
+  // Hard white glints from the key light, even where the jelly faces you: wet things have them, plastic doesn't.
+  vec3 glint = reflect(rd, n);
+  float key = pow(max(dot(glint, normalize(vec3(-0.5, 0.62, 0.6))), 0.0), 160.0);
+  float fill = pow(max(dot(glint, normalize(vec3(0.75, 0.3, 0.55))), 0.0), 90.0);
+  return jelly + vec3(1.0) * (key * 2.2 + fill * 0.8);
 }
 
 vec3 shadeEye(vec3 p, vec3 rd) {
   vec3 n = eyeNormal(p);
   float fresnel = mix(0.08, 1.0, pow(1.0 - clamp(dot(n, -rd), 0.0, 1.0), 4.0));
-  return mix(uInk * 0.55, studio(reflect(rd, n)), clamp(fresnel + 0.12, 0.0, 1.0));
+  vec3 eye = mix(uInk * 0.4, studio(reflect(rd, n)), clamp(fresnel + 0.08, 0.0, 1.0));
+  // Catchlights: a big soft one up and to the side, a small one opposite. They make the eyes look wet and alive.
+  vec3 local = uToBody * n;
+  float big = smoothstep(0.9, 0.94, dot(local, normalize(vec3(-0.45, 0.55, 0.7))));
+  float small = smoothstep(0.965, 0.975, dot(local, normalize(vec3(0.5, -0.45, 0.75))));
+  return mix(eye, vec3(1.0), max(big, small * 0.85));
 }
 
 // Under the body: a soft shadow, with light focused through the jelly into a warm spot near its front (a caustic).
 vec4 floorUnder(vec2 world) {
   float lift = clamp(1.0 - uSquash.z * 2.5, 0.25, 1.0);
+  world.x -= uShift.x;
   float d = length((world - vec2(0.0, uFloor)) / vec2(0.6 * uSquash.x, 0.08));
   float shadow = (1.0 - smoothstep(0.2, 1.0, d)) * 0.26 * lift;
   vec2 fromSpot = (world - vec2(0.05, uFloor - 0.015)) / vec2(0.28, 0.045);
@@ -275,6 +344,14 @@ void main() {
       if (hit.x < closest) { closest = hit.x; closestT = t; material = hit.y; }
       if (hit.x < 0.0005 * t || t > tEnd) break;
       t += hit.x;
+    }
+    // Settle every hit on the surface, then measure what is left. Edge alpha reads that distance, and the march's
+    // own leftover (up to 0.0005 t, different from pixel to pixel with the number of steps taken) made the body
+    // partly transparent in rings around the spot facing the camera. Near misses at the outline keep their own
+    // distance, so the edge stays antialiased.
+    if (closest < 0.01) {
+      for (int i = 0; i < 4; i++) closestT += map(ro + rd * closestT).x;
+      closest = min(closest, abs(map(ro + rd * closestT).x));
     }
     float pixel = pixelAngle * closestT;
     float alpha = 1.0 - smoothstep(0.0, pixel * 1.5, closest);

@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { cast, type CharacterId } from "@/features/characters/cast";
-import { JellyBrain } from "../brain/jelly-brain";
+import { JellyBrain, type TouchReaction } from "../brain/jelly-brain";
+import { useJellyTouch } from "../hooks/use-jelly-touch";
 import type { Mood } from "../brain/expressions";
 import type { CharacterLook } from "../look";
 import { screenToBody, startFrameLoop } from "../render/frame-loop";
@@ -18,8 +19,12 @@ type Props = {
   voiceLevel?: () => number;
   /** The user's microphone loudness (RMS 0–1), read every frame: listening, nodding, thinking. */
   userLevel?: () => number;
+  /** Called when a touch lands (poke, hit, stretch, pinch, tear), so the page can answer it. */
+  onReaction?: (reaction: TouchReaction) => void;
   className?: string;
 };
+
+const ignore = () => undefined;
 
 type Levels = { voice: () => number; user: () => number };
 
@@ -82,6 +87,7 @@ export function Jelly({
   inCall = false,
   voiceLevel = silent,
   userLevel = silent,
+  onReaction = ignore,
   className = "",
 }: Props) {
   const { look, name } = cast[character];
@@ -109,10 +115,7 @@ export function Jelly({
     brainRef.current?.setInCall(inCall);
   }, [inCall]);
 
-  const pointAt = (event: { clientX: number; clientY: number }) => {
-    const canvas = canvasRef.current;
-    return canvas ? screenToBody(canvas, event.clientX, event.clientY) : undefined;
-  };
+  const touch = useJellyTouch(brainRef, canvasRef, onReaction);
 
   return (
     <button
@@ -120,23 +123,12 @@ export function Jelly({
       aria-label={`Poke ${name}`}
       // touch-none: a drag on the jelly stretches it instead of scrolling the page.
       className={`relative block touch-none rounded-full ${className}`}
-      onPointerDown={(event) => {
-        const point = pointAt(event);
-        const brain = brainRef.current;
-        if (!point || !brain) return;
-        brain.poke(point);
-        // Hold on to the pointer so the stretch keeps following it outside the button.
-        if (brain.grab(point)) event.currentTarget.setPointerCapture(event.pointerId);
-      }}
-      onPointerMove={(event) => {
-        const point = pointAt(event);
-        if (point) brainRef.current?.pull(point);
-      }}
-      onPointerUp={() => brainRef.current?.release()}
-      onPointerCancel={() => brainRef.current?.release()}
+      {...touch}
       onClick={(event) => {
         // detail 0 means the keyboard pressed it: poke the middle of the body.
-        if (event.detail === 0) brainRef.current?.poke({ x: look.hitArea.x, y: look.hitArea.y });
+        if (event.detail !== 0) return;
+        const reaction = brainRef.current?.poke({ x: look.hitArea.x, y: look.hitArea.y });
+        if (reaction) onReaction(reaction);
       }}
     >
       <JellyPoster

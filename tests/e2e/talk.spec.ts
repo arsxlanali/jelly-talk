@@ -62,8 +62,11 @@ function toneChunk(): string {
 
 test.describe("a call, with the voice service mocked", () => {
   test.use({ permissions: ["microphone"] });
+  /** What the page sent to the mocked Gemini Live socket in this test. */
+  let sent: string[] = [];
 
   test.beforeEach(async ({ page }) => {
+    sent = [];
     await page.route("**/api/voice/session", (route) =>
       route.fulfill({
         json: {
@@ -79,6 +82,7 @@ test.describe("a call, with the voice service mocked", () => {
     await page.routeWebSocket(/generativelanguage/, (socket) => {
       socket.onMessage((message) => {
         const text = typeof message === "string" ? message : message.toString();
+        sent.push(text);
         if (text.includes('"setup"')) socket.send(JSON.stringify({ setupComplete: {} }));
         if (!text.includes('"clientContent"')) return;
         const chunks = ["Well, hello! I'm Pip, ", "and my notepad is ", "officially OPEN."];
@@ -127,6 +131,14 @@ test.describe("a call, with the voice service mocked", () => {
       "true",
     );
 
+    // A poke in a call goes to the model, which answers in its own voice; a second one straight after is held back.
+    const pip = page.getByRole("button", { name: "Poke Pip" });
+    await pip.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => sent.filter((text) => text.includes("poked you")).length).toBe(1);
+    await expect(page.locator(".pop-in")).toHaveCount(0);
+
     await page.keyboard.press("Escape");
     await expect(page.getByText("Pip is writing your 3 fixes…")).toBeVisible();
     await expect(page.getByRole("button", { name: "Talk again" })).toBeVisible();
@@ -147,12 +159,20 @@ test("Pip can be poked, dragged and pressed with the keyboard without any consol
   const pip = page.getByRole("button", { name: "Poke Pip" });
   await expect(pip).toBeVisible();
   await pip.click();
+  // Pip answers out loud and in a bubble; the bubble is also the live region screen readers hear.
+  await expect(page.getByText(/tickles|Boop/)).toBeVisible();
   const box = await pip.boundingBox();
   if (!box) throw new Error("Pip has no box");
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 1.2, box.y + box.height * 0.3, { steps: 8 });
   await page.mouse.up();
+  await expect(page.getByText(/taffy|Wheee|My bit/)).toBeVisible();
+  await page.getByRole("button", { name: "Pip's voice when you poke" }).click();
+  await expect(page.getByRole("button", { name: "Pip's voice when you poke" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
   await pip.focus();
   await page.keyboard.press("Enter");
 

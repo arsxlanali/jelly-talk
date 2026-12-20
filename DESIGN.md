@@ -91,6 +91,18 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   "brain" of springs. They breathe, blink, follow the pointer with their eyes, dent and wobble when poked, and change
   expression (happy, listening, thinking, surprised, encouraging). While talking, the mouth follows the voice level.
   A still poster of the same character shows before WebGL starts and wherever it can't run.
+- **Brows and ears carry the feeling** at phone size, where the mouth is a few pixels wide. Painted brows lift,
+  frown, worry or go sly, and the upper lids follow them (a frown is a glare, a worried brow droops the outer
+  corner). Pip is a squat gummy on stubby feet with two long floppy ears (same jelly, blended in). Each ear has a
+  firm base that follows the mood (straight up to listen, pinned flat when cross, hanging when sad) and a loose tip
+  that trails it and flops after every hop, hit and drag. Pip waves hello with an ear and twitches one on stressed
+  words.
+- **Sadness is part of the act.** After about 8 s with nobody talking in a call, Pip's ears droop, it looks at the
+  floor and sighs, then perks up every few seconds to nudge you; it also mopes for a moment when the time runs out.
+- **Touch has weight.** A tap pokes, a fast hit (or a quick slap on a phone) knocks the body away with an "ouch"
+  and a glare, a drag slides the whole body after the finger, two fingers squash it. Outside a call the character
+  answers in a speech bubble (`pop-in`: `duration-slow`, `ease-emphasised`, a fade under reduced motion) and a short
+  clip in its own call voice; in a call the live model answers out loud.
 - **Page changes:** the View Transitions API between talk and result where supported, otherwise an instant swap.
 - **Loading:** skeletons shaped like the content, with a gentle shimmer; Pip "thinking" while feedback generates.
 - **`prefers-reduced-motion`:** the jelly keeps blinking and changing expression but drops breathing, wobble and bounce; no button squish, shimmer or view transitions.

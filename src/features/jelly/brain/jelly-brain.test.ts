@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cast } from "@/features/characters/cast";
 import type { Pose } from "../pose";
+import { EARS_REST } from "./ears";
 import { JellyBrain } from "./jelly-brain";
 
 const look = cast.pip.look;
@@ -35,7 +36,7 @@ describe("JellyBrain", () => {
   it("dents, squashes and giggles when poked, then recovers", () => {
     const b = brain();
     run(b, 1);
-    expect(b.poke(centre)).toBe(true);
+    expect(b.poke(centre)).toBe("poke");
     const reaction = run(b, 0.25);
     expect(Math.max(...reaction.map((p) => p.dentDepth))).toBeGreaterThan(0.05);
     expect(Math.min(...reaction.map((p) => p.squashY))).toBeLessThan(0.97);
@@ -48,7 +49,7 @@ describe("JellyBrain", () => {
 
   it("ignores a poke that misses the body", () => {
     const b = brain();
-    expect(b.poke({ x: 1.1, y: 1.1 })).toBe(false);
+    expect(b.poke({ x: 1.1, y: 1.1 })).toBeUndefined();
     expect(last(run(b, 0.3)).dentDepth).toBe(0);
   });
 
@@ -144,6 +145,62 @@ describe("JellyBrain", () => {
     expect(last(run(b, 1.5)).yaw).toBeLessThan(-0.2);
   });
 
+  it("takes a fast poke as a hit: knocked sideways, eyes squeezed shut, then a glare", () => {
+    const b = brain();
+    run(b, 0.5);
+    expect(b.poke(centre, 1, { x: 1, y: 0 })).toBe("hit");
+    const hit = run(b, 0.3);
+    expect(Math.max(...hit.map((p) => p.shiftX))).toBeGreaterThan(0.08);
+    expect(Math.min(...hit.map((p) => p.eyeOpen))).toBeLessThan(0.15);
+    const glare = last(run(b, 0.6));
+    expect(glare.browRaise).toBeLessThan(-0.3);
+    expect(glare.browSlant).toBeLessThan(-0.5);
+    expect(glare.smile).toBeLessThan(0);
+    expect(Math.abs(last(run(b, 3)).shiftX)).toBeLessThan(0.02);
+  });
+
+  it("waves hello with one ear, then lets it rest", () => {
+    const b = brain();
+    const hello = run(b, 1).map((p) => p.earRight);
+    expect(Math.max(...hello) - Math.min(...hello)).toBeGreaterThan(0.5);
+    expect(last(run(b, 3)).earRight).toBeCloseTo(EARS_REST[1], 1);
+  });
+
+  it("flops its ears when hit, the tips swinging past their bases", () => {
+    const b = brain();
+    run(b, 3);
+    b.poke(centre, 1, { x: 1, y: 0 });
+    const hit = run(b, 0.5);
+    expect(Math.max(...hit.map((p) => p.earTipLeft - p.earLeft))).toBeGreaterThan(0.9);
+  });
+
+  it("reports a pester after many pokes in a row", () => {
+    const b = brain();
+    const reactions = [0, 1, 2, 3].map(() => {
+      run(b, 0.2);
+      return b.poke(centre);
+    });
+    expect(reactions).toEqual(["poke", "poke", "poke", "pester"]);
+  });
+
+  it("slides the whole body with a drag, lagging behind the grabbed spot", () => {
+    const b = brain();
+    b.grab(centre);
+    b.pull({ x: centre.x + 0.4, y: centre.y });
+    const pose = last(run(b, 0.6));
+    expect(pose.shiftX).toBeGreaterThan(0.05);
+    expect(pose.shiftX).toBeLessThan(pose.pullX);
+    expect(b.release()).toBe("stretch");
+  });
+
+  it("squashes under a pinch and pops back after, reporting the pinch", () => {
+    const b = brain();
+    b.pinch(0.6);
+    expect(last(run(b, 0.4)).squashY).toBeLessThan(0.7);
+    expect(b.pinch(undefined)).toBe("pinch");
+    expect(last(run(b, 2)).squashY).toBeGreaterThan(0.95);
+  });
+
   describe("in a call", () => {
     const inCall = () => {
       const b = brain();
@@ -178,6 +235,29 @@ describe("JellyBrain", () => {
       expect(last(run(b, 0.3)).mouthOpen).toBeGreaterThan(0.5);
       b.setVoiceLevel(0);
       expect(last(run(b, 0.4)).mouthOpen).toBeLessThan(0.05);
+    });
+
+    it("is all ears while listening: ears perked up, brows raised", () => {
+      const b = inCall();
+      b.setUserLevel(0.2);
+      const pose = last(run(b, 2));
+      expect(pose.browRaise).toBeGreaterThan(0.3);
+      expect(pose.earLeft).toBeLessThan(EARS_REST[0] / 2);
+      expect(pose.earTipLeft - pose.earLeft).toBeLessThan(EARS_REST[2] / 2);
+    });
+
+    it("deflates after a long silence, nudges the user, and cheers up when they talk", () => {
+      const b = inCall();
+      expect(last(run(b, 6)).smile).toBeGreaterThan(0.2); // a quiet start is not sadness yet
+      const sad = last(run(b, 4));
+      expect(sad.smile).toBeLessThan(0);
+      expect(sad.browSlant).toBeGreaterThan(0.5);
+      expect(sad.lookY).toBeLessThan(-0.3);
+      expect(sad.earLeft).toBeGreaterThan(1.2);
+      const nudge = run(b, 2);
+      expect(Math.max(...nudge.map((p) => p.bounce))).toBeGreaterThan(0.02);
+      b.setUserLevel(0.2);
+      expect(last(run(b, 1)).browSlant).toBeLessThan(0.5);
     });
 
     it("blinks at a conversational rate: between 15 and 35 a minute", () => {
