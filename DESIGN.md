@@ -29,28 +29,36 @@ of text, fade-up animations on every section. Gradients appear **only inside the
 
 A world is set with `data-world="pip|sterling|bloop|miso"` on a page's root, or on one block (the landing's cast
 cards); utilities read it (`bg-world-tint`, `text-world-ink`).
-Every text pair passes AA; `src/app/globals.test.ts` checks it.
 
-| Token        | Pip (free) | Sterling (Plus) | Use                                           |
-| ------------ | ---------- | --------------- | --------------------------------------------- |
-| `tint`       | `#FFEDE3`  | `#ECEBF8`       | page background                               |
-| `ink`        | `#4A1E12`  | `#1E1D47`       | text (deep tone of the same hue, never black) |
-| `muted`      | `#7A3E2C`  | `#46457A`       | secondary text                                |
-| `card`       | `#FFF8F4`  | `#F8F8FD`       | bubbles, sheets                               |
-| `soft`       | `#FFD9C7`  | `#D9D8F0`       | your own bubbles, quiet buttons, bubble rims  |
-| `fill-light` | `#FFC4A8`  | `#6F6EB8`       | top of the jelly fill                         |
-| `fill`       | `#FF9F7A`  | `#4B4A8F`       | the character colour                          |
-| `fill-deep`  | `#F2875F`  | `#3D3C7A`       | bottom of the jelly fill                      |
-| `rim`        | `#D45A31`  | `#2F2E66`       | jelly rims, chip borders (3:1 against `tint`) |
-| `on-fill`    | `#4A1E12`  | `#FFFFFF`       | text on a jelly fill                          |
+**Each character is two colours**, set in `src/features/characters/cast.ts` (`palettes`) and nowhere else:
 
-Shared: `success #1A7A50` (corrected sentences), `danger #C2412D` (errors, text and icons only), `focus #2F6FEB`
-(2 px ring, 2 px offset). Bloop (`#B8E05A`) and Miso (`#3CC2B4`) have worlds too, built the same way in
-`globals.css`, so the landing can show each locked character in its own colour.
+| Character | `body` (the jelly) | `wall` (full-screen background) |
+| --------- | ------------------ | ------------------------------- |
+| Pip       | `#FF9A70`          | `#FFD36B`                       |
+| Sterling  | `#7473C8`          | `#C7C4F5`                       |
+| Bloop     | `#B8E05A`          | `#BFE2F6`                       |
+| Miso      | `#3CC2B4`          | `#F6C9A0`                       |
 
-**Walls** (`wall`: Pip `#FFD36B`, Sterling `#C7C4F5`, Bloop `#F9A8C9`, Miso `#F6C9A0`) are the landing's saturated,
-full-screen backgrounds. Each contrasts with its character's body so the jelly pops, and each passes AA with the
-world's `ink` and `muted` (tested). The page takes the wall of the chapter in view.
+`src/features/characters/palette.ts` derives everything else by mixing in OKLab (`src/lib/colour.ts`), and the root
+layout writes the result as one `[data-world]` rule per character:
+
+| Token                               | Derived as                                                                | Use                             |
+| ----------------------------------- | ------------------------------------------------------------------------- | ------------------------------- |
+| `tint` / `card` / `soft`            | body mixed 86% / 95% / 70% towards white                                  | page, bubbles and sheets, chips |
+| `ink`                               | body 78% towards black, deepened until 7:1 on every surface               | text (never black)              |
+| `muted`                             | ink mixed back 35% towards body, kept at 4.5:1                            | secondary text                  |
+| `fill` / `on-fill`                  | body, deepened or lightened until its label (white or ink) reads at 4.5:1 | the jelly buttons               |
+| `fill-light` / `fill-deep`          | fill 30% towards white / 10% towards black                                | the jelly gradient              |
+| `rim`                               | fill 30% towards black, at least 3:1 on `tint`                            | jelly rims, chip borders        |
+| body `light`/`deep`/`blush`/`mouth` | body towards white / black / rose; ink towards red                        | the 3D character                |
+
+Contrast is enforced while deriving and checked again by `palette.test.ts` (every AA text pair, 3:1 for rims).
+**Retuning a character means editing its two values.** Walls must stay light: page text sits directly on them, and
+a wall too dark for dark ink fails the test. Pick a wall that contrasts with the body's hue; the jelly reflects its
+wall, so a clashing wall muddies the body (Bloop on pink turned olive). The page takes the wall of the chapter in view.
+
+Shared, not per character: `success #1A7A50` (corrected sentences), `danger #C2412D` (errors, text and icons only),
+`focus #2F6FEB` (2 px ring, 2 px offset).
 
 ## 3. Typography
 

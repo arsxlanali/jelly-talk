@@ -464,3 +464,14 @@ nextjs` and redeploying fixed it.
   six short calls would have been blocked. Plus now gets a loose IP limit; their own 30 minutes bound the spend.
 - **Honest copy:** Bloop and Miso can't take calls yet, so the paywall says "joining soon" instead of selling them,
   and a Plus user who picks them is told so rather than asked to pay.
+
+## 2026-12-20: One palette per character
+
+- **Why:** retuning a character meant editing ~18 hand-picked hex values in two files (11 world tokens in
+  `globals.css`, 6 body colours in `cast.ts`) that could drift apart. The engineer asked for the fewest possible
+  edits per colour change.
+- **Now:** each character is `{ body, wall }` in `cast.ts`. `palette.ts` derives the world tokens and the 3D body
+  colours by mixing in OKLab, deepening shades until they meet contrast (AA text, 3:1 rims); the layout writes the
+  `[data-world]` rules. The derived shades matched the old hand-picked ones closely enough that screens looked the same.
+- **Bloop's wall:** on pink, the jelly reflected the wall and his lime body read as olive. Four walls rendered side
+  by side; sky blue keeps him bright and is the only blue world. A one-value change.

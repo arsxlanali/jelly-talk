@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible_Next, Fredoka } from "next/font/google";
+import { cast, castIds } from "@/features/characters/cast";
+import { worldCss } from "@/features/characters/palette";
 import "./globals.css";
 
 // Both variable; Fredoka keeps its width axis so display type can squash with the jelly (DESIGN.md §3).
@@ -21,9 +23,15 @@ export const viewport: Viewport = {
   themeColor: "#ffede3",
 };
 
+/** Every character's world as `[data-world]` rules, generated from their palette (DESIGN.md §2). */
+const worlds = worldCss(Object.fromEntries(castIds.map((id) => [id, cast[id].palette])));
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`h-full ${fredoka.variable} ${atkinson.variable}`}>
+      <head>
+        <style>{worlds}</style>
+      </head>
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
