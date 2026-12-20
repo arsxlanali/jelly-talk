@@ -14,13 +14,21 @@ const minted: VoiceSession = {
   expiresAt: "2026-12-20T12:03:30.000Z",
 };
 
-function deps(reservation: Reservation, session: VoiceSession = minted) {
+type Recorded = { ok: true; id: string } | { ok: false; reason: "database_unavailable"; cause: string };
+const sessionId = "8f1c2e9a-4b7d-4c1e-9a2b-3d4e5f6a7b8c";
+
+function deps(
+  reservation: Reservation,
+  session: VoiceSession = minted,
+  recorded: Recorded = { ok: true, id: sessionId },
+) {
   return {
     reserve: vi.fn((_user: string, _ipHash: string, _limits: ReservationLimits) =>
       Promise.resolve(reservation),
     ),
     release: vi.fn(() => Promise.resolve(true)),
     mint: vi.fn(() => Promise.resolve(session)),
+    record: vi.fn(() => Promise.resolve(recorded)),
   };
 }
 
@@ -94,6 +102,28 @@ describe("startVoiceCall", () => {
       180,
       0.3,
     );
+  });
+
+  it("records the call and hands the browser its session id with the token", async () => {
+    const d = deps({ ok: true, seconds: 180, usd: 0.3 });
+    const start = await startVoiceCall(caller, d, now);
+    expect(d.record).toHaveBeenCalledWith({
+      userId: "user-1",
+      characterId: "pip",
+      seconds: 180,
+      expiresAt: minted.ok ? minted.expiresAt : "",
+    });
+    expect(start.ok && start.grant.sessionId).toBe(sessionId);
+  });
+
+  it("gives the reservation back if the call can't be recorded, since its token is never handed out", async () => {
+    const d = deps({ ok: true, seconds: 180, usd: 0.3 }, minted, {
+      ok: false,
+      reason: "database_unavailable",
+      cause: "timeout",
+    });
+    expect(await startVoiceCall(caller, d, now)).toEqual({ ok: false, reason: "unavailable" });
+    expect(d.release).toHaveBeenCalledOnce();
   });
 
   it("keeps the reservation once a token exists: a hang-up is not refunded", async () => {
