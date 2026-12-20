@@ -1,37 +1,78 @@
 import { logger } from "@/lib/logger";
 import { MAX_PARTS, type CharacterLook, type JellyPart } from "../look";
 import type { Pose } from "../pose";
-import { MAX_BUBBLES, fragmentShader, vertexShader } from "./shader";
+import {
+  BODY_STRIDE,
+  MAX_BODIES,
+  MAX_BUBBLES,
+  MAX_DROPS,
+  MAX_LOOKS,
+  fragmentShader,
+  vertexShader,
+} from "./shader";
 
-/** Draws a character. One implementation today (WebGL2 SDF); the interface lets another replace it (ADR 0007). */
+type Vec3 = readonly [number, number, number];
+
+/** One body this frame: where and how big, which character it is (or is turning into), and its pose. */
+export type BodyFrame = {
+  at: Vec3;
+  size: number;
+  /** Indexes into the renderer's looks: the character it was, the one it becomes, and how far between (0–1). */
+  from: number;
+  to: number;
+  morph: number;
+  pose: Pose;
+};
+
+/** The landing's wall: the colour on it, the colour flooding over it, and the giant word on each. */
+export type WallFrame = {
+  from: string;
+  to: string;
+  flood: { x: number; y: number; radius: number };
+  words: { from: string; to: string };
+  /** Where the word sits on the wall, and half its width (its height follows the word's own shape). */
+  word: { x: number; y: number; halfWidth: number };
+};
+
+export type SceneFrame = {
+  bodies: readonly BodyFrame[];
+  /** How far apart bodies start to melt into each other. */
+  goo: number;
+  /** Loose drops floating about: world centre and radius. */
+  drops: readonly (readonly [number, number, number, number])[];
+  wall?: WallFrame;
+  time: number;
+};
+
+/** Draws a jelly scene. One implementation today (WebGL2 SDF); the interface lets another replace it (ADR 0007). */
 export interface JellyRenderer {
   /** Size of the drawing buffer in device pixels. */
   resize(width: number, height: number): void;
-  draw(pose: Pose): void;
+  /** Half the view height at the bodies' plane (world units), and how far the camera sits from it. */
+  setLens(halfHeight: number, camera: number): void;
+  draw(frame: SceneFrame): void;
   dispose(): void;
 }
 
 const SHAPE_CODE: Record<JellyPart["shape"], number> = { sphere: 0, roundCone: 1, roundBox: 2 };
+/** The word texture is four times as wide as it is tall. */
+const WORD_ASPECT = 4;
 
 function hexToRgb(hex: string): [number, number, number] {
   const value = Number.parseInt(hex.slice(1), 16);
   return [((value >> 16) & 255) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
 }
 
-/** Each part's size uniform, and a rough bounding sphere (centre y, radius) for skipping empty pixels. */
-function partGeometry(part: JellyPart): {
-  size: [number, number, number, number];
-  centreY: number;
-  reach: number;
-} {
-  const [, y] = part.at;
-  if (part.shape === "sphere") return { size: [part.radius, 0, 0, 0], centreY: y, reach: part.radius };
-  if (part.shape === "roundCone") {
-    const half = part.height / 2;
-    const reach = half + Math.max(part.bottomRadius, part.topRadius);
-    return { size: [part.bottomRadius, part.topRadius, part.height, 0], centreY: y + half, reach };
-  }
-  return { size: [...part.halfSize, part.rounding], centreY: y, reach: Math.hypot(...part.halfSize) };
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const mixRgb = (a: string, b: string, t: number) => {
+  const [x, y] = [hexToRgb(a), hexToRgb(b)];
+  return [mix(x[0], y[0], t), mix(x[1], y[1], t), mix(x[2], y[2], t)] as const;
+};
+
+function partSize(part: JellyPart): [number, number, number, number] {
+  if (part.shape === "sphere") return [part.radius, 0, 0, 0];
+  if (part.shape === "roundCone") return [part.bottomRadius, part.topRadius, part.height, 0];
+  return [...part.halfSize, part.rounding];
 }
 
 function compile(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader | undefined {
@@ -59,32 +100,29 @@ function link(gl: WebGL2RenderingContext): WebGLProgram | undefined {
 
 type Uniform = (name: string) => WebGLUniformLocation | null;
 
-/** The body's shape: parts and a bounding sphere that skips pixels the body cannot reach. */
-function uploadShape(gl: WebGL2RenderingContext, at: Uniform, look: CharacterLook) {
-  const parts = look.parts.slice(0, MAX_PARTS);
-  const shapes = new Int32Array(MAX_PARTS);
-  const positions = new Float32Array(MAX_PARTS * 4);
-  const sizes = new Float32Array(MAX_PARTS * 4);
-  let top = -Infinity;
-  let bottom = Infinity;
-  parts.forEach((part, i) => {
-    const { size, centreY, reach } = partGeometry(part);
-    shapes[i] = SHAPE_CODE[part.shape];
-    positions.set([...part.at, part.blend], i * 4);
-    sizes.set(size, i * 4);
-    top = Math.max(top, centreY + reach);
-    bottom = Math.min(bottom, centreY - reach);
+/** Every character's parts and bubbles, uploaded once; bodies pick theirs by index. */
+function uploadLooks(gl: WebGL2RenderingContext, at: Uniform, looks: readonly CharacterLook[]) {
+  const counts = new Int32Array(MAX_LOOKS);
+  const shapes = new Int32Array(MAX_LOOKS * MAX_PARTS);
+  const positions = new Float32Array(MAX_LOOKS * MAX_PARTS * 4);
+  const sizes = new Float32Array(MAX_LOOKS * MAX_PARTS * 4);
+  const bubbles = new Float32Array(MAX_LOOKS * MAX_BUBBLES * 4);
+  looks.slice(0, MAX_LOOKS).forEach((look, l) => {
+    const parts = look.parts.slice(0, MAX_PARTS);
+    counts[l] = parts.length;
+    parts.forEach((part, i) => {
+      const slot = l * MAX_PARTS + i;
+      shapes[slot] = SHAPE_CODE[part.shape];
+      positions.set([...part.at, part.blend], slot * 4);
+      sizes.set(partSize(part), slot * 4);
+    });
+    bubbles.set(bubblesInside(look), l * MAX_BUBBLES * 4);
   });
-  gl.uniform1i(at("uPartCount"), parts.length);
+  gl.uniform1iv(at("uPartCount"), counts);
   gl.uniform1iv(at("uPartShape"), shapes);
   gl.uniform4fv(at("uPartAt"), positions);
   gl.uniform4fv(at("uPartSize"), sizes);
-  // Generous: hops, squash, stretching and a torn-off piece all reach outside the resting shape.
-  gl.uniform4f(at("uBound"), 0, (top + bottom) / 2, 0, (top - bottom) / 2 + 0.75);
-  gl.uniform1f(at("uFloor"), look.floorY);
-  gl.uniform4fv(at("uBubbles"), bubblesInside(look));
-  const ears = look.ears;
-  gl.uniform4f(at("uEarShape"), ears?.root[0] ?? 0, ears?.root[1] ?? 0, ears?.length ?? 0, ears?.radius ?? 0);
+  gl.uniform4fv(at("uBubbles"), bubbles);
 }
 
 /** A few tiny air bubbles inside the jelly, always in the same places for a character (seeded, not random). */
@@ -106,22 +144,6 @@ function bubblesInside(look: CharacterLook): Float32Array {
     bubbles.set([...at, 0.018 + next() * 0.03], i * 4);
   }
   return bubbles;
-}
-
-/** Colours, how deep the jelly is, the face layout, and the page colour seen through it. */
-function uploadAppearance(gl: WebGL2RenderingContext, at: Uniform, look: CharacterLook, backdrop: string) {
-  const { colors, face } = look;
-  const colours = {
-    uBase: colors.base,
-    uInk: colors.ink,
-    uBlush: colors.blush,
-    uMouth: colors.mouth,
-    uBackdrop: backdrop,
-  };
-  for (const [name, hex] of Object.entries(colours)) gl.uniform3f(at(name), ...hexToRgb(hex));
-  gl.uniform1f(at("uDensity"), look.density);
-  gl.uniform4f(at("uFace"), face.eyeSpacing, face.eyeY, face.eyeWidth, face.eyeHeight);
-  gl.uniform3f(at("uFaceExtra"), face.eyeDepth, face.mouthY, face.mouthWidth);
 }
 
 type Matrix = readonly [number, number, number, number, number, number, number, number, number];
@@ -153,15 +175,152 @@ export function toBodyMatrix(tilt: number, lean: number, yaw: number): Matrix {
 }
 
 /**
- * Returns undefined when WebGL2 or the shader is unavailable; the caller keeps showing the poster. `backdrop` is the
- * page colour behind the canvas (hex), seen through the jelly.
+ * What a body looks like part way from one character to another: face, colours, ears (a character without them
+ * grows or melts them away), middle, floor and density, all blended. Exported for tests.
+ */
+export function blendLooks(a: CharacterLook, b: CharacterLook, t: number) {
+  const face = (key: keyof CharacterLook["face"]) => mix(a.face[key], b.face[key], t);
+  const earsOf = (look: CharacterLook, other: CharacterLook) =>
+    look.ears ??
+    (other.ears ? { ...other.ears, length: 0 } : { root: [0, 0] as const, length: 0, radius: 0 });
+  const [earsA, earsB] = [earsOf(a, b), earsOf(b, a)];
+  return {
+    face: [face("eyeSpacing"), face("eyeY"), face("eyeWidth"), face("eyeHeight")] as const,
+    faceExtra: [face("eyeDepth"), face("mouthY"), face("mouthWidth")] as const,
+    ears: [
+      mix(earsA.root[0], earsB.root[0], t),
+      mix(earsA.root[1], earsB.root[1], t),
+      mix(earsA.length, earsB.length, t),
+      mix(earsA.radius, earsB.radius, t),
+    ] as const,
+    middle: [mix(a.hitArea.x, b.hitArea.x, t), mix(a.hitArea.y, b.hitArea.y, t)] as const,
+    floorY: mix(a.floorY, b.floorY, t),
+    density: mix(a.density, b.density, t),
+    colors: {
+      base: mixRgb(a.colors.base, b.colors.base, t),
+      ink: mixRgb(a.colors.ink, b.colors.ink, t),
+      blush: mixRgb(a.colors.blush, b.colors.blush, t),
+      mouth: mixRgb(a.colors.mouth, b.colors.mouth, t),
+    },
+  };
+}
+
+/** Writes one body's block of vec4s (the layout is listed at the top of the shader). */
+function packBody(out: Float32Array, index: number, body: BodyFrame, looks: readonly CharacterLook[]) {
+  const [a, b] = [looks[body.from], looks[body.to]];
+  if (!a || !b) return;
+  const look = blendLooks(a, b, body.morph);
+  const { pose } = body;
+  const turn = toBodyMatrix(pose.tilt, pose.lean, pose.yaw);
+  const { inverse, bend, depth, tight } = pose.deform;
+  const shiftY = Math.max(0, pose.shiftY) + Math.min(0, pose.shiftY) * 0.3;
+  const rows: readonly (readonly number[])[] = [
+    [...body.at, body.size],
+    [turn[0], turn[1], turn[2], body.from],
+    [turn[3], turn[4], turn[5], body.to],
+    [turn[6], turn[7], turn[8], body.morph],
+    [pose.squashX, pose.squashY, pose.bounce, look.floorY],
+    [pose.shiftX, shiftY, pose.wobbleAmount, pose.wobblePhase],
+    [pose.dentX, pose.dentY, pose.dentRadius, pose.dentDepth],
+    [pose.grabX, pose.grabY, pose.pullX, pose.pullY],
+    inverse,
+    [bend[0], bend[1], bend[2], depth],
+    [bend[3], bend[4], bend[5], tight],
+    [pose.rippleX, pose.rippleY, pose.rippleAge, pose.rippleAmount],
+    [pose.dropletX, pose.dropletY, pose.dropletZ, pose.dropletRadius],
+    [pose.eyeOpen, pose.lookX, pose.lookY, pose.happy],
+    [pose.mouthOpen, pose.smile, pose.blush, look.density],
+    [pose.browRaise, pose.browSlant, pose.browSly, look.middle[0]],
+    [pose.earLeft, pose.earRight, pose.earTipLeft, pose.earTipRight],
+    look.ears,
+    look.face,
+    [...look.faceExtra, look.middle[1]],
+    [...look.colors.base, 0],
+    [...look.colors.ink, 0],
+    [...look.colors.blush, 0],
+    [...look.colors.mouth, 0],
+  ];
+  rows.forEach((row, k) => out.set(row, (index * BODY_STRIDE + k) * 4));
+}
+
+/** The giant words on the landing's wall, drawn once each in the display face and kept as textures. */
+function createWords(gl: WebGL2RenderingContext) {
+  const cache = new Map<string, WebGLTexture>();
+  const family =
+    getComputedStyle(document.documentElement).getPropertyValue("--font-fredoka").trim() || "sans-serif";
+  const draw = (word: string, texture: WebGLTexture) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 2048;
+    canvas.height = 2048 / WORD_ASPECT;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.font = `700 400px ${family}`;
+    const fit = Math.min(1, (canvas.width * 0.96) / Math.max(context.measureText(word).width, 1));
+    context.font = `700 ${Math.round(400 * fit)}px ${family}`;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillStyle = "#fff";
+    context.fillText(word, canvas.width / 2, canvas.height * 0.54);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  };
+  // The display face may still be loading: draw the words again once it is in.
+  void document.fonts.ready.then(() => cache.forEach((texture, word) => draw(word, texture)));
+  return {
+    texture(word: string): WebGLTexture {
+      const known = cache.get(word);
+      if (known) return known;
+      const texture = gl.createTexture();
+      draw(word, texture);
+      cache.set(word, texture);
+      return texture;
+    },
+    dispose: () => cache.forEach((texture) => gl.deleteTexture(texture)),
+  };
+}
+
+function uploadWall(
+  gl: WebGL2RenderingContext,
+  at: Uniform,
+  wall: WallFrame,
+  words: ReturnType<typeof createWords>,
+) {
+  gl.uniform3f(at("uWallFrom"), ...hexToRgb(wall.from));
+  gl.uniform3f(at("uWallTo"), ...hexToRgb(wall.to));
+  gl.uniform3f(at("uBackdrop"), ...hexToRgb(wall.to));
+  gl.uniform4f(at("uFlood"), wall.flood.x, wall.flood.y, wall.flood.radius, 0);
+  gl.uniform4f(
+    at("uWordRect"),
+    wall.word.x,
+    wall.word.y,
+    wall.word.halfWidth,
+    wall.word.halfWidth / WORD_ASPECT,
+  );
+  [wall.words.from, wall.words.to].forEach((word, unit) => {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, words.texture(word));
+  });
+}
+
+/**
+ * Returns undefined when WebGL2 or the shader is unavailable; the caller keeps showing the poster. `looks` are the
+ * characters bodies can be (by index). `backdrop` is the page colour behind a transparent canvas (hex), seen in the
+ * jelly; with `wall`, the scene draws its own wall instead and the canvas is opaque.
  */
 export function createJellyRenderer(
   canvas: HTMLCanvasElement,
-  look: CharacterLook,
-  backdrop: string,
+  looks: readonly CharacterLook[],
+  options: { backdrop: string; wall?: boolean },
 ): JellyRenderer | undefined {
-  const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false });
+  const gl = canvas.getContext("webgl2", {
+    alpha: !options.wall,
+    premultipliedAlpha: true,
+    antialias: false,
+  });
   if (!gl) return undefined;
   const program = link(gl);
   if (!program) return undefined;
@@ -179,8 +338,14 @@ export function createJellyRenderer(
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  uploadShape(gl, at, look);
-  uploadAppearance(gl, at, look, backdrop);
+  uploadLooks(gl, at, looks);
+  gl.uniform3f(at("uBackdrop"), ...hexToRgb(options.backdrop));
+  gl.uniform1i(at("uWall"), options.wall ? 1 : 0);
+  gl.uniform1i(at("uWordFrom"), 0);
+  gl.uniform1i(at("uWordTo"), 1);
+  const words = createWords(gl);
+  const bodies = new Float32Array(MAX_BODIES * BODY_STRIDE * 4);
+  const drops = new Float32Array(MAX_DROPS * 4);
 
   return {
     resize(width, height) {
@@ -189,23 +354,27 @@ export function createJellyRenderer(
       gl.viewport(0, 0, width, height);
       gl.uniform2f(at("uResolution"), width, height);
     },
-    draw(pose) {
-      gl.uniformMatrix3fv(at("uToBody"), true, toBodyMatrix(pose.tilt, pose.lean, pose.yaw));
-      gl.uniform2f(at("uShift"), pose.shiftX, Math.max(0, pose.shiftY) + Math.min(0, pose.shiftY) * 0.3);
-      gl.uniform4f(at("uSquash"), pose.squashX, pose.squashY, pose.bounce, 0);
-      gl.uniform4f(at("uMotion"), pose.wobbleAmount, pose.wobblePhase, 0, 0);
-      gl.uniform4f(at("uDent"), pose.dentX, pose.dentY, pose.dentRadius, pose.dentDepth);
-      gl.uniform4f(at("uPull"), pose.grabX, pose.grabY, pose.pullX, pose.pullY);
-      gl.uniform4f(at("uDroplet"), pose.dropletX, pose.dropletY, pose.dropletZ, pose.dropletRadius);
-      gl.uniform4f(at("uEyes"), pose.eyeOpen, pose.lookX, pose.lookY, pose.happy);
-      gl.uniform4f(at("uExpression"), pose.mouthOpen, pose.smile, pose.blush, 0);
-      gl.uniform3f(at("uBrow"), pose.browRaise, pose.browSlant, pose.browSly);
-      gl.uniform4f(at("uEars"), pose.earLeft, pose.earRight, pose.earTipLeft, pose.earTipRight);
+    setLens(halfHeight, camera) {
+      gl.uniform2f(at("uLens"), halfHeight, camera);
+    },
+    draw(frame) {
+      const shown = frame.bodies.slice(0, MAX_BODIES);
+      shown.forEach((body, i) => packBody(bodies, i, body, looks));
+      gl.uniform4fv(at("uBody"), bodies);
+      gl.uniform1i(at("uBodyCount"), shown.length);
+      gl.uniform1f(at("uGoo"), frame.goo);
+      const loose = frame.drops.slice(0, MAX_DROPS);
+      loose.forEach((drop, i) => drops.set(drop, i * 4));
+      gl.uniform4fv(at("uDrops"), drops);
+      gl.uniform1i(at("uDropCount"), loose.length);
+      gl.uniform1f(at("uTime"), frame.time);
+      if (frame.wall) uploadWall(gl, at, frame.wall, words);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
     dispose() {
+      words.dispose();
       gl.deleteBuffer(buffer);
       gl.deleteProgram(program);
     },

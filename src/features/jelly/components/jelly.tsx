@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
-import { cast, type CharacterId } from "@/features/characters/cast";
+import { cast, type CastId } from "@/features/characters/cast";
 import { JellyBrain, type TouchReaction } from "../brain/jelly-brain";
 import { useJellyTouch } from "../hooks/use-jelly-touch";
 import type { Mood } from "../brain/expressions";
 import type { CharacterLook } from "../look";
 import { screenToBody, startFrameLoop } from "../render/frame-loop";
 import { createJellyRenderer } from "../render/renderer";
+import { CAMERA_Z, VIEW_HALF } from "../render/shader";
 import { JellyPoster } from "./jelly-poster";
 
 type Props = {
-  character: CharacterId;
+  character: CastId;
   mood?: Mood;
   /** In a call: the character keeps eye contact and follows the turns. */
   inCall?: boolean;
@@ -44,10 +45,12 @@ function mountJelly(
   levelsRef: RefObject<Levels>,
   onLive: () => void,
 ): () => void {
-  const renderer = createJellyRenderer(canvas, look, backdropOf(canvas));
+  const renderer = createJellyRenderer(canvas, [look], { backdrop: backdropOf(canvas) });
   if (!renderer) return () => undefined;
+  renderer.setLens(VIEW_HALF, CAMERA_Z);
   const brain = new JellyBrain(look);
   brainRef.current = brain;
+  let time = 0;
 
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const applyMotion = () => brain.setCalm(motion.matches);
@@ -62,9 +65,13 @@ function mountJelly(
   const stop = startFrameLoop({
     canvas,
     renderer,
-    brain,
-    voiceLevel: () => levelsRef.current.voice(),
-    userLevel: () => levelsRef.current.user(),
+    frame: (dt) => {
+      time += dt;
+      brain.setVoiceLevel(levelsRef.current.voice());
+      brain.setUserLevel(levelsRef.current.user());
+      const body = { at: [0, 0, 0] as const, size: 1, from: 0, to: 0, morph: 0, pose: brain.step(dt) };
+      return { bodies: [body], goo: 0, drops: [], time };
+    },
     onFirstFrame: onLive,
   });
   return () => {
@@ -136,7 +143,13 @@ export function Jelly({
         id={posterId}
         className={`absolute inset-0 size-full transition-opacity duration-base ${live ? "opacity-0" : ""}`}
       />
-      <canvas ref={canvasRef} aria-hidden className="absolute inset-0 size-full" />
+      {/* Bleeds past the button by STAGE_BLEED on each side, so a stretch is never cut off; only the button takes
+          touches. A canvas needs its size set: insets alone leave it at its default 300 × 150. */}
+      <canvas
+        ref={canvasRef}
+        aria-hidden
+        className="pointer-events-none absolute -top-1/4 -left-1/4 size-3/2"
+      />
     </button>
   );
 }

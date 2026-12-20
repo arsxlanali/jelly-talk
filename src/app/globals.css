@@ -25,6 +25,43 @@
   --duration-fast: 120ms;
   --duration-base: 200ms;
   --duration-slow: 320ms;
+  /* A damped spring (ζ 0.35, 2.2 Hz) sampled into linear(): a press lets go past rest and settles, like jelly. */
+  --ease-spring: linear(
+    0,
+    0.083,
+    0.29,
+    0.556,
+    0.822,
+    1.047,
+    1.206,
+    1.291,
+    1.308,
+    1.271,
+    1.201,
+    1.117,
+    1.037,
+    0.972,
+    0.928,
+    0.907,
+    0.906,
+    0.921,
+    0.944,
+    0.97,
+    0.994,
+    1.013,
+    1.024,
+    1.029,
+    1.028,
+    1.023,
+    1.015,
+    1.007,
+    1,
+    0.995,
+    0.992,
+    0.991,
+    0.992
+  );
+  --duration-spring: 640ms;
 }
 
 /*
@@ -74,6 +111,32 @@
   --world-on-fill: #ffffff;
 }
 
+[data-world="bloop"] {
+  --world-tint: #f3f9e4;
+  --world-ink: #23330a;
+  --world-muted: #46591d;
+  --world-card: #fbfdf5;
+  --world-soft: #e1f0bd;
+  --world-fill-light: #d4ef93;
+  --world-fill: #b8e05a;
+  --world-fill-deep: #a2cc45;
+  --world-rim: #5d8519;
+  --world-on-fill: #23330a;
+}
+
+[data-world="miso"] {
+  --world-tint: #e4f6f4;
+  --world-ink: #0f3a36;
+  --world-muted: #285a54;
+  --world-card: #f6fcfb;
+  --world-soft: #c4ebe6;
+  --world-fill-light: #78d6cc;
+  --world-fill: #3cc2b4;
+  --world-fill-deep: #2fab9e;
+  --world-rim: #1d7b71;
+  --world-on-fill: #0f3a36;
+}
+
 /*
  * Tailwind's duration-* utility only takes numbers, so the duration tokens need their own utilities. They set
  * --tw-duration too, because transition-colors and friends read it and would otherwise fall back to 150ms.
@@ -94,8 +157,36 @@
 }
 
 /*
+ * How every button moves (DESIGN.md §5): it swells a little under a mouse, sinks quickly when pressed, and springs
+ * back past rest when let go. Touch screens skip the hover, which would stick after a tap.
+ */
+@utility squish {
+  transition:
+    transform var(--duration-spring) var(--ease-spring),
+    background-color var(--duration-fast) var(--ease-standard);
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      transform: scale(1.06);
+    }
+  }
+  &:active:not(:disabled) {
+    transform: scale(0.9);
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-standard);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: background-color var(--duration-fast) var(--ease-standard);
+    &:hover:not(:disabled),
+    &:active:not(:disabled) {
+      transform: none;
+    }
+  }
+}
+
+/*
  * The jelly material (DESIGN.md §4): a lit fill, a rim, a highlight streak with a dot, an inner shade at the bottom.
- * Pressing squishes it wider and shorter, then it springs back. Primary buttons only.
+ * It rises under a mouse with its highlight sliding along, squishes wider and shorter when pressed, and wobbles back
+ * when let go. Primary buttons only.
  */
 @utility jelly {
   position: relative;
@@ -112,7 +203,7 @@
     inset 0 -5px 0 rgb(0 0 0 / 0.1),
     inset 0 2px 0 rgb(255 255 255 / 0.35),
     0 8px 18px -8px var(--world-rim);
-  transition: transform var(--duration-fast) var(--ease-emphasised);
+  transition: transform var(--duration-spring) var(--ease-spring);
 
   &::before,
   &::after {
@@ -123,6 +214,7 @@
     border-radius: 9999px;
     background: rgb(255 255 255 / 0.55);
     pointer-events: none;
+    transition: transform var(--duration-spring) var(--ease-spring);
   }
   &::before {
     left: 18px;
@@ -132,12 +224,30 @@
     left: calc(18px + 38% + 8px);
     width: 9px;
   }
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.02, 1.03);
+      &::before,
+      &::after {
+        transform: translateX(6px);
+      }
+    }
+  }
   &:active:not(:disabled) {
-    transform: scale(1.04, 0.92);
+    transform: translateY(1px) scale(1.07, 0.88);
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-standard);
   }
   @media (prefers-reduced-motion: reduce) {
-    transition: none;
-    &:active:not(:disabled) {
+    &,
+    &::before,
+    &::after {
+      transition: none;
+    }
+    &:hover:not(:disabled),
+    &:active:not(:disabled),
+    &:hover:not(:disabled)::before,
+    &:hover:not(:disabled)::after {
       transform: none;
     }
   }

@@ -68,6 +68,11 @@ export function useJellyTouch(
     const [a, b] = [...pointers.current.values()];
     return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
   };
+  /** The line between the two fingers, in radians with y up: the body squashes along it. */
+  const fingerAngle = () => {
+    const [a, b] = [...pointers.current.values()];
+    return a && b ? Math.atan2(a.y - b.y, b.x - a.x) : 0;
+  };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     const brain = brainRef.current;
@@ -90,7 +95,7 @@ export function useJellyTouch(
     if (!brain || !pointers.current.has(event.pointerId)) return;
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (pinchFrom.current) {
-      report(brain.pinch(spread() / pinchFrom.current));
+      report(brain.pinch(spread() / pinchFrom.current, fingerAngle()));
       return;
     }
     const point = bodyPoint(event);

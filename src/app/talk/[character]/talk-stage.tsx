@@ -145,7 +145,7 @@ function StageHeader({ name, mode, live, soundOn, onSound }: HeaderProps) {
             aria-label={`${name}'s voice when you poke`}
             aria-pressed={soundOn}
             onClick={onSound}
-            className="grid size-11 place-items-center rounded-full text-world-muted transition-transform duration-fast ease-standard hover:bg-world-soft active:scale-90 motion-reduce:transition-none"
+            className="grid size-11 squish place-items-center rounded-full text-world-muted hover:bg-world-soft"
           >
             {soundOn ? <SoundIcon /> : <SoundOffIcon />}
           </button>

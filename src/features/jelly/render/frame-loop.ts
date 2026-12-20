@@ -1,5 +1,4 @@
-import type { JellyBrain } from "../brain/jelly-brain";
-import type { JellyRenderer } from "./renderer";
+import type { JellyRenderer, SceneFrame } from "./renderer";
 import { VIEW_HALF } from "./shader";
 
 /** Device pixels per CSS pixel: capped, and lowered when frames run slow (the shader's cost is per pixel). */
@@ -18,15 +17,16 @@ export function screenToBody(canvas: HTMLCanvasElement, clientX: number, clientY
 type Loop = {
   canvas: HTMLCanvasElement;
   renderer: JellyRenderer;
-  brain: JellyBrain;
-  voiceLevel: () => number;
-  userLevel: () => number;
+  /** Advances whatever drives the scene by `dt` seconds and returns what to draw. */
+  frame: (dt: number) => SceneFrame;
   onFirstFrame: () => void;
+  /** Caps the drawing buffer, in device pixels: a full-screen stage on a big display would otherwise crawl. */
+  maxPixels?: number;
 };
 
 /** Runs the brain and renderer every frame while the canvas is on screen and the tab visible. Returns `stop`. */
 export function startFrameLoop(loop: Loop): () => void {
-  const { canvas, renderer, brain, voiceLevel, userLevel, onFirstFrame } = loop;
+  const { canvas, renderer, frame: next, onFirstFrame, maxPixels = Infinity } = loop;
   let frame = 0;
   let last = 0;
   let averageDt = 1 / 60;
@@ -36,7 +36,8 @@ export function startFrameLoop(loop: Loop): () => void {
 
   const resize = () => {
     const { width, height } = canvas.getBoundingClientRect();
-    renderer.resize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
+    const fit = Math.min(scale, Math.sqrt(maxPixels / Math.max(width * height, 1)));
+    renderer.resize(Math.max(1, Math.round(width * fit)), Math.max(1, Math.round(height * fit)));
   };
 
   const adapt = (dt: number) => {
@@ -51,9 +52,7 @@ export function startFrameLoop(loop: Loop): () => void {
   const tick = (now: number) => {
     const dt = last === 0 ? 1 / 60 : (now - last) / 1000;
     last = now;
-    brain.setVoiceLevel(voiceLevel());
-    brain.setUserLevel(userLevel());
-    renderer.draw(brain.step(dt));
+    renderer.draw(next(dt));
     if (!drawn) {
       drawn = true;
       onFirstFrame();

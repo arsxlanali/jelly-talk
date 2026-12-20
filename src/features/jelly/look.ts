@@ -1,6 +1,6 @@
 /**
  * What a jelly character is, as data (ADR 0007). The renderer and the brain read only this, so a new character is a
- * new `CharacterLook` in cast.ts, not new shader code. Units are "body units": the view spans about ±1.2 vertically.
+ * new `CharacterLook` in cast.ts, not new shader code. Units are "body units": the character's box spans ±1.2 vertically.
  */
 
 export type Vec3 = readonly [x: number, y: number, z: number];
@@ -63,7 +63,7 @@ export type CharacterLook = {
   };
   /**
    * Still image for first paint and for devices without WebGL2: an SVG path in a 130 × 130 viewBox, framed like
-   * the canvas (±1.2 body units).
+   * the character's box (±1.2 body units).
    */
   posterPath: string;
 };

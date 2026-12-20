@@ -1,3 +1,5 @@
+import type { Deformation } from "./brain/deform";
+
 /**
  * Everything the renderer needs for one frame: the contract between the brain (which decides) and the body (which
  * draws). Angles in radians, distances in body units, face values roughly 0–1.
@@ -57,4 +59,11 @@ export type Pose = {
   earRight: number;
   earTipLeft: number;
   earTipRight: number;
+  /** The whole body's stretch, shear and bend (a knock, a drag, a squeeze), kept to its volume. */
+  deform: Deformation;
+  /** A ripple running over the skin from a touch: where it started (face plane), its age in seconds, its height. */
+  rippleX: number;
+  rippleY: number;
+  rippleAge: number;
+  rippleAmount: number;
 };

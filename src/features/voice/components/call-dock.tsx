@@ -28,7 +28,7 @@ function Toggle(props: {
       aria-pressed={props.on}
       aria-keyshortcuts={props.shortcut}
       onClick={props.onClick}
-      className={`flex size-12 flex-col items-center justify-center rounded-full transition-transform duration-fast ease-standard active:scale-95 lg:size-14 ${
+      className={`flex size-12 squish flex-col items-center justify-center rounded-full lg:size-14 ${
         props.on ? "bg-world-ink text-world-tint" : "bg-world-soft text-world-ink"
       }`}
     >
@@ -67,7 +67,7 @@ export function CallDock(props: Props) {
         type="button"
         onClick={props.onEnd}
         aria-keyshortcuts="Escape"
-        className="flex h-14 items-center gap-2 rounded-full bg-danger px-5 font-semibold whitespace-nowrap text-white transition-transform duration-fast ease-standard active:scale-95 lg:h-16 lg:px-6"
+        className="flex h-14 squish items-center gap-2 rounded-full bg-danger px-5 font-semibold whitespace-nowrap text-white lg:h-16 lg:px-6"
       >
         <HangUpIcon />
         End call

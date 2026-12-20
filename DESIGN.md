@@ -26,7 +26,8 @@ of text, fade-up animations on every section. Gradients appear **only inside the
 
 ## 2. Colour: character worlds
 
-A world is set with `data-world="pip|sterling"` on a page's root; utilities read it (`bg-world-tint`, `text-world-ink`).
+A world is set with `data-world="pip|sterling|bloop|miso"` on a page's root, or on one block (the landing's cast
+cards); utilities read it (`bg-world-tint`, `text-world-ink`).
 Every text pair passes AA; `src/app/globals.test.ts` checks it.
 
 | Token        | Pip (free) | Sterling (Plus) | Use                                           |
@@ -43,7 +44,8 @@ Every text pair passes AA; `src/app/globals.test.ts` checks it.
 | `on-fill`    | `#4A1E12`  | `#FFFFFF`       | text on a jelly fill                          |
 
 Shared: `success #1A7A50` (corrected sentences), `danger #C2412D` (errors, text and icons only), `focus #2F6FEB`
-(2 px ring, 2 px offset). Bloop (`#B8E05A`) and Miso (`#3CC2B4`) get worlds when they become playable.
+(2 px ring, 2 px offset). Bloop (`#B8E05A`) and Miso (`#3CC2B4`) have worlds too, built the same way in
+`globals.css`, so the landing can show each locked character in its own colour.
 
 ## 3. Typography
 
@@ -84,9 +86,14 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
 | `duration-slow`   | 320 ms                         | sheets, dialogs, page-level changes   |
 | `ease-standard`   | `cubic-bezier(0.2, 0, 0, 1)`   | most UI                               |
 | `ease-emphasised` | `cubic-bezier(0.3, 0, 0, 1.3)` | a confirming bounce (unlock, "nice!") |
+| `ease-spring`     | damped spring in `linear()`    | a button springing back after a press |
+| `duration-spring` | 640 ms                         | with `ease-spring`                    |
 
-- **UI** uses CSS transitions on `transform` and `opacity` only, never `transition: all`. Press = scale 0.97.
-- **Press** on a jelly button squishes it (wider and shorter, transform only) and springs back with `ease-emphasised`.
+- **UI** uses CSS transitions on `transform` and `opacity` only, never `transition: all`.
+- **Every button moves like jelly** (`squish`): it swells a little under a mouse, sinks fast when pressed
+  (`duration-fast`) and springs back past rest when let go (`ease-spring`). Touch screens skip the hover.
+- **Primary jelly buttons** (`jelly`) rise under a mouse with their highlight sliding along, squash wider and
+  shorter when pressed, and wobble back with `ease-spring`.
 - **The characters** are real-time 3D jelly (ADR 0007): a WebGL2 signed-distance-field renderer driven by a small
   "brain" of springs. They breathe, blink, follow the pointer with their eyes, dent and wobble when poked, and change
   expression (happy, listening, thinking, surprised, encouraging). While talking, the mouth follows the voice level.
@@ -100,7 +107,11 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
 - **Sadness is part of the act.** After about 8 s with nobody talking in a call, Pip's ears droop, it looks at the
   floor and sighs, then perks up every few seconds to nudge you; it also mopes for a moment when the time runs out.
 - **Touch has weight.** A tap pokes, a fast hit (or a quick slap on a phone) knocks the body away with an "ouch"
-  and a glare, a drag slides the whole body after the finger, two fingers squash it. Outside a call the character
+  and a glare, a drag slides the whole body after the finger, two fingers squash it. The body deforms as one piece
+  and keeps its volume: a press sinks in, then turns into a pull that leans the whole body after the finger; a pinch
+  squashes along the line between the fingers and bulges across it, standing on its feet; every touch sends a ripple
+  over the skin, and letting go rings past rest. The canvas reaches a quarter of the box past each side, so none of
+  this is cut off. Outside a call the character
   answers in a speech bubble (`pop-in`: `duration-slow`, `ease-emphasised`, a fade under reduced motion) and a short
   clip in its own call voice; in a call the live model answers out loud.
 - **Page changes:** the View Transitions API between talk and result where supported, otherwise an instant swap.
