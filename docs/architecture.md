@@ -42,13 +42,18 @@ flowchart LR
 2. `POST /api/voice/session {character}` → the route gets the Supabase user (or signs in anonymously) → one
    transaction (`reserve_voice_call`) checks and reserves seconds left today, call starts from this IP today and the
    day's worst-case spend against the ceiling → mints a Gemini ephemeral token for exactly the granted seconds
-   (locked to the model and system prompt) → returns `{ token, maxSeconds, … }`. Seconds are charged here, not at the
+   (locked to the model and system prompt) → records a `sessions` row → returns `{ token, maxSeconds, sessionId, … }`. Seconds are charged here, not at the
    end: tokens can't be revoked (ADR 0009).
 3. The browser streams 16 kHz PCM to Gemini Live and plays 24 kHz audio back; transcription is on for both sides;
    the jelly's mouth follows output loudness. The client stops at `maxSeconds`; the token expiry is the server-side backstop.
-4. `POST /api/sessions/{id}/finish {transcript}` → Gemini Flash returns the feedback JSON (zod-validated) → it is
-   stored on the session → its cost is logged and added to `spend_daily`. Call seconds were already charged at mint.
-5. `/result/{id}` (dynamic RSC) shows 3 fixes, the best sentence and filler words; the full report is blurred unless the user is Plus.
+4. `POST /api/sessions/{id}/finish {transcript}` → `claim_call_feedback` takes the session atomically (owner only, at
+   most 3 attempts, until 10 min after the token expires; a retry reuses the stored transcript) → under 15 learner
+   words skips the model (`too_short`) → otherwise Gemini Flash returns the feedback JSON (zod-validated, 15 s
+   timeout) → filler words are counted in code → it is stored on the session and its cost added to `spend_daily`.
+   Call seconds were already charged at mint.
+5. `/result/{id}` is a client page that reads `GET /api/sessions/{id}` (polling while `writing`): 3 fixes, the best
+   sentence and filler words. The full report stays on the server unless the user is Plus; free visitors get its
+   headings only, so there is nothing to un-blur in the browser.
 6. Paywall → server action links an email to the anonymous user (`updateUser`) → Stripe Checkout (7-day trial) →
    the webhook writes `subscriptions` → `/talk/sterling` is unlocked on the next request. No client-side flag grants access.
 
@@ -89,18 +94,22 @@ Keep code feature-specific until a second caller exists; then move it to `compon
 
 ## 3. Data model
 
-| Table           | Columns (key ones)                                                                                                          | Who writes             | RLS (select) |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------ |
-| `profiles`      | `id uuid pk → auth.users`, `display_name`, `created_at`                                                                     | user (own row)         | own row      |
-| `sessions`      | `id`, `user_id`, `character`, `started_at`, `ended_at`, `seconds`, `transcript jsonb`, `feedback jsonb`, `cost_usd numeric` | service role           | own rows     |
-| `usage_daily`   | `(user_id, day) pk`, `seconds`                                                                                              | `reserve_voice_call`   | own rows     |
-| `ip_daily`      | `(ip_hash, day) pk`, `calls` (salted hash, new every UTC day)                                                               | `reserve_voice_call`   | none         |
-| `subscriptions` | `user_id pk`, `stripe_customer_id`, `stripe_subscription_id`, `status`, `price_id`, `current_period_end`, `trial_end`       | webhook (service role) | own row      |
-| `stripe_events` | `id pk` (Stripe event id), `type`, `received_at`                                                                            | webhook                | none         |
-| `spend_daily`   | `day pk`, `usd`                                                                                                             | `reserve_voice_call`   | none         |
+| Table           | Columns (key ones)                                                                                                                                                           | Who writes             | RLS (select) |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------ |
+| `profiles`      | `id uuid pk → auth.users`, `display_name`, `created_at`                                                                                                                      | user (own row)         | own row      |
+| `sessions`      | `id`, `user_id`, `character_id`, `seconds`, `started_at`, `expires_at`, `finished_at`, `transcript`, `feedback`, `feedback_status`, `feedback_attempts`, `feedback_cost_usd` | service role           | own rows     |
+| `usage_daily`   | `(user_id, day) pk`, `seconds`                                                                                                                                               | `reserve_voice_call`   | own rows     |
+| `ip_daily`      | `(ip_hash, day) pk`, `calls` (salted hash, new every UTC day)                                                                                                                | `reserve_voice_call`   | none         |
+| `subscriptions` | `user_id pk`, `stripe_customer_id`, `stripe_subscription_id`, `status`, `price_id`, `current_period_end`, `trial_end`                                                        | webhook (service role) | own row      |
+| `stripe_events` | `id pk` (Stripe event id), `type`, `received_at`                                                                                                                             | webhook                | none         |
+| `spend_daily`   | `day pk`, `usd`                                                                                                                                                              | `reserve_voice_call`   | none         |
 
 Index: `sessions (user_id, started_at desc)` for history and memory. Entitlement = `subscriptions.status in
 ('trialing','active') and current_period_end > now()`, computed in `services/entitlements.ts` only.
+
+**Grants.** This project gives the API roles no table privileges by default, so every table the server writes
+directly needs an explicit `grant … to service_role` (guard tables are reached only through `security definer`
+functions and need none). `anon` and `authenticated` get nothing: visitors read through our routes.
 
 **Migrations.** `npx supabase migration new <name>` → write SQL → `npx supabase db push` (asks for approval) →
 regenerate types. Additive changes only; destructive changes go in a separate, later migration.

@@ -198,6 +198,25 @@ async function openCall(
   }
 }
 
+/** The countdown: seconds left out of the call length the server granted. The cap lives on the server, not here. */
+function useCallTimer(finish: (call: Call, outcome: Outcome) => void) {
+  const [clock, setClock] = useState<{ left: number; total: number }>();
+  const startTimer = useCallback(
+    (call: Call, maxSeconds: number) => {
+      call.startedAt = performance.now();
+      setClock({ left: maxSeconds, total: maxSeconds });
+      call.timer = setInterval(() => {
+        const left = Math.max(0, Math.ceil(maxSeconds - (performance.now() - call.startedAt) / 1000));
+        setClock({ left, total: maxSeconds });
+        askToWrapUp(call, left);
+        if (left === 0) finish(call, "ended");
+      }, 250);
+    },
+    [finish],
+  );
+  return { clock, setClock, startTimer };
+}
+
 /**
  * One voice call with a character: idle → starting → live → ended | failed. The time cap is enforced here and by
  * the token's own expiry on the provider side.
@@ -206,8 +225,8 @@ export function useLiveCall(character: CharacterId, provider: VoiceProvider = ge
   const [status, setStatus] = useState<CallStatus>("idle");
   const [failure, setFailure] = useState<CallFailure>();
   const [lines, setLines] = useState<TranscriptLine[]>([]);
-  /** Seconds left, out of the call length the server granted (the cap lives on the server, not here). */
-  const [clock, setClock] = useState<{ left: number; total: number }>();
+  /** The call's id on our server, once it has one: its transcript goes there when it ends (the result screen). */
+  const [sessionId, setSessionId] = useState<string>();
   const callRef = useRef<Call>(undefined);
 
   const finish = useCallback((call: Call, outcome: Outcome) => {
@@ -245,19 +264,7 @@ export function useLiveCall(character: CharacterId, provider: VoiceProvider = ge
     [finish],
   );
 
-  const startTimer = useCallback(
-    (call: Call, maxSeconds: number) => {
-      call.startedAt = performance.now();
-      setClock({ left: maxSeconds, total: maxSeconds });
-      call.timer = setInterval(() => {
-        const left = Math.max(0, Math.ceil(maxSeconds - (performance.now() - call.startedAt) / 1000));
-        setClock({ left, total: maxSeconds });
-        askToWrapUp(call, left);
-        if (left === 0) finish(call, "ended");
-      }, 250);
-    },
-    [finish],
-  );
+  const { clock, setClock, startTimer } = useCallTimer(finish);
 
   const start = useCallback(async () => {
     if (callRef.current) return;
@@ -267,13 +274,15 @@ export function useLiveCall(character: CharacterId, provider: VoiceProvider = ge
     setFailure(undefined);
     setLines([]);
     setClock(undefined);
+    setSessionId(undefined);
     const opened = await openCall(call, { character, provider }, (event) => handleEvent(call, event));
     if (typeof opened === "string") return finish(call, opened);
     // The user may have pressed End while we were connecting.
     if (callRef.current !== call) return teardown(call);
+    setSessionId(opened.sessionId);
     startTimer(call, opened.maxSeconds);
     setStatus("live");
-  }, [character, provider, finish, handleEvent, startTimer]);
+  }, [character, provider, finish, handleEvent, startTimer, setClock]);
 
   const end = useCallback(() => {
     if (callRef.current) finish(callRef.current, "ended");
@@ -289,7 +298,7 @@ export function useLiveCall(character: CharacterId, provider: VoiceProvider = ge
   );
   const levels = useCallLevels(callRef);
   const controls = useInCallControls(callRef);
-  return { status, failure, lines, clock, start, end, ...levels, ...controls };
+  return { status, failure, lines, clock, sessionId, start, end, ...levels, ...controls };
 }
 
 /** Read every animation frame by the character, outside React: stable functions over whatever call is live. */

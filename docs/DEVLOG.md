@@ -430,3 +430,18 @@ nextjs` and redeploying fixed it.
   reserved 180 s and $0.30 in Supabase.
 - **Open:** `vercel git connect` still can't see the repo after the Vercel GitHub app was granted, so merges don't
   deploy by themselves yet; production is deployed from the CLI until that's fixed.
+
+## 2026-12-20: Feedback and the result screen (slice C)
+
+- **Mocks hid a permissions bug.** Unit tests and the mocked e2e passed, but the first real token request returned
+  503: the server logged `voice_session_record_failed: permission denied for table sessions`. This Supabase project
+  grants the API roles nothing on new tables; the guard tables never showed it because only `security definer`
+  functions touch them. Fixed with a one-line migration granting `select, insert, update` on `sessions` to
+  `service_role` only. The route released the reserved minutes as designed, so the visitor wasn't charged.
+- **Real round trip:** a scripted 3-turn call produced 3 accurate fixes ("He say me…" → "He told me…") in 4.7–5.1 s
+  of model time, $0.004 per call. Another browser opening the same result gets "This call isn’t here".
+- **Best sentence was weak praise.** The model picked "It was, you know, quite good." The prompt now asks for a
+  correct, filler-free, complete sentence or `null`; with an all-errors transcript it now returns `null` and the
+  block is hidden.
+- **Latency:** ~2 s on top of the model came from five sequential Supabase round trips from a laptop; the spend
+  and save writes now run in parallel. To measure again on Vercel, next to the database.

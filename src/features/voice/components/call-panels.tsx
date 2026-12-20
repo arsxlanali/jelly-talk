@@ -76,26 +76,61 @@ export function DailyCapOffer({ name, failure }: { name: string; failure: "cap_r
   );
 }
 
-/** After the call, until the result screen exists: the handoff it will fill. */
+/**
+ * After the call, on the way to the result screen: the character writes the fixes while the transcript goes to the
+ * server. If it can't be sent (offline), the transcript is still here and the learner can send it again. A call that
+ * never got going (`failure`, nothing to send) offers another try instead.
+ */
 export function CallEnded({
   name,
   failure,
+  sending,
+  onRetrySend,
   onAgain,
 }: {
   name: string;
   failure?: CallFailure;
+  /** writing: the transcript is on its way; failed: it couldn't be sent; undefined: nothing to send. */
+  sending?: "writing" | "failed";
+  onRetrySend: () => void;
   onAgain: () => void;
 }) {
+  if (sending === "failed")
+    return (
+      <Offer
+        card={
+          <p role="alert">Couldn’t send your call to {name}. Check your connection, then send it again.</p>
+        }
+        action={
+          <Button size="lg" onClick={onRetrySend}>
+            Send again
+          </Button>
+        }
+      />
+    );
+  if (sending === "writing")
+    return (
+      <Offer
+        card={
+          <p role="status">
+            {name} is writing your 3 fixes…{" "}
+            <span className="text-world-muted">Only takes a few seconds.</span>
+          </p>
+        }
+        action={
+          <Button size="lg" disabled>
+            Writing your fixes…
+          </Button>
+        }
+      />
+    );
   return (
     <Offer
       card={
         failure ? (
           <p role="alert">{failureCopy[failure]}</p>
         ) : (
-          <p>
-            {name} is writing your 3 fixes…{" "}
-            <span className="text-world-muted">Your result screen is coming in the next build.</span>
-          </p>
+          <p>That call was too short to write anything up.</p>
         )
       }
       action={

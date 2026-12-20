@@ -193,6 +193,12 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
 | Mic denied  | Browser-specific steps to allow the mic, with an illustration of where the icon is                              |
 | Cap reached | Pip waves goodbye for today + when minutes reset + the Plus offer (a paywall entry point)                       |
 
+**Result screen.** Pip's world, Pip beside the text (above it on a phone) with a mood that follows the result:
+thinking while writing, happy when ready, encouraging when the call was too short, sad on failure. The corrections
+are the one bold element: what they said in muted strikethrough, the better version in Fredoka and `text-success`,
+the reason in small body text. No numbered markers (the fixes aren't a sequence); filler words are a sentence, not a
+chart. The locked report shows its real headings with empty bars and the unlock button, never blurred text.
+
 ## 7. Accessibility
 
 AA contrast · visible `:focus-visible` ring (`focus` token) · real buttons and links · labels on all controls ·

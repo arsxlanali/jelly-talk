@@ -27,6 +27,52 @@ export type Database = {
         };
         Relationships: [];
       };
+      sessions: {
+        Row: {
+          character_id: string;
+          expires_at: string;
+          feedback: Json | null;
+          feedback_attempts: number;
+          feedback_cost_usd: number;
+          feedback_status: string;
+          finished_at: string | null;
+          id: string;
+          seconds: number;
+          started_at: string;
+          transcript: Json | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          character_id: string;
+          expires_at: string;
+          feedback?: Json | null;
+          feedback_attempts?: number;
+          feedback_cost_usd?: number;
+          feedback_status?: string;
+          finished_at?: string | null;
+          id?: string;
+          seconds: number;
+          started_at?: string;
+          transcript?: Json | null;
+          user_id: string;
+        };
+        Update: {
+          character_id?: string;
+          expires_at?: string;
+          feedback?: Json | null;
+          feedback_attempts?: number;
+          feedback_cost_usd?: number;
+          feedback_status?: string;
+          finished_at?: string | null;
+          id?: string;
+          seconds?: number;
+          started_at?: string;
+          transcript?: Json | null;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       spend_daily: {
         Row: {
           day: string;
@@ -67,6 +113,14 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      add_spend: { Args: { p_usd: number }; Returns: undefined };
+      claim_call_feedback: {
+        Args: { p_session: string; p_transcript: Json; p_user: string };
+        Returns: {
+          character_id: string;
+          transcript: Json;
+        }[];
+      };
       release_voice_call: {
         Args: {
           p_ip_hash: string;

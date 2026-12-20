@@ -12,6 +12,8 @@ export const voiceSessionGrantSchema = z.object({
   apiVersion: z.string().min(1),
   maxSeconds: z.number().int().positive(),
   expiresAt: z.string(),
+  /** The call's id on our server: the browser sends the transcript there when the call ends. */
+  sessionId: z.uuid(),
 });
 export type VoiceSessionGrant = z.infer<typeof voiceSessionGrantSchema>;
 

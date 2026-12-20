@@ -1,0 +1,39 @@
+import { z } from "zod";
+import { finishCall } from "@/server/services/call-feedback";
+import { signedInVisitor } from "@/server/services/visitor";
+
+/** A 3-minute call is a few dozen lines; these limits only stop a client from sending a novel to the model. */
+const bodySchema = z.object({
+  transcript: z
+    .array(z.object({ speaker: z.enum(["user", "character"]), text: z.string().max(2000) }))
+    .max(300),
+});
+
+const noStore = { "Cache-Control": "no-store" };
+const json = (body: unknown, status: number) => Response.json(body, { status, headers: noStore });
+
+/**
+ * The call ended: store its transcript and write the feedback. Owner only, once per attempt (the claim in the
+ * database); calling it again returns what is stored, so a retry after a dropped response is safe.
+ */
+export async function POST(request: Request, ctx: RouteContext<"/api/sessions/[id]/finish">) {
+  const requestId = crypto.randomUUID();
+  const id = z.uuid().safeParse((await ctx.params).id);
+  if (!id.success) return json({ error: "not_found" }, 404);
+
+  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return json({ error: "invalid_request" }, 400);
+
+  const visitor = await signedInVisitor();
+  if (!visitor.ok) return json({ error: "not_found" }, 404);
+
+  const finished = await finishCall({
+    sessionId: id.data,
+    userId: visitor.userId,
+    transcript: parsed.data.transcript,
+    requestId,
+  });
+  return finished.ok
+    ? json(finished.result, 200)
+    : json({ error: finished.reason }, finished.reason === "not_found" ? 404 : 503);
+}

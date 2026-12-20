@@ -5,6 +5,7 @@ import type { CharacterId } from "@/features/characters/cast";
 import type { VoiceSessionGrant } from "@/features/voice/provider";
 import { guardEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { createSession } from "@/server/db/sessions";
 import { releaseVoiceCall, reserveVoiceCall, type Refusal } from "@/server/db/usage";
 import { mintVoiceToken } from "./voice-session";
 
@@ -35,13 +36,18 @@ export type CallStart =
 
 type Caller = { character: CharacterId; userId: string; ip: string; requestId: string };
 
-export const callDeps = { reserve: reserveVoiceCall, release: releaseVoiceCall, mint: mintVoiceToken };
+export const callDeps = {
+  reserve: reserveVoiceCall,
+  release: releaseVoiceCall,
+  mint: mintVoiceToken,
+  record: createSession,
+};
 
 /**
  * Starts a voice call only if the visitor has time left today, their IP has starts left, and today's AI spend stays
  * under the ceiling; all three are checked and reserved in one database transaction. Seconds are charged when the
- * token is minted and never refunded on hang-up (tokens can't be revoked); they are given back only if no token was
- * issued.
+ * token is minted and never refunded on hang-up (tokens can't be revoked); they are given back only if the browser
+ * never gets a token. The call is recorded as a session, whose id the browser uses to ask for feedback afterwards.
  */
 export async function startVoiceCall(
   { character, userId, ip, requestId }: Caller,
@@ -69,10 +75,18 @@ export async function startVoiceCall(
 
   const { seconds, usd } = reservation;
   logger.info("voice_call_reserved", { requestId, character, seconds, reservedUsd: usd });
-  const session = await deps.mint(character, { requestId, seconds }, now);
-  if (session.ok) {
-    const { ok: _ok, ...grant } = session;
-    return { ok: true, grant };
+  const minted = await deps.mint(character, { requestId, seconds }, now);
+  if (minted.ok) {
+    const { ok: _ok, ...token } = minted;
+    const recorded = await deps.record({
+      userId,
+      characterId: character,
+      seconds,
+      expiresAt: token.expiresAt,
+    });
+    if (recorded.ok) return { ok: true, grant: { ...token, sessionId: recorded.id } };
+    // The token is never handed out, so nobody can use the reservation: give it back.
+    logger.error("voice_session_record_failed", { requestId, cause: recorded.cause });
   }
 
   const released = await deps.release(userId, ipHash, seconds, usd);
