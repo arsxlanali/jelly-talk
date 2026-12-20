@@ -11,8 +11,6 @@ import {
 const stripe = {
   STRIPE_SECRET_KEY: "sk_test_123",
   STRIPE_WEBHOOK_SECRET: "whsec_123",
-  STRIPE_PRICE_PLUS_MONTHLY: "price_m",
-  STRIPE_PRICE_PLUS_YEARLY: "price_y",
 };
 
 describe("parseEnv", () => {
@@ -49,9 +47,9 @@ describe("parseEnv", () => {
   });
 
   it("names the group and every missing variable in one error", () => {
-    const { STRIPE_SECRET_KEY: _key, STRIPE_PRICE_PLUS_YEARLY: _price, ...partial } = stripe;
+    const { STRIPE_SECRET_KEY: _key, STRIPE_WEBHOOK_SECRET: _secret, ...partial } = stripe;
     expect(() => parseEnv("Stripe", stripeEnvSchema, partial)).toThrow(
-      /missing Stripe environment variables: STRIPE_SECRET_KEY, STRIPE_PRICE_PLUS_YEARLY/,
+      /missing Stripe environment variables: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET/,
     );
   });
 
