@@ -131,3 +131,133 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   Pip "not cheeky enough". Poses roughly doubled (lean, tilt, the thinking look-away), nods and stretches on
   syllables doubled, a hop on stressed words and on every mood change, and the persona now roasts the situation
   with running jokes, still never the learner's English.
+
+### 2026-12-19: The call screen (phone and desktop)
+
+- **Measured before designing.** One 38-second scripted test call (macOS `say` as the fake mic, the engineer's OK,
+  a few cents): Gemini's caption text streams about one chunk per second of audio and lands 0.5–1 s before it is
+  heard, so the current word can be estimated from audio _played_. The audio stalled once for ~8 s mid-reply, which
+  is why the highlight follows played audio, not a clock. `interimInputTranscription` never arrived: the user's
+  words come in one piece after they finish, so the screen shows "Pip is listening…" live instead of fake live text.
+- **Mocked Gemini in e2e.** Playwright's `routeWebSocket` stands in for the Live API (setup, timed audio and caption
+  chunks), so the whole call screen is tested on phone and desktop with no key and no cost.
+- **Screenshots caught five layout bugs** the tests could not: the desktop transcript covered the stage, the panel
+  stayed over "Talk again" after the call, "Pip is listening" showed while Pip talked (its own voice in the mic),
+  "End call" wrapped at 375 px, and caption word gaps were doubled by the highlight padding.
+
+### 2026-12-19: Touch with weight, and Pip answers back
+
+- **Engineer's feedback:** "dragging and pinching have no impact … I can hit and get the answer from the
+  character." A hit is now told apart from a tap by the pointer's speed _before_ it touches (sampled on
+  `pointermove`); a phone has no approach, so a quick fast swipe off the body counts as a slap. A hit shoves the
+  whole body (a new shift spring the shader applies), squeezes the eyes into an "ouch", then glares. Drag slides the
+  body on a heavier spring than the grabbed spot, so it lags; two fingers squash it with its volume kept.
+- **One list of lines, three uses.** `reactions.ts` feeds the speech bubble, the voice clips and (as notes) the live
+  model, so text and sound can't drift. In a call the model answers the touch in its own voice, throttled to one
+  note per 8 s; the mocked-socket e2e checks two quick pokes send exactly one note.
+- **Clips: generated once, not at runtime.** Gemini TTS (`gemini-3.8-flash-tts`, Puck, the call voice) via a
+  one-off script the engineer ran with their key (I can't read env files): 12 clips, 260 KB of AAC, about half a
+  cent. The docs had moved TTS to the Interactions API, so the request shape came from the docs, not memory.
+  `afconvert` could not decode AAC inside the sandbox, so the clips were checked by decoding them in Chromium
+  instead: all start within 0.08 s except one at 0.28 s; three run past the 2.4 s bubble, which became 3.5 s.
+- **A test that was right to fail:** before the clips existed their 404s broke the "no console errors" poke test.
+  It stayed red until the clips were in, instead of being loosened.
+
+### 2026-12-19: Brows, arms and sadness
+
+- **Reference, feel only:** the engineer pointed at a snowman sidekick (stick arms, huge brows) for how much a
+  simple character can act. Taken: brows that do most of the acting and limbs that gesture. Nothing of the design.
+- **Brows drive the lids.** One uniform (raise, slant, sly) both paints the brow and cuts the eye bead with a
+  plane, so a frown _is_ a glare and a worried brow droops the eye: no separate lid animation to keep in sync. The
+  hit's glare used to be half-closed eyes; it is now low, cross brows, which reads from across a room.
+- **Arms were invisible at first.** Raised, they swung into the widest part of the drop and vanished; the hello
+  wave barely showed in frame captures. Fix: bring them forward (z), thicken them (thin jelly absorbs almost no
+  light, so they looked pale) and keep "arms up" under ~2.2 rad, waving sideways instead of overhead.
+- **Loneliness needed its own clock.** The speech envelopes start at "silent forever", so Pip would have moped the
+  moment a call opened. The call behaviour now counts silence from the call's start; tests cover a quiet start
+  (not sad), sadness after 8 s, the nudge, and cheering up when the user talks.
+- A ghost outline in one capture was the still poster mid-fade on a slow software renderer, not a shader bug:
+  checked by waiting for the canvas to go live before capturing.
+
+### 2026-12-19: Pip stops being a drop
+
+- **Engineer's call:** "why are we sticking with just a drop of jelly as the character? Can't we be more
+  creative?", and the arms were "too small or stubby". Fair: a drop is a shape, not a character, and the arms had
+  been bolted onto it. Options offered with sketches (floppy-eared blob, sprout-topped blob, mochi gremlin, keep the
+  drop); the engineer took the floppy-eared blob, time-boxed so the money path still starts today.
+- **Ears replace arms.** Each ear is two tapered segments: a firm base that follows the mood and a loose tip on its
+  _absolute_ angle, so it trails the base, overshoots and flops (secondary motion without a physics engine).
+  Listening is literally "all ears" (both straight up), cross pins them flat, sad lets them hang, thinking flops one.
+- **Snags:** `half` is a reserved word in GLSL ES (renamed before it broke the shader); the eyes sank into the new,
+  narrower head until `eyeDepth` matched its surface; thin ears looked ghostly until thickened; and the still
+  poster showed seams because the left ear and feet were drawn anticlockwise, which cancels under the default
+  fill rule. Every outline now runs the same way.
+
+### 2026-12-20: Making it read as jelly
+
+- **Engineer's feedback, with a reference image** (a glossy jelly character, used for feel only): the ears "look
+  like horns", and "the jelly has circles in it".
+- **The circles were two bugs, not style.** The march through the body stepped out of the far side by up to
+  0.02, so the thickness (and the colour) came in bands, showing as contour rings; five halving steps on the last
+  step remove them. The air bubbles were drawn as hollow rings; they are now solid and bright in the middle.
+- **What made the reference read as jelly:** hard white glints even on surfaces facing you (Fresnel alone gave
+  almost none head-on), less milkiness so the colour stays deep, light pooling brighter at the bottom, and eyes with
+  big catchlights. All four added. Thin parts (ears, feet) went pale because they absorb almost nothing; every
+  path now counts as at least a little thick.
+- **Ears:** horn-like because they tapered to a point and stood up. Now leaves with round lobes, out to the sides
+  with the tips hanging over at rest (lop-eared), on a looser tip spring; they still perk up to listen.
+
+### 2026-12-20: The rings were never in the jelly
+
+- **The engineer still saw "circles in the centre"** after the first fix. My captures used a software renderer
+  that drops the canvas to 0.6× resolution, which smeared the rings into something I misread; on the real GPU
+  (Chromium on Metal) they were obvious. Debugging moved to the GPU for good.
+- **Isolating, not guessing:** each ingredient was rendered alone and read back as pixel values down one column.
+  Thickness, normals, even a perfect sphere's _exact_ normal all showed the same bumps, while the hit point
+  matched an analytic ray–sphere hit to under 0.0005. Everything measured passed through the same last step:
+  edge alpha, computed from the march's leftover distance (up to 0.0005 t, varying with the number of steps
+  taken). Against a 1.5-pixel smoothstep that made the body up to ~15% transparent in onion rings, letting the
+  halo through.
+- **Fix:** re-measure the distance after settling the hit, so real hits are opaque and only true near misses at
+  the outline get partial alpha. My earlier claim (commit 7c4b9a6) that halving the inner march's last step
+  removed the rings was wrong; that change, a later over-stepping march and a dither were all reverted.
+
+### 2026-12-20: The landing comes alive (one stage, a story)
+
+- **Engineer's feedback:** the landing felt blank; they sent a recording of the reference site and asked for that
+  level of life. Plan agreed: one full-screen stage behind a scroll story, not motion bolted onto cards (ADR 0008).
+- **A seam along every word.** A faint line ran across the wall at the top of each giant word's box, past where
+  the letters end. The texture was sampled only inside the box, so 2×2 pixel quads on its border had broken
+  derivatives and the GPU picked the smallest mip (the whole word averaged). Sampling everywhere and masking after
+  removed it.
+- **The word was placed for the wrong screen.** On a phone the first word showed as a huge "H" behind the headline:
+  its place was computed when the beat started, before the stage knew the viewport. Places are now computed every
+  frame from the beat. The same pass caught "Hello!" reading as "Hell" with Pip covering "o!"; it is "Speak up!".
+- **Goo fused the row.** Bloop and Miso stayed joined after the split. Goo now follows motion: strong while bodies
+  split, travel or melt, gone 0.8 s after they stand still.
+- **e2e froze, then flaked.** Four canvases had timed out; one stage at full screen ran at ~1 fps in software GL and
+  took ~11 s to step its resolution down, frozen the whole time. Software GL (SwiftShader, llvmpipe) is now detected
+  and the stage shows still drawings; a slow real GPU drops to low resolution after three crawling frames. The smoke
+  test still failed 1 in 6 runs: the renderer had been compiling its big shader before the software check, stalling
+  the click on "Talk to Pip". Checking before compiling fixed it (12/12, smoke 8/8 repeated).
+
+### 2026-12-20: The cast flashed by; text slid over the jelly
+
+- **Engineer's feedback:** the cast chapter was gone in a flick of the thumb, text floated over the characters
+  without touching them, and paragraphs were hard to read on the moving wall. Chosen: chapters that hold still, a
+  roll call that spotlights each friend, text that pushes the jelly, bigger type on jelly cards, snapping.
+- **A card shoved Sterling off screen.** The push had no limit, and a full-height card kept pushing. It is now capped
+  at most of a body's radius, so the body squashes instead of leaving.
+- **A black frame mid-scroll.** I suspected NaN in the director and wrote a seeded fuzz test (5 seeds × 3000 frames
+  of random beats, viewports and boxes). It found nothing. The real cause: the frame loop resized the canvas after
+  drawing, and resizing clears it. It now adapts before it draws.
+- **The smoke test failed about 1 run in 6, and I chased the wrong cause three times.** Scroll snapping, a tap
+  during momentum scroll, hydration. Each fix was real UX or harmless, but none fixed it. Tracing the main thread
+  showed it: after the click the URL changed in about 100 ms, then the talk page blocked for about 9.5 s compiling
+  the jelly shader in SwiftShader. Playwright's `toHaveURL` reads the URL from inside the page, so it saw the old "/".
+  Fixes: the wall code is compiled out of the talk shader (`#define WALL`), linking waits on
+  `KHR_parallel_shader_compile` (SwiftShader lacks it, real GPUs have it), and the talk page's Pip keeps its poster
+  on software GL with its brain still answering pokes. No main-thread block over 200 ms remains. Full e2e: 48/48
+  across four repeats.
+- **A test that passed by accident.** The drag test dragged in a few milliseconds. It only passed because the frozen
+  page then took one giant spring step. It now holds the stretch for 300 ms, as a person would.

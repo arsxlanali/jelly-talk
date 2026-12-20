@@ -18,7 +18,8 @@ before they are brave enough to talk to it.
 - **One world per screen**: the active character's tint, ink and jelly. Paying for Plus is visible: Sterling's plum
   world replaces Pip's peach one.
 - Speak like a kind tutor: short sentences, second person, no jargon, never shaming ("Try 'I went', not 'I goed'").
-- Show, don't explain: the first screen shows Pip and one button, not a feature list.
+- Show, don't explain: the first screen shows Pip and one button, not a feature list. The landing tells the rest as a
+  short story the cast acts out (§5, "The landing stage"), not as feature cards.
 
 **We avoid** the common AI-generated defaults: cream with a terracotta accent, purple gradients, frosted-glass blur,
 rows of identical cards with grey shadows, all-caps eyebrow labels, emoji as icons, "→" on every button, centred walls
@@ -26,7 +27,8 @@ of text, fade-up animations on every section. Gradients appear **only inside the
 
 ## 2. Colour: character worlds
 
-A world is set with `data-world="pip|sterling"` on a page's root; utilities read it (`bg-world-tint`, `text-world-ink`).
+A world is set with `data-world="pip|sterling|bloop|miso"` on a page's root, or on one block (the landing's cast
+cards); utilities read it (`bg-world-tint`, `text-world-ink`).
 Every text pair passes AA; `src/app/globals.test.ts` checks it.
 
 | Token        | Pip (free) | Sterling (Plus) | Use                                           |
@@ -43,14 +45,24 @@ Every text pair passes AA; `src/app/globals.test.ts` checks it.
 | `on-fill`    | `#4A1E12`  | `#FFFFFF`       | text on a jelly fill                          |
 
 Shared: `success #1A7A50` (corrected sentences), `danger #C2412D` (errors, text and icons only), `focus #2F6FEB`
-(2 px ring, 2 px offset). Bloop (`#B8E05A`) and Miso (`#3CC2B4`) get worlds when they become playable.
+(2 px ring, 2 px offset). Bloop (`#B8E05A`) and Miso (`#3CC2B4`) have worlds too, built the same way in
+`globals.css`, so the landing can show each locked character in its own colour.
+
+**Walls** (`wall`: Pip `#FFD36B`, Sterling `#C7C4F5`, Bloop `#F9A8C9`, Miso `#F6C9A0`) are the landing's saturated,
+full-screen backgrounds. Each contrasts with its character's body so the jelly pops, and each passes AA with the
+world's `ink` and `muted` (tested). The page takes the wall of the chapter in view.
 
 ## 3. Typography
 
-- **Display: Titan One** (one weight, 400): headings, character names, jelly buttons. Short lines only; never body text.
-- **Body: Nunito** (variable): everything else. Its rounded terminals match the display face and stay readable for
-  learners. Both load through `next/font`. Chosen from the type board (`docs/design/type-board-*.jpg`) over Fredoka +
-  DM Sans (too close to SaaS) and Gluten + Outfit (odd letterforms are a cost for learners).
+- **Display: Fredoka** (variable weight 300–700 and width 75–125): headings, character names, jelly buttons. The
+  width axis lets type squash with the jelly (`font-stretch` on press and on headline entrances); never body text.
+- **Text: Atkinson Hyperlegible Next** (variable weight 200–800): captions, corrected sentences, UI and body. Built so
+  I/l/1, O/0 and rn/m cannot be confused, which matters most for learners reading their own fixes.
+- Both load through `next/font`. v2 (2026-12-19) replaced Titan One + Nunito after the call-UX research
+  (`docs/research/character-call-ux.md`): Titan One has one weight and fails at caption size, and the caption face
+  must put letter accuracy first. The pairing stays playful through the display face, not the reading face.
+- **Captions:** text face, 600 weight, `xl` on phone and `2xl` on desktop, at most two lines of about 42 characters.
+  The current word sits in a pill of the world `soft` colour; words the character stresses in capitals keep them.
 - Scale (major third, rem): `xs 0.75` · `sm 0.875` · `base 1` · `lg 1.25` · `xl 1.563` · `2xl 1.953` · `3xl 2.441` · `4xl 3.052`.
 - Line height 1.5 for body, 1.0–1.1 for display. Measure ≤ 70ch. `text-wrap: balance` on headings, `pretty` on paragraphs.
 - **Sentence case everywhere**, buttons included. Real typographic characters: `…`, curly quotes, `tabular-nums` for timers.
@@ -67,6 +79,8 @@ Shared: `success #1A7A50` (corrected sentences), `danger #C2412D` (errors, text 
 - **The jelly material** (`.jelly` in `globals.css`): a top-to-bottom fill (`fill-light` → `fill` → `fill-deep`), a
   2 px `rim`, a white highlight streak with a dot near the top, an inner shade at the bottom and a soft drop in the
   rim colour. Used for primary buttons only. Quiet buttons are flat `soft` pills; bubbles are `card` with a `soft` rim.
+- **Jelly cards** (`jelly-card jelly-panel`): the pale material at radius `md`, holding the landing's paragraphs so
+  they read on any wall. `jelly-press` lets a card give way where a character presses into it (`--press`, 0–1).
 
 ## 5. Motion
 
@@ -79,16 +93,54 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
 | `duration-slow`   | 320 ms                         | sheets, dialogs, page-level changes   |
 | `ease-standard`   | `cubic-bezier(0.2, 0, 0, 1)`   | most UI                               |
 | `ease-emphasised` | `cubic-bezier(0.3, 0, 0, 1.3)` | a confirming bounce (unlock, "nice!") |
+| `ease-spring`     | damped spring in `linear()`    | a button springing back after a press |
+| `duration-spring` | 640 ms                         | with `ease-spring`                    |
 
-- **UI** uses CSS transitions on `transform` and `opacity` only, never `transition: all`. Press = scale 0.97.
-- **Press** on a jelly button squishes it (wider and shorter, transform only) and springs back with `ease-emphasised`.
+- **UI** uses CSS transitions on `transform` and `opacity` only, never `transition: all`.
+- **Every button moves like jelly** (`squish`): it swells a little under a mouse, sinks fast when pressed
+  (`duration-fast`) and springs back past rest when let go (`ease-spring`). Touch screens skip the hover.
+- **Primary jelly buttons** (`jelly-surface jelly`: the glossy material, then its motion) rise under a mouse with their highlight sliding along, squash wider and
+  shorter when pressed, and wobble back with `ease-spring`.
 - **The characters** are real-time 3D jelly (ADR 0007): a WebGL2 signed-distance-field renderer driven by a small
   "brain" of springs. They breathe, blink, follow the pointer with their eyes, dent and wobble when poked, and change
   expression (happy, listening, thinking, surprised, encouraging). While talking, the mouth follows the voice level.
-  A still poster of the same character shows before WebGL starts and wherever it can't run.
+  A still poster of the same character shows before WebGL starts and wherever it can't run (on software GL too: the
+  poster still answers pokes).
+- **Brows and ears carry the feeling** at phone size, where the mouth is a few pixels wide. Painted brows lift,
+  frown, worry or go sly, and the upper lids follow them (a frown is a glare, a worried brow droops the outer
+  corner). Pip is a squat gummy on stubby feet with two long floppy ears (same jelly, blended in). Each ear has a
+  firm base that follows the mood (straight up to listen, pinned flat when cross, hanging when sad) and a loose tip
+  that trails it and flops after every hop, hit and drag. Pip waves hello with an ear and twitches one on stressed
+  words.
+- **Sadness is part of the act.** After about 8 s with nobody talking in a call, Pip's ears droop, it looks at the
+  floor and sighs, then perks up every few seconds to nudge you; it also mopes for a moment when the time runs out.
+- **Touch has weight.** A tap pokes, a fast hit (or a quick slap on a phone) knocks the body away with an "ouch"
+  and a glare, a drag slides the whole body after the finger, two fingers squash it. The body deforms as one piece
+  and keeps its volume: a press sinks in, then turns into a pull that leans the whole body after the finger; a pinch
+  squashes along the line between the fingers and bulges across it, standing on its feet; every touch sends a ripple
+  over the skin, and letting go rings past rest. The canvas reaches a quarter of the box past each side, so none of
+  this is cut off. Outside a call the character
+  answers in a speech bubble (`pop-in`: `duration-slow`, `ease-emphasised`, a fade under reduced motion) and a short
+  clip in its own call voice; in a call the live model answers out loud.
+- **The landing stage** (ADR 0008): one full-screen jelly scene behind the page; the text scrolls over it in
+  chapters, each a beat (who is on stage, where, the wall colour, a giant word). Between beats the lead travels on
+  springs and lags behind like a carried jelly, morphs into the next character, pinches off pieces that grow into the
+  cast (joined by goo while they move) and melts them back; the new wall colour floods in from behind it in a
+  wobbling ring, and a pale word the width of the screen sits behind the cast, bent by the jelly in front of it.
+  Loose drops orbit the lead. Text sits on the side opposite the character on wide screens and below it on a phone.
+  **Chapters hold still**: each one pins (`chapter`, about two screens; `chapter-long`, about four, for the cast) so
+  the jelly can act before the next beat. On desktop the page snaps to chapters (`proximity`); on a phone it does
+  not, because snapping pulled the Talk button away mid-swipe. **Text pushes the jelly**: headings and cards are
+  obstacles (`data-jelly-obstacle`). A character they touch is shoved aside on a spring (capped below its radius),
+  squashed along the push, looks at the text and wobbles back when it leaves. The card gives a little where it is
+  pressed, and the giant word fades behind text. **The roll call**: in the cast chapter, scrolling spotlights each
+  friend in turn. That friend grows a little and pops, the others look at it, and its row in the card lights up in
+  the world colour.
+  A pale jelly nav pill (`jelly-card`) at the top and a dark jelly bar (`jelly-ink`) at the bottom ("Practise
+  _topic_ with Pip", topics cycling) keep a call one tap away. Without a GPU the cast stands as still drawings.
 - **Page changes:** the View Transitions API between talk and result where supported, otherwise an instant swap.
 - **Loading:** skeletons shaped like the content, with a gentle shimmer; Pip "thinking" while feedback generates.
-- **`prefers-reduced-motion`:** the jelly keeps blinking and changing expression but drops breathing, wobble and bounce; no button squish, shimmer or view transitions.
+- **`prefers-reduced-motion`:** the jelly keeps blinking and changing expression but drops breathing, wobble and bounce; no button squish, shimmer or view transitions. On the landing, characters, colours and words change in place (no travel, morph or flood) and the bar's topics hold still.
 
 ## 6. States (every screen)
 

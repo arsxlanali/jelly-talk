@@ -39,14 +39,17 @@ const pairs: [string, string, number][] = [
   ["ink", "soft", 4.5],
   ["on-fill", "fill", 4.5],
   ["rim", "tint", 3],
+  // The landing's walls are bright: the page text sits right on them.
+  ["ink", "wall", 4.5],
+  ["muted", "wall", 4.5],
 ];
 
 describe("character worlds", () => {
   const all = worlds();
 
-  it("defines Pip's and Sterling's worlds with every token", () => {
-    expect([...all.keys()]).toEqual(["pip", "sterling"]);
-    for (const tokens of all.values()) expect(tokens.size).toBe(10);
+  it("defines a world for every character, with every token", () => {
+    expect([...all.keys()]).toEqual(["pip", "sterling", "bloop", "miso"]);
+    for (const tokens of all.values()) expect(tokens.size).toBe(11);
   });
 
   it.each([...all.keys()])("%s meets AA for every text pair and 3:1 for the rim", (name) => {

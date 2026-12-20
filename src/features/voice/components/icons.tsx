@@ -1,0 +1,63 @@
+import type { ReactNode } from "react";
+
+/** Outline icons for the call dock: 24 px, 1.5 px stroke, round joins (DESIGN.md §4). Decorative: the button names them. */
+function Icon({ children }: { children: ReactNode }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      className="size-6"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {children}
+    </svg>
+  );
+}
+
+export const SoundIcon = () => (
+  <Icon>
+    <path d="M4 9.5h3l5-4v13l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" />
+  </Icon>
+);
+
+export const SoundOffIcon = () => (
+  <Icon>
+    <path d="M4 9.5h3l5-4v13l-5-4H4zM16 9.5l5 5M21 9.5l-5 5" />
+  </Icon>
+);
+
+export const MicIcon = () => (
+  <Icon>
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+  </Icon>
+);
+
+export const MicOffIcon = () => (
+  <Icon>
+    <path d="M15 9.3V6a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 5 2.2M5 11a7 7 0 0 0 11.5 5.4M19 11a7 7 0 0 1-.6 2.8M12 18v3M3 3l18 18" />
+  </Icon>
+);
+
+export const HangUpIcon = () => (
+  <Icon>
+    <path d="M3.5 14.5c4.7-4.2 12.3-4.2 17 0l-1.8 2.6a1 1 0 0 1-1.3.3l-2.5-1.3a1 1 0 0 1-.5-1v-1.6a11 11 0 0 0-4.8 0v1.6a1 1 0 0 1-.5 1l-2.5 1.3a1 1 0 0 1-1.3-.3z" />
+  </Icon>
+);
+
+export const CaptionsIcon = () => (
+  <Icon>
+    <rect x="3" y="5" width="18" height="14" rx="3" />
+    <path d="M10 10.5a2 2 0 1 0 0 3M16 10.5a2 2 0 1 0 0 3" />
+  </Icon>
+);
+
+export const TranscriptIcon = () => (
+  <Icon>
+    <path d="M5 4h14v16H5zM8.5 8.5h7M8.5 12h7M8.5 15.5h4" />
+  </Icon>
+);

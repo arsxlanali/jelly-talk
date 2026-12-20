@@ -1,3 +1,5 @@
+import type { Deformation } from "./brain/deform";
+
 /**
  * Everything the renderer needs for one frame: the contract between the brain (which decides) and the body (which
  * draws). Angles in radians, distances in body units, face values roughly 0–1.
@@ -10,6 +12,9 @@ export type Pose = {
   tilt: number;
   lean: number;
   yaw: number;
+  /** Where the whole body has slid to (dragged, knocked by a hit), in body units. */
+  shiftX: number;
+  shiftY: number;
   /** Lift off the floor. */
   bounce: number;
   wobbleAmount: number;
@@ -41,4 +46,24 @@ export type Pose = {
   /** −1 frown, 0 flat, 1 big smile. */
   smile: number;
   blush: number;
+  /** Brows (and the upper lids that follow them): raised (+) or lowered (−); inner ends up (+, sad) or down (−,
+   * cross); sly lifts the right brow and lowers the left. */
+  browRaise: number;
+  browSlant: number;
+  browSly: number;
+  /**
+   * Ears, in radians out from straight up: the base half of each ear, and its tip (also absolute, so it can lag
+   * behind the base and flop). About 0.55 and 1.05 at rest; π/2 is straight out to the side.
+   */
+  earLeft: number;
+  earRight: number;
+  earTipLeft: number;
+  earTipRight: number;
+  /** The whole body's stretch, shear and bend (a knock, a drag, a squeeze), kept to its volume. */
+  deform: Deformation;
+  /** A ripple running over the skin from a touch: where it started (face plane), its age in seconds, its height. */
+  rippleX: number;
+  rippleY: number;
+  rippleAge: number;
+  rippleAmount: number;
 };

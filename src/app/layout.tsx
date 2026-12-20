@@ -1,15 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Nunito, Titan_One } from "next/font/google";
+import { Atkinson_Hyperlegible_Next, Fredoka } from "next/font/google";
 import "./globals.css";
 
-// Titan One has a single weight; Nunito is variable. Exposed as CSS variables for the font tokens in globals.css.
-const titanOne = Titan_One({
-  weight: "400",
+// Both variable; Fredoka keeps its width axis so display type can squash with the jelly (DESIGN.md §3).
+// Exposed as CSS variables for the font tokens in globals.css.
+const fredoka = Fredoka({ subsets: ["latin"], axes: ["wdth"], variable: "--font-fredoka", display: "swap" });
+const atkinson = Atkinson_Hyperlegible_Next({
   subsets: ["latin"],
-  variable: "--font-titan-one",
+  variable: "--font-atkinson",
   display: "swap",
 });
-const nunito = Nunito({ subsets: ["latin"], variable: "--font-nunito", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Talk with Pip: speaking practice that feels like a chat",
@@ -23,7 +23,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`h-full ${titanOne.variable} ${nunito.variable}`}>
+    <html lang="en" className={`h-full ${fredoka.variable} ${atkinson.variable}`}>
       <body className="flex min-h-full flex-col">{children}</body>
     </html>
   );
