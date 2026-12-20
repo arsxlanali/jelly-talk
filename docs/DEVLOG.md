@@ -39,3 +39,34 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   three topic branches and PRs with scoped commits. The rules are now enforced, not just written: `attribution` off
   in `.claude/settings.json`, a tested `commit-msg` hook (Conventional Commits, no generic subjects, no AI trailers),
   `pre-commit` and the agent guard refuse commits on `main` (except the root commit a PR needs as its base).
+
+## 2026-12-19: Voice spike (slice 1)
+
+- **npm 11 blocks install scripts by default.** Installing `@google/genai` printed a warning that the `protobufjs`
+  postinstall did not run. We left it unapproved: we only call the SDK's REST token endpoint, and nothing broke.
+- **The docs and the SDK disagree on the token API version.** Live API docs use `v1beta`; the SDK's JSDoc says
+  `v1alpha` and logs a warning otherwise. We start with `v1beta` in one constant and settle it on the first real call
+  (ADR 0005, open checks).
+- **The system prompt can be locked into the token.** With `liveConnectConstraints`, every field set in the config
+  (including `systemInstruction`) is locked, so a user with devtools cannot turn Pip into a free general assistant on
+  our bill. The browser's `setup` message sends only the model.
+- **The SDK is 173 kB gzipped in the browser.** Too heavy for the first page a learner sees, so the browser speaks
+  the protocol over a plain WebSocket and the SDK stays on the server (ADR 0005).
+- **TypeScript 5.9 typed arrays.** `copyToChannel` wants `Float32Array<ArrayBuffer>`, and our decoder returned
+  `Float32Array<ArrayBufferLike>`. We fixed the decoder's return type instead of casting.
+- **Measuring latency from the wrong event.** The first plan timed replies from the user's input transcript, but
+  that transcript can arrive _after_ Pip has started answering. Latency is now measured from the last loud mic
+  chunk (RMS over 0.02) to the first reply audio, which is the delay a learner actually feels.
+- **A design token that never worked.** `duration-base` from DESIGN.md compiled to nothing: Tailwind 4's
+  `duration-*` takes numbers only. We found it by grepping the built CSS, and added `@utility` rules that also set
+  `--tw-duration`.
+- **A 404 that returns 200.** `/talk/nobody` renders the not-found page with status 200: with Cache Components the
+  prerendered shell starts the response before `notFound()` runs, and Next adds `noindex` instead (bundled docs,
+  loading.md "Status codes"). Documented behaviour, so the e2e test asserts the page and the tag.
+- **Next's route announcer is an alert too.** `getByRole("alert")` matched our error and Next's empty
+  `#__next-route-announcer__`. The test now matches our alert by its text.
+- **Correction from the engineer: an access code in the UI.** The spike gated the token route with a shared code
+  typed into the page. The engineer asked which app does that, and rightly: none. It also breaks the no-sign-up
+  promise, and I had researched the protocol but not how voice apps protect a token endpoint. I checked Vercel's
+  docs first, then replaced it with a fail-closed `VOICE_ENABLED` switch set only for Preview, which Vercel
+  Authentication already protects. Production refuses until the real caps exist (ADR 0005).
