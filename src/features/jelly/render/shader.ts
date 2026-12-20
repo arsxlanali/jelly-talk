@@ -37,8 +37,16 @@ layout(location = 0) in vec2 position;
 void main() { gl_Position = vec4(position, 0.0, 1.0); }
 `;
 
-export const fragmentShader = `#version 300 es
-precision highp float;
+/**
+ * The fragment shader, in two builds: with the landing's wall (WALL 1) or the talk page's transparent studio (WALL 0).
+ * A compile-time switch, not a uniform, so the talk page never compiles the wall: its word and fade loops are
+ * inlined at every call site, and compiling them cost seconds on software GL.
+ */
+export const fragmentShader = (wall: boolean) => `#version 300 es
+#define WALL ${wall ? 1 : 0}
+${fragmentBody}`;
+
+const fragmentBody = `precision highp float;
 precision highp int;
 out vec4 outColor;
 
@@ -72,11 +80,12 @@ uniform float uGoo;                    // how far apart two bodies start to melt
 uniform int uDropCount;
 uniform vec4 uDrops[${MAX_DROPS}];     // loose drops: world centre, radius
 uniform vec3 uBackdrop;                // the colour around the jelly, seen in its reflections
-uniform int uWall;                     // 0: nothing behind (transparent); 1: the wall
 uniform vec3 uWallFrom, uWallTo;       // the wall's colour, and the colour flooding in over it
 uniform vec4 uFlood;                   // where the flood started (on the wall), how far it has spread, -
 uniform sampler2D uWordFrom, uWordTo;  // the giant word on each colour (alpha)
-uniform vec4 uWordRect;                // the word's centre on the wall, half width, half height
+uniform vec4 uWordFromRect, uWordToRect; // each word's centre on the wall, half width, half height
+uniform vec4 uQuiet[4];                // the page's text boxes at the bodies' plane: left, bottom, right, top
+uniform int uQuietCount;
 uniform float uTime;
 
 const float IOR = 1.36;
@@ -302,10 +311,22 @@ vec3 studio(vec3 d) {
   return col;
 }
 
+#if WALL
 // One colour of the wall, with its giant word printed in a paler tone of the same colour.
-vec3 wallColour(vec3 base, sampler2D word, vec2 q) {
-  vec2 u = (q - uWordRect.xy) / uWordRect.zw;
-  float ink = abs(u.x) > 1.0 || abs(u.y) > 1.0 ? 0.0 : texture(word, vec2(u.x * 0.5 + 0.5, 0.5 - u.y * 0.5)).a;
+vec3 wallColour(vec3 base, sampler2D word, vec4 rect, vec2 q) {
+  vec2 u = (q - rect.xy) / rect.zw;
+  // Sample everywhere and mask after: sampling only inside the rect left pixel quads on its border with broken
+  // derivatives, which picked the smallest mip level (the whole word averaged) and drew a faint line along the edge.
+  float ink = texture(word, clamp(vec2(u.x * 0.5 + 0.5, 0.5 - u.y * 0.5), 0.0, 1.0)).a;
+  ink *= step(abs(u.x), 1.0) * step(abs(u.y), 1.0);
+  // Faded behind the page's text (boxes scaled out to the wall, which sits further back), with a soft edge.
+  float toWall = (uLens.y + ${WALL_Z.toFixed(1)}) / uLens.y;
+  for (int k = 0; k < 4; k++) {
+    if (k >= uQuietCount) break;
+    vec4 box = uQuiet[k] * toWall;
+    vec2 outside = max(max(box.xy - q, q - box.zw), 0.0);
+    ink *= mix(0.12, 1.0, smoothstep(0.0, 0.5, length(outside)));
+  }
   return mix(base, mix(base, vec3(1.0), 0.72), ink);
 }
 
@@ -321,7 +342,7 @@ vec3 wall(vec3 ro, vec3 rd) {
   float edge = uFlood.z * (1.0 + 0.04 * sin(3.0 * a + uTime * 1.3) + 0.025 * sin(5.0 * a - uTime) +
                            0.012 * sin(9.0 * a + uTime * 2.1));
   float inside = smoothstep(px * 1.5, -px * 1.5, l - edge);
-  vec3 col = mix(wallColour(uWallFrom, uWordFrom, q), wallColour(uWallTo, uWordTo, q), inside);
+  vec3 col = mix(wallColour(uWallFrom, uWordFrom, uWordFromRect, q), wallColour(uWallTo, uWordTo, uWordToRect, q), inside);
   col *= 1.0 + 0.06 * exp(-pow((l - edge) * 5.0, 2.0)) * step(1e-3, uFlood.z) * (1.0 - inside);
   for (int i = 0; i < ${MAX_BODIES}; i++) {
     if (i >= uBodyCount) break;
@@ -332,8 +353,14 @@ vec3 wall(vec3 ro, vec3 rd) {
   return col;
 }
 
+#endif
+
 vec3 behind(vec3 ro, vec3 rd) {
-  return uWall == 1 ? wall(ro, rd) : studio(rd);
+#if WALL
+  return wall(ro, rd);
+#else
+  return studio(rd);
+#endif
 }
 
 // One painted brow: a short arched stroke with tapered ends, raised, slanted and made sly by the brow pose.
@@ -546,15 +573,15 @@ void main() {
     }
   }
 
-  if (uWall == 1) {
-    outColor = vec4(mix(wall(ro, rd), body.rgb, body.a), 1.0);
-  } else {
-    vec4 under = floorUnder(uv * uLens.x);
-    vec3 halo = mix(B(0, 20).rgb, vec3(1.0), 0.3);
-    float ground = under.a * (1.0 - glow);
-    vec3 back = under.rgb * ground + halo * glow;
-    float backAlpha = ground + glow;
-    outColor = vec4(body.rgb * body.a + back * (1.0 - body.a), body.a + backAlpha * (1.0 - body.a));
-  }
+#if WALL
+  outColor = vec4(mix(wall(ro, rd), body.rgb, body.a), 1.0);
+#else
+  vec4 under = floorUnder(uv * uLens.x);
+  vec3 halo = mix(B(0, 20).rgb, vec3(1.0), 0.3);
+  float ground = under.a * (1.0 - glow);
+  vec3 back = under.rgb * ground + halo * glow;
+  float backAlpha = ground + glow;
+  outColor = vec4(body.rgb * body.a + back * (1.0 - body.a), body.a + backAlpha * (1.0 - body.a));
+#endif
 }
 `;

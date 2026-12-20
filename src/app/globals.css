@@ -79,6 +79,7 @@
   --color-world-fill-deep: var(--world-fill-deep);
   --color-world-rim: var(--world-rim);
   --color-world-on-fill: var(--world-on-fill);
+  --color-world-wall: var(--world-wall);
 
   --font-display: var(--font-fredoka), ui-rounded, system-ui, sans-serif;
   --font-sans: var(--font-atkinson), system-ui, sans-serif;
@@ -96,6 +97,7 @@
   --world-fill-deep: #f2875f;
   --world-rim: #d45a31;
   --world-on-fill: #4a1e12;
+  --world-wall: #ffd36b;
 }
 
 [data-world="sterling"] {
@@ -109,12 +111,13 @@
   --world-fill-deep: #3d3c7a;
   --world-rim: #2f2e66;
   --world-on-fill: #ffffff;
+  --world-wall: #c7c4f5;
 }
 
 [data-world="bloop"] {
   --world-tint: #f3f9e4;
   --world-ink: #23330a;
-  --world-muted: #46591d;
+  --world-muted: #3b4c17;
   --world-card: #fbfdf5;
   --world-soft: #e1f0bd;
   --world-fill-light: #d4ef93;
@@ -122,6 +125,7 @@
   --world-fill-deep: #a2cc45;
   --world-rim: #5d8519;
   --world-on-fill: #23330a;
+  --world-wall: #f9a8c9;
 }
 
 [data-world="miso"] {
@@ -135,6 +139,7 @@
   --world-fill-deep: #2fab9e;
   --world-rim: #1d7b71;
   --world-on-fill: #0f3a36;
+  --world-wall: #f6c9a0;
 }
 
 /*
@@ -185,13 +190,12 @@
 
 /*
  * The jelly material (DESIGN.md §4): a lit fill, a rim, a highlight streak with a dot, an inner shade at the bottom.
- * It rises under a mouse with its highlight sliding along, squishes wider and shorter when pressed, and wobbles back
- * when let go. Primary buttons only.
+ * Primary buttons, and the landing's nav and bottom bar.
  */
-@utility jelly {
+@utility jelly-surface {
   position: relative;
   border: 2px solid var(--world-rim);
-  border-radius: 9999px;
+  border-radius: var(--jelly-radius, 9999px);
   color: var(--world-on-fill);
   background: linear-gradient(
     180deg,
@@ -203,7 +207,6 @@
     inset 0 -5px 0 rgb(0 0 0 / 0.1),
     inset 0 2px 0 rgb(255 255 255 / 0.35),
     0 8px 18px -8px var(--world-rim);
-  transition: transform var(--duration-spring) var(--ease-spring);
 
   &::before,
   &::after {
@@ -224,6 +227,67 @@
     left: calc(18px + 38% + 8px);
     width: 9px;
   }
+}
+
+/* The same jelly in the world's ink: a dark, glossy bar that the page's own buttons sit in. */
+@utility jelly-ink {
+  --world-fill-light: color-mix(in oklab, var(--world-ink) 78%, white);
+  --world-fill: var(--world-ink);
+  --world-fill-deep: color-mix(in oklab, var(--world-ink) 80%, black);
+  --world-rim: color-mix(in oklab, var(--world-ink) 70%, black);
+  --world-on-fill: var(--world-card);
+}
+
+/* The same jelly in the world's card colour: a pale pill, like the nav. */
+@utility jelly-card {
+  --world-fill-light: white;
+  --world-fill: var(--world-card);
+  --world-fill-deep: var(--world-soft);
+  --world-on-fill: var(--world-ink);
+}
+
+/* The jelly material with a card's corners, for paragraphs on the landing's walls. */
+@utility jelly-panel {
+  --jelly-radius: var(--radius-md);
+}
+
+/*
+ * A box the cast bumps into gives a little too: the stage sets `--press` (0–1) where it presses into a body, and the
+ * box squashes and springs back with it.
+ */
+@utility jelly-press {
+  transform: scale(calc(1 + var(--press, 0) * 0.04), calc(1 - var(--press, 0) * 0.07));
+  transition: transform var(--duration-spring) var(--ease-spring);
+  @media (prefers-reduced-motion: reduce) {
+    transform: none;
+  }
+}
+
+/*
+ * The landing's chapters (DESIGN.md §5): long enough that the text holds still while the cast acts, and the roll
+ * call long enough for each friend to step forward in turn. On wide screens scrolling settles on each chapter's start.
+ */
+@utility chapter {
+  min-height: 170svh;
+  scroll-snap-align: start;
+}
+@utility chapter-long {
+  min-height: 420svh;
+  scroll-snap-align: start;
+}
+/* Wide screens only: on a phone the last chapter is taller than the screen, and snapping yanked its button away. */
+@media (min-width: 48rem) {
+  html:has([data-story]) {
+    scroll-snap-type: y proximity;
+  }
+}
+
+/*
+ * How a jelly button moves: it rises under a mouse with its highlight sliding along, squishes wider and shorter when
+ * pressed, and wobbles back when let go. Used with `jelly-surface`.
+ */
+@utility jelly {
+  transition: transform var(--duration-spring) var(--ease-spring);
   @media (hover: hover) {
     &:hover:not(:disabled) {
       transform: translateY(-2px) scale(1.02, 1.03);

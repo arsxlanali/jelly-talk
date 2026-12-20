@@ -1,5 +1,6 @@
 import "server-only";
 import { type CreateAuthTokenConfig, GoogleGenAI, Modality } from "@google/genai";
+import { FREE_CALL_SECONDS } from "@/features/billing/plans";
 import type { CharacterId } from "@/features/characters/cast";
 import { characterPrompts, characterVoices } from "./character-prompts";
 import { voiceEnv } from "@/lib/env";
@@ -9,8 +10,8 @@ import { logger } from "@/lib/logger";
 export const LIVE_MODEL = "gemini-live-1";
 /** Ephemeral tokens work only on v1beta per the current docs (the SDK's JSDoc still says v1alpha; docs win). */
 export const LIVE_API_VERSION = "v1beta";
-/** Free-tier call length; the client stops here and the token expiry is the server-side backstop. */
-export const MAX_CALL_SECONDS = 180;
+/** Free-tier call length, from the plans (the single source); the token expiry is the server-side backstop. */
+export const MAX_CALL_SECONDS = FREE_CALL_SECONDS;
 /** Time allowed between minting the token and opening the socket. */
 const CONNECT_WINDOW_SECONDS = 60;
 /** Grace after the cap so the final turn and transcript can finish arriving. */

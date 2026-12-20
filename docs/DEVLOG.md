@@ -221,3 +221,43 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
 - **Fix:** re-measure the distance after settling the hit, so real hits are opaque and only true near misses at
   the outline get partial alpha. My earlier claim (commit 7c4b9a6) that halving the inner march's last step
   removed the rings was wrong; that change, a later over-stepping march and a dither were all reverted.
+
+### 2026-12-20: The landing comes alive (one stage, a story)
+
+- **Engineer's feedback:** the landing felt blank; they sent a recording of the reference site and asked for that
+  level of life. Plan agreed: one full-screen stage behind a scroll story, not motion bolted onto cards (ADR 0008).
+- **A seam along every word.** A faint line ran across the wall at the top of each giant word's box, past where
+  the letters end. The texture was sampled only inside the box, so 2×2 pixel quads on its border had broken
+  derivatives and the GPU picked the smallest mip (the whole word averaged). Sampling everywhere and masking after
+  removed it.
+- **The word was placed for the wrong screen.** On a phone the first word showed as a huge "H" behind the headline:
+  its place was computed when the beat started, before the stage knew the viewport. Places are now computed every
+  frame from the beat. The same pass caught "Hello!" reading as "Hell" with Pip covering "o!"; it is "Speak up!".
+- **Goo fused the row.** Bloop and Miso stayed joined after the split. Goo now follows motion: strong while bodies
+  split, travel or melt, gone 0.8 s after they stand still.
+- **e2e froze, then flaked.** Four canvases had timed out; one stage at full screen ran at ~1 fps in software GL and
+  took ~11 s to step its resolution down, frozen the whole time. Software GL (SwiftShader, llvmpipe) is now detected
+  and the stage shows still drawings; a slow real GPU drops to low resolution after three crawling frames. The smoke
+  test still failed 1 in 6 runs: the renderer had been compiling its big shader before the software check, stalling
+  the click on "Talk to Pip". Checking before compiling fixed it (12/12, smoke 8/8 repeated).
+
+### 2026-12-20: The cast flashed by; text slid over the jelly
+
+- **Engineer's feedback:** the cast chapter was gone in a flick of the thumb, text floated over the characters
+  without touching them, and paragraphs were hard to read on the moving wall. Chosen: chapters that hold still, a
+  roll call that spotlights each friend, text that pushes the jelly, bigger type on jelly cards, snapping.
+- **A card shoved Sterling off screen.** The push had no limit, and a full-height card kept pushing. It is now capped
+  at most of a body's radius, so the body squashes instead of leaving.
+- **A black frame mid-scroll.** I suspected NaN in the director and wrote a seeded fuzz test (5 seeds × 3000 frames
+  of random beats, viewports and boxes). It found nothing. The real cause: the frame loop resized the canvas after
+  drawing, and resizing clears it. It now adapts before it draws.
+- **The smoke test failed about 1 run in 6, and I chased the wrong cause three times.** Scroll snapping, a tap
+  during momentum scroll, hydration. Each fix was real UX or harmless, but none fixed it. Tracing the main thread
+  showed it: after the click the URL changed in about 100 ms, then the talk page blocked for about 9.5 s compiling
+  the jelly shader in SwiftShader. Playwright's `toHaveURL` reads the URL from inside the page, so it saw the old "/".
+  Fixes: the wall code is compiled out of the talk shader (`#define WALL`), linking waits on
+  `KHR_parallel_shader_compile` (SwiftShader lacks it, real GPUs have it), and the talk page's Pip keeps its poster
+  on software GL with its brain still answering pokes. No main-thread block over 200 ms remains. Full e2e: 48/48
+  across four repeats.
+- **A test that passed by accident.** The drag test dragged in a few milliseconds. It only passed because the frozen
+  page then took one giant spring step. It now holds the stretch for 300 ms, as a person would.
