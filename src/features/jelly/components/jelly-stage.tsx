@@ -8,7 +8,7 @@ import { useJellyTouch } from "../hooks/use-jelly-touch";
 import { startFrameLoop, startStepLoop } from "../render/frame-loop";
 import { createJellyRenderer } from "../render/renderer";
 import { JellyPoster } from "./jelly-poster";
-import { STAGE_LENS, StageDirector, type Beat } from "../stage/director";
+import { STAGE_LENS, StageDirector, type Beat, type Placement } from "../stage/director";
 
 /** The star in a call: how it feels, and both voices' loudness (RMS 0–1), read every frame. */
 export type StarVoice = {
@@ -98,7 +98,11 @@ function feelPresses(elements: readonly HTMLElement[], presses: readonly number[
 type Overlays = {
   star: RefObject<HTMLDivElement | null>;
   posters: RefObject<Map<CastId, HTMLElement>>;
+  badges: RefObject<Map<CastId, HTMLElement>>;
 };
+
+/** Below this share of the biggest body's size a friend is at the back of the ring, and its lock badge hides. */
+const BADGE_MIN_SHARE = 0.44;
 
 /** A body's square box on screen (the poster's framing: ±1.2 body units around its middle). */
 function boxOf(at: { x: number; y: number; size: number }, canvas: HTMLCanvasElement) {
@@ -122,7 +126,31 @@ function placeOverlays(director: StageDirector, canvas: HTMLCanvasElement, overl
   for (const [id, poster] of overlays.posters.current) {
     const at = placed.find((p) => p.id === id);
     poster.style.opacity = at ? "1" : "0";
-    if (at) placeBox(poster, boxOf(at, canvas));
+    if (!at) continue;
+    placeBox(poster, boxOf(at, canvas));
+    // Nearer bodies in front, as on the ring.
+    poster.style.zIndex = String(Math.round(100 + at.z * 10));
+  }
+  placeBadges(placed, canvas, overlays.badges.current);
+}
+
+/** Each locked friend's padlock at its shoulder, hidden while it is at the back of the ring behind the pick. */
+function placeBadges(
+  placed: readonly Placement[],
+  canvas: HTMLCanvasElement,
+  badges: Map<CastId, HTMLElement>,
+) {
+  const { toScreen } = screenMapping(canvas);
+  const biggest = Math.max(...placed.map((p) => p.size), 1e-3);
+  for (const [id, badge] of badges) {
+    const at = placed.find((p) => p.id === id);
+    const shown = at !== undefined && at.size / biggest > BADGE_MIN_SHARE;
+    badge.style.opacity = shown ? "1" : "0";
+    // Above every poster (their order runs from about 60 to 100).
+    badge.style.zIndex = "200";
+    if (!at) continue;
+    const shoulder = toScreen(at.x + at.size * 0.6, at.y + at.size * 0.62);
+    badge.style.transform = `translate(${shoulder.x}px, ${shoulder.y}px) translate(-50%, -50%)`;
   }
 }
 
@@ -206,13 +234,13 @@ const register = (map: RefObject<Map<CastId, HTMLElement>>, id: CastId) => (elem
   else map.current.delete(id);
 };
 
-type OverlayProps = Overlays & { still: boolean; children: ReactNode };
+type OverlayProps = Overlays & { still: boolean; locks: boolean; children: ReactNode };
 
 /**
  * What rides along with the bodies, moved every frame by `placeOverlays`: the star's box (its bubble, ring and poke
  * button: `children`), and without a GPU the still posters standing in for the bodies.
  */
-function StageOverlays({ star, posters, still, children }: OverlayProps) {
+function StageOverlays({ star, posters, badges, still, locks, children }: OverlayProps) {
   return (
     <div className="pointer-events-none fixed top-0 left-0 z-20">
       {still &&
@@ -221,10 +249,39 @@ function StageOverlays({ star, posters, still, children }: OverlayProps) {
             <JellyPoster id={`still-${id}`} look={cast[id].look} className="size-full" />
           </div>
         ))}
+      {locks &&
+        CAST_IDS.filter((id) => cast[id].tier === "plus").map((id) => (
+          <span
+            key={id}
+            ref={register(badges, id)}
+            aria-hidden
+            data-world={id}
+            className="absolute top-0 left-0 grid size-9 place-items-center rounded-full border-2 border-white bg-world-ink text-world-card opacity-0 shadow-raised transition-opacity duration-base"
+          >
+            <LockGlyph />
+          </span>
+        ))}
       <div ref={star} className="absolute top-0 left-0">
         {children}
       </div>
     </div>
+  );
+}
+
+/** A padlock: this friend comes with Plus. */
+export function LockGlyph({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 16 16"
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+    >
+      <rect x="3" y="7" width="10" height="7" rx="2" />
+      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" strokeLinecap="round" />
+    </svg>
   );
 }
 
@@ -267,7 +324,7 @@ function useMountedStage(
   const [state, setState] = useState<"starting" | "live" | "still">("starting");
   const beatRef = useRef(beat);
   const { canvas: canvasRef, director: directorRef } = refs;
-  const { star, posters } = overlays;
+  const { star, posters, badges } = overlays;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -284,7 +341,7 @@ function useMountedStage(
     const stop = mountStage({
       canvas,
       director,
-      overlays: { star, posters },
+      overlays: { star, posters, badges },
       voice,
       onLive: () => setState("live"),
       onStill: () => setState("still"),
@@ -293,7 +350,7 @@ function useMountedStage(
       stop();
       directorRef.current = undefined;
     };
-  }, [canvasRef, directorRef, star, posters, voice]);
+  }, [canvasRef, directorRef, star, posters, badges, voice]);
 
   useEffect(() => {
     beatRef.current = beat;
@@ -339,6 +396,39 @@ function useStageTouch(refs: StageRefs, { star, spotlight, onSelect, onReaction 
 }
 
 /**
+ * Shows what a pointer can do before it presses: over a friend it could pick, a pointing hand and a little hop; over
+ * a body it can poke, a grabbing hand.
+ */
+function useHoverHint(refs: StageRefs, spotlight: CastId | undefined, onSelect: Props["onSelect"]) {
+  const { canvas: canvasRef, director: directorRef } = refs;
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    let hovered: CastId | undefined;
+    const move = (event: PointerEvent) => {
+      const director = directorRef.current;
+      if (!director) return;
+      const hit = director.touchAt(screenMapping(canvas).toWorld(event.clientX, event.clientY))?.id;
+      const pickable =
+        hit !== undefined && onSelect !== undefined && spotlight !== undefined && hit !== spotlight;
+      canvas.style.cursor = pickable ? "pointer" : hit ? "grab" : "";
+      if (pickable && hit !== hovered) director.brainOf(hit).pop(0.35);
+      hovered = pickable ? hit : undefined;
+    };
+    const leave = () => {
+      canvas.style.cursor = "";
+      hovered = undefined;
+    };
+    canvas.addEventListener("pointermove", move);
+    canvas.addEventListener("pointerleave", leave);
+    return () => {
+      canvas.removeEventListener("pointermove", move);
+      canvas.removeEventListener("pointerleave", leave);
+    };
+  }, [canvasRef, directorRef, spotlight, onSelect]);
+}
+
+/**
  * One full-screen jelly scene behind the page. The cast travels, changes into each other, splits and melts back as
  * the story scrolls by (`beat`), in front of a wall whose colour floods in from behind them; with a `spotlight` it is
  * a character select. Every character can be poked, dragged and pinched. Vertical drags on the wall still scroll.
@@ -350,12 +440,14 @@ export function JellyStage(props: Props) {
   const overlays = {
     star: useRef<HTMLDivElement>(null),
     posters: useRef(new Map<CastId, HTMLElement>()),
+    badges: useRef(new Map<CastId, HTMLElement>()),
   };
   const refs = { canvas: canvasRef, director: directorRef };
   const star = spotlight ?? beat.cast[0] ?? "pip";
   const voiceRef = useStarVoice(directorRef, star, voice);
   const state = useMountedStage(refs, beat, overlays, voiceRef);
   const { touch, pokeStar } = useStageTouch(refs, { ...props, star });
+  useHoverHint(refs, spotlight, props.onSelect);
 
   useEffect(() => {
     directorRef.current?.setSpotlight(spotlight);
@@ -372,14 +464,14 @@ export function JellyStage(props: Props) {
         className={`fixed top-0 left-0 size-full touch-pan-y transition-opacity duration-slow ease-standard ${state === "live" ? "" : "opacity-0"}`}
         {...touch}
       />
-      <StageOverlays {...overlays} still={state === "still"}>
+      <StageOverlays {...overlays} still={state === "still"} locks={spotlight !== undefined}>
         {aroundStar}
         {pokeButton && (
           <button
             type="button"
             aria-label={`Poke ${cast[star].name}`}
             // touch-none: a drag on the jelly stretches it instead of scrolling the page.
-            className="pointer-events-auto absolute inset-1/5 touch-none rounded-full"
+            className="pointer-events-auto absolute inset-1/5 cursor-grab touch-none rounded-full"
             {...touch}
             onClick={(event) => {
               // detail 0 means the keyboard pressed it: poke the middle of the body.

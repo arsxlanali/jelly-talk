@@ -12,7 +12,7 @@ import {
   type RefObject,
 } from "react";
 import { cast, castIds, type CastId } from "@/features/characters/cast";
-import { JellyStage } from "@/features/jelly/components/jelly-stage";
+import { JellyStage, LockGlyph } from "@/features/jelly/components/jelly-stage";
 import { SpeechBubble } from "@/features/jelly/components/speech-bubble";
 import { useTouchAnswers } from "@/features/jelly/hooks/use-touch-answers";
 import type { Beat } from "@/features/jelly/stage/director";
@@ -118,6 +118,7 @@ export function RollCall() {
                 className={buttonClass({ kind: on ? "jelly" : "quiet", size: "sm" })}
               >
                 {cast[id].name}
+                {cast[id].tier === "plus" && <LockGlyph className="hidden size-3.5 md:block" />}
               </button>
             </li>
           );

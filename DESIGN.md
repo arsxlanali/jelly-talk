@@ -138,12 +138,16 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   obstacles (`data-jelly-obstacle`). A character they touch is shoved aside on a spring (capped below its radius),
   squashed along the push, looks at the text and wobbles back when it leaves. The card gives a little where it is
   pressed, and the giant word fades behind text. **The roll call is a character select**: scrolling the cast chapter
-  walks through the friends, and a tap on a body or on a name in the card picks one. The pick steps into the middle,
-  big, with the drops orbiting it, and the wall floods to its colour behind its word. The rest stand at half size
-  beside it in cast order (above it on a phone) and look at it, and the bottom bar offers the pick.
+  walks through the friends, and a tap on a body or on a name in the card picks one. The cast stands on a ring: a
+  pale floor disc with a bright rim, seen from a little above, with a soft shadow under each body. The pick is at
+  the front, big, with the drops orbiting it, and the wall floods to its colour behind its word. Round the ring the
+  others get smaller and rise with the floor, so the one at the back peeks over the pick's head. Picking another
+  turns the ring the short way round. Locked friends wear a padlock badge (hidden while at the back). Over a friend
+  you can pick, the pointer becomes a hand and the friend hops. The bottom bar offers the pick.
 - **The talk screen is the same select** (`/talk`, or `/talk/<name>` to open on someone): arrows, the arrow keys or
-  a tap flip through the cast, and the row slides along. Pip has the call button. A locked friend stays visible and
-  shows its pitch, the trial and the price, with "Unlock _name_". In a call the friends shrink back to watch.
+  a tap turn the ring. Until the first pick the name plate says "Tap a friend to meet them". Pip has the call
+  button. A locked friend shows a padlock by its name and an "Unlock _name_" button, with no extra text. In a call
+  the friends shrink back to watch.
   A pale jelly nav pill (`jelly-card`) at the top and a dark jelly bar (`jelly-ink`) at the bottom ("Practise
   _topic_ with Pip", topics cycling) keep a call one tap away. Without a GPU the cast stands as still drawings.
 - **Page changes:** the View Transitions API between talk and result where supported, otherwise an instant swap.

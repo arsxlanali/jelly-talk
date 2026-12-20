@@ -3,11 +3,10 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
-import { TRIAL_DAYS, yearlyPerMonth } from "@/features/billing/plans";
 import { cast, castIds, characterIdSchema, type CastId, type CharacterId } from "@/features/characters/cast";
 import type { Mood } from "@/features/jelly/brain/expressions";
 import { moodFromLine } from "@/features/jelly/brain/mood-from-line";
-import { JellyStage } from "@/features/jelly/components/jelly-stage";
+import { JellyStage, LockGlyph } from "@/features/jelly/components/jelly-stage";
 import { SpeechBubble } from "@/features/jelly/components/speech-bubble";
 import { useTouchAnswers } from "@/features/jelly/hooks/use-touch-answers";
 import type { Beat } from "@/features/jelly/stage/director";
@@ -94,8 +93,11 @@ const pickedBeat = (id: CastId): Beat => ({
  */
 function usePicked(initial: CastId) {
   const [picked, setPicked] = useState(initial);
+  /** Has the visitor picked anyone yet? Until then the screen says that tapping a friend picks it. */
+  const [explored, setExplored] = useState(false);
   const pick = useCallback((id: CastId) => {
     setPicked(id);
+    setExplored(true);
     window.history.replaceState(null, "", `/talk/${id}`);
   }, []);
   const step = useCallback(
@@ -106,7 +108,7 @@ function usePicked(initial: CastId) {
     },
     [picked, pick],
   );
-  return { picked, pick, step };
+  return { picked, pick, step, explored };
 }
 
 /** The left and right arrow keys flip through the cast, like a game's character select (not during a call). */
@@ -129,7 +131,7 @@ function useArrowKeys(step: (by: number) => void, enabled: boolean) {
  * back to watch, the caption sits under the character and the controls in the thumb zone.
  */
 export function TalkStage({ initial }: { initial: CastId }) {
-  const { picked, pick, step } = usePicked(initial);
+  const { picked, pick, step, explored } = usePicked(initial);
   const callable = characterIdSchema.safeParse(picked);
   const caller: CharacterId = callable.success ? callable.data : "pip";
   const call = useLiveCall(caller);
@@ -168,12 +170,16 @@ export function TalkStage({ initial }: { initial: CastId }) {
       <TalkNav live={live} name={name} soundOn={touch.soundOn} onSound={touch.toggleSound} />
       <CallStatus status={call.status} name={name} />
 
-      <section className="relative z-10 mt-auto flex flex-col items-center gap-5 px-6 pb-8">
-        {!busy && <Picker picked={picked} onStep={step} />}
+      {/* A fixed height, so the name plate stands in the same place for every friend. */}
+      <section className="relative z-10 mt-auto flex min-h-96 flex-col items-center gap-5 px-6 pb-8 md:min-h-80">
+        {!busy && <Picker picked={picked} onStep={step} hint={!explored} />}
         {callable.success ? (
           <CallBody call={call} name={name} captions={panels.captions} />
         ) : (
-          <PlusOffer id={picked} />
+          <Link href="/#start" className={buttonClass({ size: "lg" })}>
+            <LockGlyph className="size-5" />
+            Unlock {name}
+          </Link>
         )}
       </section>
 
@@ -244,19 +250,33 @@ function TalkNav({ name, live, soundOn, onSound }: NavProps) {
   );
 }
 
-/** The picked friend's name plate between two arrows: who it is, what it practises, and whether it is free. */
-function Picker({ picked, onStep }: { picked: CastId; onStep: (by: number) => void }) {
+type PickerProps = { picked: CastId; onStep: (by: number) => void; hint: boolean };
+
+/**
+ * The picked friend's name plate between two arrows: who it is, what it practises, and a padlock if it comes with
+ * Plus. Until the first pick it also says that tapping a friend picks it.
+ */
+function Picker({ picked, onStep, hint }: PickerProps) {
   const { name, mode, tier } = cast[picked];
   return (
     <div className="flex w-full max-w-md items-center justify-between gap-3">
       <Button kind="quiet" size="icon" aria-label="Previous character" onClick={() => onStep(-1)}>
         <Arrow towards="left" />
       </Button>
-      <div className="text-center" aria-live="polite">
-        <h1 className="font-display text-4xl font-semibold md:text-5xl">{name}</h1>
+      <div className="flex flex-col items-center text-center" aria-live="polite">
+        <div className="flex items-center gap-2">
+          <h1 className="font-display text-4xl font-semibold md:text-5xl">{name}</h1>
+          {tier === "plus" && (
+            <span className="grid size-8 place-items-center rounded-full bg-world-ink text-world-card">
+              <LockGlyph />
+              <span className="sr-only">Locked: comes with Plus</span>
+            </span>
+          )}
+        </div>
         <p className="md:text-lg">
           {mode} · <span className="font-semibold">{tier === "free" ? "Free" : "Plus"}</span>
         </p>
+        {hint && <p className="mt-1 text-sm font-semibold text-world-muted">Tap a friend to meet them</p>}
       </div>
       <Button kind="quiet" size="icon" aria-label="Next character" onClick={() => onStep(1)}>
         <Arrow towards="right" />
@@ -281,24 +301,6 @@ function Arrow({ towards }: { towards: "left" | "right" }) {
         strokeLinejoin="round"
       />
     </svg>
-  );
-}
-
-/** A Plus friend: what practising with them is like, the price and the way in (the paywall comes next). */
-function PlusOffer({ id }: { id: CastId }) {
-  const { name, pitch } = cast[id];
-  return (
-    <div className="flex w-full max-w-md flex-col items-center gap-5 text-center">
-      <p className="jelly-surface w-full px-5 py-4 text-lg jelly-card jelly-panel">
-        {pitch}{" "}
-        <span className="text-world-muted">
-          {name} is in Plus: {TRIAL_DAYS} days free, then {yearlyPerMonth()} a month, billed yearly.
-        </span>
-      </p>
-      <Link href="/#start" className={buttonClass({ size: "lg" })}>
-        Unlock {name}
-      </Link>
-    </div>
   );
 }
 
