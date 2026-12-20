@@ -136,7 +136,13 @@ export function Jelly({
         id={posterId}
         className={`absolute inset-0 size-full transition-opacity duration-base ${live ? "opacity-0" : ""}`}
       />
-      <canvas ref={canvasRef} aria-hidden className="absolute inset-0 size-full" />
+      {/* Bleeds past the button by STAGE_BLEED on each side, so a stretch is never cut off; only the button takes
+          touches. A canvas needs its size set: insets alone leave it at its default 300 × 150. */}
+      <canvas
+        ref={canvasRef}
+        aria-hidden
+        className="pointer-events-none absolute -top-1/4 -left-1/4 size-3/2"
+      />
     </button>
   );
 }

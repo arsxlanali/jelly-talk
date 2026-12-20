@@ -6,8 +6,13 @@
  * (iquilezles.org/articles/distfunctions).
  */
 
-/** Half the view height at the body's plane, in body units. Shared with the pointer maths in the frame loop. */
-export const VIEW_HALF = 1.2;
+/**
+ * How far the canvas reaches past the character's box on each side, as a share of the box. Stretches, flung ears
+ * and torn-off pieces leave the box, and a canvas the size of the box cut them off at its edge.
+ */
+export const STAGE_BLEED = 0.25;
+/** Half the view height at the body's plane, in body units: 1.2 fills the box, widened to cover the bleed. */
+export const VIEW_HALF = 1.2 * (1 + 2 * STAGE_BLEED);
 const CAMERA_Z = 4;
 export const MAX_BUBBLES = 5;
 
