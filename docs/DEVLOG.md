@@ -317,5 +317,9 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   wall and a flat white dock, with an empty band in the middle. Whose turn it was had to be guessed, the thing
   learners struggle with most. Now there's a turn pill, read from the two voices' loudness every frame
   (`turn.ts`, unit-tested). Live sends no turn events in time to show.
+- **The first run kept every old clip.** An exact word match can't pass for sounds: the transcript spells
+  "Wheee" and "Mmmph" its own way. The check now collapses stretched letters and allows a small spelling
+  difference, but still rejects added words. That mattered: Pip turned "Ow! Rude." into "Ow! Rude! What was that
+  for? Watch the fingers!" and padded two other lines. Those three were retried; all 12 clips now come from Live.
 - **A sheet that hid its own close button.** On a phone the transcript sheet covered the dock, so only the T key
   closed it. It now sits above the bar.
