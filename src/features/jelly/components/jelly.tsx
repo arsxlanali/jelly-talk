@@ -8,6 +8,7 @@ import type { Mood } from "../brain/expressions";
 import type { CharacterLook } from "../look";
 import { screenToBody, startFrameLoop } from "../render/frame-loop";
 import { createJellyRenderer } from "../render/renderer";
+import { CAMERA_Z, VIEW_HALF } from "../render/shader";
 import { JellyPoster } from "./jelly-poster";
 
 type Props = {
@@ -44,10 +45,12 @@ function mountJelly(
   levelsRef: RefObject<Levels>,
   onLive: () => void,
 ): () => void {
-  const renderer = createJellyRenderer(canvas, look, backdropOf(canvas));
+  const renderer = createJellyRenderer(canvas, [look], { backdrop: backdropOf(canvas) });
   if (!renderer) return () => undefined;
+  renderer.setLens(VIEW_HALF, CAMERA_Z);
   const brain = new JellyBrain(look);
   brainRef.current = brain;
+  let time = 0;
 
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const applyMotion = () => brain.setCalm(motion.matches);
@@ -62,9 +65,13 @@ function mountJelly(
   const stop = startFrameLoop({
     canvas,
     renderer,
-    brain,
-    voiceLevel: () => levelsRef.current.voice(),
-    userLevel: () => levelsRef.current.user(),
+    frame: (dt) => {
+      time += dt;
+      brain.setVoiceLevel(levelsRef.current.voice());
+      brain.setUserLevel(levelsRef.current.user());
+      const body = { at: [0, 0, 0] as const, size: 1, from: 0, to: 0, morph: 0, pose: brain.step(dt) };
+      return { bodies: [body], goo: 0, drops: [], time };
+    },
     onFirstFrame: onLive,
   });
   return () => {
