@@ -112,14 +112,15 @@ float sdSegment(vec3 p, vec3 from, vec3 dir, float len, float r0, float r1) {
 // One floppy ear: a base half and a tip half, each at its own angle out from straight up, joined softly. Flattened
 // front to back, so it reads as a soft leaf, not a tube; the distance is scaled back to stay safe to march.
 float sdEar(vec3 q, float side, float base, float tip) {
-  const float FLAT = 1.3;
+  const float FLAT = 1.8;
   vec3 p = q - vec3(side * uEarShape.x, uEarShape.y, 0.0);
   p.z *= FLAT;
   float piece = uEarShape.z * 0.5, r = uEarShape.w;
   vec3 d1 = vec3(side * sin(base), cos(base), 0.0);
   vec3 d2 = vec3(side * sin(tip), cos(tip), 0.0);
-  float lower = sdSegment(p, vec3(0.0), d1, piece, r * 0.75, r);
-  float upper = sdSegment(p, d1 * piece, d2, piece, r, r * 0.55);
+  // A leaf, not a horn: narrow at the root, widest at the bend, ending in a round lobe instead of a point.
+  float lower = sdSegment(p, vec3(0.0), d1, piece, r * 0.6, r);
+  float upper = sdSegment(p, d1 * piece, d2, piece, r, r * 0.9);
   return smin(lower, upper, 0.05) / FLAT;
 }
 
@@ -247,17 +248,26 @@ vec4 paint(vec3 q, vec3 bodyNormal, float pixel) {
 // March through the jelly along a refracted ray: how far it travels inside (for absorption), where it leaves, and
 // whether it grazes a bubble on the way.
 vec2 throughJelly(vec3 p, vec3 dir, out vec3 exitPoint) {
-  float t = 0.02, bubble = 0.0;
+  float t = 0.02, before = 0.0, bubble = 0.0;
   for (int i = 0; i < 32; i++) {
     vec3 at = p + dir * t;
     float d = sdJelly(at);
     if (d > 0.0) break;
     vec3 q = toBody(at);
+    // Solid little spheres of air, bright in the middle (hollow rings read as circles drawn on the jelly).
     for (int b = 0; b < ${MAX_BUBBLES}; b++) {
-      float s = length(q - uBubbles[b].xyz) - uBubbles[b].w;
-      bubble = max(bubble, 1.0 - smoothstep(0.0, 0.018, abs(s)));
+      float s = length(q - uBubbles[b].xyz) / uBubbles[b].w;
+      bubble = max(bubble, 1.0 - smoothstep(0.3, 1.0, s));
     }
+    before = t;
     t += max(-d, 0.02);
+  }
+  // The march overshoots the far side by up to a step, and that step shows as contour rings in the colour. Halving
+  // the last step a few times puts the exit, and so the thickness, where it really is.
+  for (int i = 0; i < 5; i++) {
+    float mid = 0.5 * (before + t);
+    if (sdJelly(p + dir * mid) > 0.0) t = mid;
+    else before = mid;
   }
   exitPoint = p + dir * t;
   return vec2(t, bubble);
@@ -277,21 +287,36 @@ vec3 shadeJelly(vec3 p, vec3 rd, float pixel) {
 
   // Beer–Lambert: each colour fades by how much jelly it crossed; thick middles go deep, thin edges stay light.
   vec3 absorption = -log(max(uBase, vec3(0.02))) * uDensity;
-  vec3 transmitted = studio(outward) * exp(-absorption * inside.x);
+  // Thin parts (ears, feet, edges) would let almost all light through and go pale; real jelly keeps its colour
+  // there, so every path counts as at least a little thick.
+  vec3 transmitted = studio(outward) * exp(-absorption * max(inside.x, 0.4));
   // A little milkiness: light scattered inside, lit from above, so the body keeps its colour from every angle.
   float lit = clamp(dot(n, normalize(vec3(-0.4, 0.9, 0.5))) * 0.5 + 0.5, 0.0, 1.0);
-  vec3 jelly = mix(transmitted, uBase * (0.55 + 0.6 * lit), 0.28);
-  jelly += vec3(1.0) * inside.y * 0.18;
+  vec3 jelly = mix(transmitted, uBase * (0.55 + 0.6 * lit), 0.12);
+  // Light gathers in the bottom of a jelly and glows there, brighter and more saturated than the top.
+  float pool = 1.0 - smoothstep(0.0, 0.6, toBody(p).y - uFloor);
+  jelly = mix(jelly, uBase * 1.25, pool * 0.35);
+  jelly += vec3(1.0) * inside.y * 0.3;
 
   vec4 skin = paint(toBody(p), uToBody * n, pixel);
   jelly = mix(jelly, skin.rgb, skin.a);
-  return mix(jelly, studio(reflect(rd, n)), fresnel);
+  jelly = mix(jelly, studio(reflect(rd, n)), fresnel);
+  // Hard white glints from the key light, even where the jelly faces you: wet things have them, plastic doesn't.
+  vec3 glint = reflect(rd, n);
+  float key = pow(max(dot(glint, normalize(vec3(-0.5, 0.62, 0.6))), 0.0), 160.0);
+  float fill = pow(max(dot(glint, normalize(vec3(0.75, 0.3, 0.55))), 0.0), 90.0);
+  return jelly + vec3(1.0) * (key * 2.2 + fill * 0.8);
 }
 
 vec3 shadeEye(vec3 p, vec3 rd) {
   vec3 n = eyeNormal(p);
   float fresnel = mix(0.08, 1.0, pow(1.0 - clamp(dot(n, -rd), 0.0, 1.0), 4.0));
-  return mix(uInk * 0.55, studio(reflect(rd, n)), clamp(fresnel + 0.12, 0.0, 1.0));
+  vec3 eye = mix(uInk * 0.4, studio(reflect(rd, n)), clamp(fresnel + 0.08, 0.0, 1.0));
+  // Catchlights: a big soft one up and to the side, a small one opposite. They make the eyes look wet and alive.
+  vec3 local = uToBody * n;
+  float big = smoothstep(0.9, 0.94, dot(local, normalize(vec3(-0.45, 0.55, 0.7))));
+  float small = smoothstep(0.965, 0.975, dot(local, normalize(vec3(0.5, -0.45, 0.75))));
+  return mix(eye, vec3(1.0), max(big, small * 0.85));
 }
 
 // Under the body: a soft shadow, with light focused through the jelly into a warm spot near its front (a caustic).
