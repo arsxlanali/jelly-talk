@@ -100,9 +100,28 @@ test.describe("a call, with the voice service mocked", () => {
   test.use({ permissions: ["microphone"] });
   /** What the page sent to the mocked Gemini Live socket in this test. */
   let sent: string[] = [];
+  /** What the page sent to the finish route when the call ended. */
+  let finished: unknown;
+  const sessionId = "8f1c2e9a-4b7d-4c1e-9a2b-3d4e5f6a7b8c";
+  const result = {
+    status: "ready",
+    characterId: "pip",
+    feedback: {
+      fixes: [{ said: "I go to the market", better: "I went to the market", why: "It already happened." }],
+      bestSentence: null,
+      fillers: [{ word: "um", count: 2 }],
+      report: null,
+    },
+  };
 
   test.beforeEach(async ({ page }) => {
     sent = [];
+    finished = undefined;
+    await page.route(`**/api/sessions/${sessionId}/finish`, (route) => {
+      finished = route.request().postDataJSON();
+      return route.fulfill({ json: result });
+    });
+    await page.route(`**/api/sessions/${sessionId}`, (route) => route.fulfill({ json: result }));
     await page.route("**/api/voice/session", (route) =>
       route.fulfill({
         json: {
@@ -111,6 +130,7 @@ test.describe("a call, with the voice service mocked", () => {
           apiVersion: "v1beta",
           maxSeconds: 180,
           expiresAt: new Date(Date.now() + 240_000).toISOString(),
+          sessionId,
         },
       }),
     );
@@ -141,7 +161,7 @@ test.describe("a call, with the voice service mocked", () => {
     });
   });
 
-  test("shows the call screen: live caption, whose turn, time left, controls and the transcript, then the handoff", async ({
+  test("shows the call screen: live caption, whose turn, time left, controls and the transcript, then the result screen", async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -177,9 +197,14 @@ test.describe("a call, with the voice service mocked", () => {
     await expect.poll(() => sent.filter((text) => text.includes("poked you")).length).toBe(1);
     await expect(page.locator(".pop-in")).toHaveCount(0);
 
+    // Hanging up sends the transcript and opens the result: the fix, the fillers, and the locked report.
     await page.keyboard.press("Escape");
-    await expect(page.getByText("Pip is writing your 3 fixes…")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Talk again" })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/result/${sessionId}$`));
+    expect(JSON.stringify(finished)).toContain("officially OPEN.");
+    await expect(page.getByRole("heading", { name: "1 thing to say better" })).toBeVisible();
+    await expect(page.getByText("I went to the market")).toBeVisible();
+    await expect(page.getByText("You said “um” twice.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Unlock the full report" })).toBeVisible();
     expect(errors).toEqual([]);
   });
 });
