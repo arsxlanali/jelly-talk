@@ -285,3 +285,17 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   head. A tilt of 0.42 still hid most of it; 0.58 shows its face.
 - **Depth broke touch.** Bodies now stand at different depths, so a tap on the front plane has to be carried back
   along the camera's ray before hit-testing, and friends are tested front to back.
+
+### 2026-12-20: Podiums, and friends who wait to be freed
+
+- **Engineer's feedback:** the ring still didn't feel like a game ("the platform looks a bit horizontal"), and the
+  locked friends should look a little sad and greyish. Agreed: a podium for each character with a spotlight on the
+  pick, and a small story for the locked ones (waiting at the back, hopeful when picked, free once unlocked) so
+  paying feels like freeing a friend, not removing a lock.
+- **Seen from eye level, a podium's top is a line.** The camera looks straight ahead, so a disc on the floor shows
+  as a thin sliver. Each podium is hit exactly in its own frame, tipped towards the camera, so its top reads as a
+  disc while the bodies stay upright.
+- **Grey without a new uniform.** A body's colours are packed on the CPU, so the renderer fades them towards a cool
+  grey of the same lightness before upload; the jelly's absorption then tints everything behind it grey too.
+- **Two owners of a mood.** The page set the star's mood from its call while the director set locked friends' moods,
+  and a hopeful Sterling went neutral. The director now owns every mood and takes the call's as a request.

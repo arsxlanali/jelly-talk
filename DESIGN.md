@@ -138,12 +138,15 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   obstacles (`data-jelly-obstacle`). A character they touch is shoved aside on a spring (capped below its radius),
   squashed along the push, looks at the text and wobbles back when it leaves. The card gives a little where it is
   pressed, and the giant word fades behind text. **The roll call is a character select**: scrolling the cast chapter
-  walks through the friends, and a tap on a body or on a name in the card picks one. The cast stands on a ring: a
-  pale floor disc with a bright rim, seen from a little above, with a soft shadow under each body. The pick is at
-  the front, big, with the drops orbiting it, and the wall floods to its colour behind its word. Round the ring the
-  others get smaller and rise with the floor, so the one at the back peeks over the pick's head. Picking another
-  turns the ring the short way round. Locked friends wear a padlock badge (hidden while at the back). Over a friend
-  you can pick, the pointer becomes a hand and the friend hops. The bottom bar offers the pick.
+  walks through the friends, and a tap on a body or on a name in the card picks one. The cast stands on a ring seen
+  from a little above, each friend on its own podium: a pale top with a bright rim, a shaded side, and a soft shadow
+  under the character. The pick is at the front, big, on a raised podium with a glowing lip, in a soft beam of light
+  from above, with the drops orbiting it; the wall floods to its colour behind its word. Round the ring the others get
+  smaller and rise, so the one at the back peeks over the pick's head. Picking another turns the ring the short way.
+  **Locked friends wait to be freed**: greyish and a little sad while they wait, they wake up halfway when picked
+  (half their colour back, a hopeful face); unlocking will bring full colour. They also wear a padlock badge (hidden
+  while at the back). Over a friend you can pick, the pointer becomes a hand and the friend hops. The bottom bar
+  offers the pick.
 - **The talk screen is the same select** (`/talk`, or `/talk/<name>` to open on someone): arrows, the arrow keys or
   a tap turn the ring. Until the first pick the name plate says "Tap a friend to meet them". Pip has the call
   button. A locked friend shows a padlock by its name and an "Unlock _name_" button, with no extra text. In a call
