@@ -3,8 +3,17 @@ import { VIEW_HALF } from "./shader";
 
 /** Device pixels per CSS pixel: capped, and lowered when frames run slow (the shader's cost is per pixel). */
 const MAX_SCALE = 1.5;
-const MIN_SCALE = 0.6;
+const MIN_SCALE = 0.35;
 const SLOW_FRAME = 1 / 40;
+/** Frames this slow, several in a row, are not a hiccup: go straight to the lowest resolution. */
+const CRAWLING_FRAME = 0.1;
+const CRAWLING_FRAMES = 3;
+/**
+ * Still this slow at the lowest resolution (no GPU, software rendering): the animation costs the page its
+ * responsiveness, so it stops and the caller shows something still instead.
+ */
+const HOPELESS_FRAME = 1 / 12;
+const HOPELESS_FRAMES = 8;
 
 /** A point on screen in the character's body units (the shader's camera: y up, ±VIEW_HALF vertically). */
 export function screenToBody(canvas: HTMLCanvasElement, clientX: number, clientY: number) {
@@ -20,19 +29,24 @@ type Loop = {
   /** Advances whatever drives the scene by `dt` seconds and returns what to draw. */
   frame: (dt: number) => SceneFrame;
   onFirstFrame: () => void;
+  /** Frames stayed hopelessly slow at the lowest resolution; the loop has stopped. */
+  onTooSlow?: () => void;
   /** Caps the drawing buffer, in device pixels: a full-screen stage on a big display would otherwise crawl. */
   maxPixels?: number;
 };
 
 /** Runs the brain and renderer every frame while the canvas is on screen and the tab visible. Returns `stop`. */
 export function startFrameLoop(loop: Loop): () => void {
-  const { canvas, renderer, frame: next, onFirstFrame, maxPixels = Infinity } = loop;
+  const { canvas, renderer, frame: next, onFirstFrame, onTooSlow, maxPixels = Infinity } = loop;
   let frame = 0;
   let last = 0;
   let averageDt = 1 / 60;
   let scale = Math.min(window.devicePixelRatio || 1, MAX_SCALE);
   let onScreen = true;
   let drawn = false;
+  let hopeless = 0;
+  let gaveUp = false;
+  let crawling = 0;
 
   const resize = () => {
     const { width, height } = canvas.getBoundingClientRect();
@@ -40,13 +54,27 @@ export function startFrameLoop(loop: Loop): () => void {
     renderer.resize(Math.max(1, Math.round(width * fit)), Math.max(1, Math.round(height * fit)));
   };
 
-  const adapt = (dt: number) => {
+  /** Returns false once it has given up. */
+  const adapt = (dt: number): boolean => {
+    hopeless = scale <= MIN_SCALE && dt > HOPELESS_FRAME ? hopeless + 1 : 0;
+    if (onTooSlow && hopeless >= HOPELESS_FRAMES) {
+      gaveUp = true;
+      onTooSlow();
+      return false;
+    }
+    crawling = dt > CRAWLING_FRAME ? crawling + 1 : 0;
+    if (crawling >= CRAWLING_FRAMES && scale > MIN_SCALE) {
+      scale = MIN_SCALE;
+      resize();
+      return true;
+    }
     averageDt = averageDt * 0.95 + dt * 0.05;
     if (averageDt > SLOW_FRAME && scale > MIN_SCALE) {
       scale = Math.max(MIN_SCALE, scale * 0.8);
       averageDt = 1 / 60;
       resize();
     }
+    return true;
   };
 
   const tick = (now: number) => {
@@ -57,13 +85,12 @@ export function startFrameLoop(loop: Loop): () => void {
       drawn = true;
       onFirstFrame();
     }
-    adapt(dt);
-    frame = requestAnimationFrame(tick);
+    if (adapt(dt)) frame = requestAnimationFrame(tick);
   };
 
   const run = () => {
     cancelAnimationFrame(frame);
-    if (onScreen && !document.hidden) {
+    if (onScreen && !document.hidden && !gaveUp) {
       last = 0;
       frame = requestAnimationFrame(tick);
     }
