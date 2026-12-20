@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
+import { HomePill } from "@/components/ui/home-pill";
 import { TRIAL_DAYS } from "@/features/billing/plans";
 import { cast, castIdSchema } from "@/features/characters/cast";
 import type { Mood } from "@/features/jelly/brain/expressions";
@@ -42,7 +43,7 @@ const talkAgain = (
 /** The paywall's first door: the full report is part of Plus. Points at the prices until checkout lands. */
 const unlock = (
   <div className="flex flex-col items-start gap-2">
-    <Link href="/#start" className={buttonClass({ size: "lg" })}>
+    <Link href="/plus?from=result" data-world="pip" className={buttonClass({ size: "lg" })}>
       <LockGlyph className="size-5" />
       Unlock the full report
     </Link>
@@ -135,11 +136,7 @@ export function ResultStage({ id }: { id: string }) {
   return (
     <div data-world="pip" className="relative flex min-h-dvh flex-col bg-world-wall text-world-ink">
       <JellyStage beat={resultBeat(moodOf(state))} />
-      <nav aria-label="Page" className="relative z-30 flex justify-center px-4 pt-4">
-        <Link href="/" className="jelly-surface px-5 py-2 font-display text-xl font-semibold jelly-card">
-          Jelly Talk
-        </Link>
-      </nav>
+      <HomePill />
       <main className="pointer-events-none relative z-10 flex-1 px-6 pt-64 pb-16 md:px-16 md:pt-16">
         <div className="pointer-events-auto max-w-xl">
           <ResultBody state={state} onReload={reload} onWriteAgain={() => void writeAgain()} />
