@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("a stranger lands on Pip, sees the locked cast and gets to the call in one tap, without console errors", async ({
+test("a stranger lands on Pip, scrolls past the Plus cast and the prices, and gets to the call in one tap", async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -12,15 +12,19 @@ test("a stranger lands on Pip, sees the locked cast and gets to the call in one 
   const response = await page.goto("/");
   expect(response?.status()).toBe(200);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Say it out loud. Pip’s listening.");
-  await expect(page.getByRole("button", { name: "Poke Pip" })).toBeVisible();
 
-  const cast = page.getByRole("list").filter({ hasText: "With Plus" });
+  // The story: each Plus character gets its own chapter, then the prices from the plans.
   for (const name of ["Sterling", "Bloop", "Miso"]) {
-    await expect(cast.getByRole("heading", { name })).toBeVisible();
+    const chapter = page.getByRole("region", { name: new RegExp(`^${name}:`) });
+    await chapter.scrollIntoViewIfNeeded();
+    await expect(chapter.getByText("With Plus")).toBeVisible();
   }
-  await expect(cast.getByText("With Plus")).toHaveCount(3);
+  const prices = page.getByRole("region", { name: "Start with Pip. It’s free." });
+  await prices.scrollIntoViewIfNeeded();
+  await expect(prices.getByText("$59.99")).toBeVisible();
+  await expect(prices.getByText("$12.99")).toBeVisible();
 
-  await page.getByRole("link", { name: "Talk to Pip" }).click();
+  await prices.getByRole("link", { name: "Talk to Pip" }).click();
   await expect(page).toHaveURL(/\/talk\/pip$/);
   await expect(page.getByRole("button", { name: "Talk to Pip" })).toBeVisible();
   expect(errors).toEqual([]);
