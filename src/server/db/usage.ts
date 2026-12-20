@@ -33,7 +33,6 @@ export async function reserveVoiceCall(
   ipHash: string,
   limits: ReservationLimits,
 ): Promise<Reservation> {
-  // No generated types until the project is linked: the row is parsed below instead of trusted.
   const result = await serviceClient().rpc("reserve_voice_call", {
     p_user: userId,
     p_ip_hash: ipHash,
@@ -45,8 +44,8 @@ export async function reserveVoiceCall(
     p_ceiling_usd: limits.ceilingUsd,
   });
   if (result.error) return { ok: false, reason: "database_unavailable", cause: result.error.message };
-  const data: unknown = result.data;
-  const [row] = z.array(rowSchema).safeParse(data).data ?? [];
+  // The generated types say `reason: string`; the schema narrows it to the refusals the function can return.
+  const [row] = z.array(rowSchema).safeParse(result.data).data ?? [];
   if (!row) return { ok: false, reason: "database_unavailable", cause: "unexpected reservation row" };
   return row.reason
     ? { ok: false, reason: row.reason }
