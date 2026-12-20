@@ -6,6 +6,8 @@ export const TRIAL_DAYS = 7;
 
 /** Free tier: one call with Pip a day, this long. The client stops here; the voice token's expiry backs it up. */
 export const FREE_CALL_SECONDS = 180;
+/** How much free talk a visitor gets a day: one call. The server reserves it when the call starts. */
+export const FREE_SECONDS_PER_DAY = FREE_CALL_SECONDS;
 
 export const plusPlans = {
   /** Shown first: the better deal, and what most people should pick. */

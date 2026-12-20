@@ -15,9 +15,17 @@ describe("parseEnv", () => {
   });
 
   it("coerces numbers", () => {
-    expect(parseEnv("guard", guardEnvSchema, { SPEND_CEILING_USD_DAILY: "5" }).SPEND_CEILING_USD_DAILY).toBe(
-      5,
-    );
+    const guard = parseEnv("guard", guardEnvSchema, {
+      SPEND_CEILING_USD_DAILY: "5",
+      IP_HASH_SALT: "a-salt-of-enough-length",
+    });
+    expect(guard.SPEND_CEILING_USD_DAILY).toBe(5);
+  });
+
+  it("refuses a short IP salt, which would make the stored hashes guessable", () => {
+    expect(() =>
+      parseEnv("guard", guardEnvSchema, { SPEND_CEILING_USD_DAILY: "5", IP_HASH_SALT: "short" }),
+    ).toThrow(/IP_HASH_SALT/);
   });
 
   it("names the group and every missing variable in one error", () => {

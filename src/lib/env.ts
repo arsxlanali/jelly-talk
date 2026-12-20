@@ -55,6 +55,8 @@ export const stripeEnvSchema = z.object({
 
 export const guardEnvSchema = z.object({
   SPEND_CEILING_USD_DAILY: z.coerce.number().positive(),
+  /** Salts the daily hash of a visitor's IP, so stored hashes can't be matched back to addresses. */
+  IP_HASH_SALT: z.string().min(16),
 });
 
 export const voiceEnv = createEnv("voice", voiceEnvSchema);

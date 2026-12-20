@@ -1,0 +1,81 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { FREE_CALL_SECONDS, FREE_SECONDS_PER_DAY } from "@/features/billing/plans";
+import type { CharacterId } from "@/features/characters/cast";
+import type { VoiceSessionGrant } from "@/features/voice/provider";
+import { guardEnv } from "@/lib/env";
+import { logger } from "@/lib/logger";
+import { releaseVoiceCall, reserveVoiceCall, type Refusal } from "@/server/db/usage";
+import { mintVoiceToken } from "./voice-session";
+
+/**
+ * What a minute of live voice may cost at worst. Gemini Live lists ~$0.023/min, but each turn re-bills the whole
+ * context, so a long call costs several times that (AGENTS.md, cost and guards). Reserving the worst case keeps the
+ * daily ceiling a real ceiling.
+ */
+export const WORST_USD_PER_MINUTE = 0.1;
+/** Call starts a day from one IP: enough for a household or a classroom pair, not for a script making new users. */
+export const IP_CALLS_PER_DAY = 5;
+/** Less time than this left today is not worth a call: refuse instead of a call that ends as it starts. */
+export const MIN_CALL_SECONDS = 30;
+
+/** The visitor's address, as Vercel sets it: it overwrites any X-Forwarded-For the client sends. */
+export function clientIp(headers: Headers): string {
+  return headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+}
+
+/** A salted hash that changes every UTC day, so stored rows can't be joined across days or matched to an address. */
+export function hashIp(ip: string, salt: string, now: Date): string {
+  const day = now.toISOString().slice(0, 10);
+  return createHash("sha256").update(`${salt}:${day}:${ip}`).digest("hex");
+}
+
+export type CallStart =
+  { ok: true; grant: VoiceSessionGrant } | { ok: false; reason: Refusal | "unavailable" };
+
+type Caller = { character: CharacterId; userId: string; ip: string; requestId: string };
+
+export const callDeps = { reserve: reserveVoiceCall, release: releaseVoiceCall, mint: mintVoiceToken };
+
+/**
+ * Starts a voice call only if the visitor has time left today, their IP has starts left, and today's AI spend stays
+ * under the ceiling; all three are checked and reserved in one database transaction. Seconds are charged when the
+ * token is minted and never refunded on hang-up (tokens can't be revoked); they are given back only if no token was
+ * issued.
+ */
+export async function startVoiceCall(
+  { character, userId, ip, requestId }: Caller,
+  deps = callDeps,
+  now = new Date(),
+): Promise<CallStart> {
+  const env = guardEnv();
+  const ipHash = hashIp(ip, env.IP_HASH_SALT, now);
+  const reservation = await deps.reserve(userId, ipHash, {
+    wantSeconds: FREE_CALL_SECONDS,
+    minSeconds: MIN_CALL_SECONDS,
+    userCapSeconds: FREE_SECONDS_PER_DAY,
+    ipCapCalls: IP_CALLS_PER_DAY,
+    usdPerSecond: WORST_USD_PER_MINUTE / 60,
+    ceilingUsd: env.SPEND_CEILING_USD_DAILY,
+  });
+  if (!reservation.ok) {
+    if (reservation.reason === "database_unavailable") {
+      logger.error("voice_call_guard_failed", { requestId, cause: reservation.cause });
+      return { ok: false, reason: "unavailable" };
+    }
+    logger.info("voice_call_refused", { requestId, character, reason: reservation.reason });
+    return { ok: false, reason: reservation.reason };
+  }
+
+  const { seconds, usd } = reservation;
+  logger.info("voice_call_reserved", { requestId, character, seconds, reservedUsd: usd });
+  const session = await deps.mint(character, { requestId, seconds }, now);
+  if (session.ok) {
+    const { ok: _ok, ...grant } = session;
+    return { ok: true, grant };
+  }
+
+  const released = await deps.release(userId, ipHash, seconds, usd);
+  logger.info("voice_call_released", { requestId, seconds, released });
+  return { ok: false, reason: "unavailable" };
+}
