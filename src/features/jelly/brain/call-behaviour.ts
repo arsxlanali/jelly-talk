@@ -1,4 +1,4 @@
-import { SpeechEnvelope, TurnTracker, VowelShape, type CallPhase } from "./talk";
+import { SpeechEnvelope, TurnTracker, VowelShape, type CallPhase, type SpeechFrame } from "./talk";
 
 type Point = { x: number; y: number };
 
@@ -11,6 +11,8 @@ export type CallBeat = {
   mouthShape: number;
   /** Kick to the lean spring: a nod. */
   nod: number;
+  /** Added to the head's tilt: the side it leans to this phrase, or a slow "hmm" sway while thinking. */
+  tilt: number;
   /** Kick to the squash spring: positive stretches up (an inhale, a stressed syllable). */
   stretch: number;
   /** Kick to the hop spring: a little jump on the most stressed words. */
@@ -29,8 +31,18 @@ export type CallBeat = {
 
 /** The user's phrase has ended once they have been quiet this long: listeners blink here. */
 const PHRASE_END_SECONDS = 0.2;
-/** Small listener nods follow the user's syllables, but not every one. */
-const LISTEN_NOD_COOLDOWN = 0.7;
+/**
+ * Listeners nod about 7 times a minute, mostly where the speaker pauses (Novick, docs/research/character-call-ux.md),
+ * so most nods land at the end of the user's phrases and only a few on their syllables.
+ */
+const PHRASE_NOD_CHANCE = 0.75;
+const LISTEN_NOD_COOLDOWN = 2.4;
+/** A gap in its own speech this long starts a new phrase, and the head tips to the other side. */
+const PHRASE_GAP_SECONDS = 0.25;
+const PHRASE_TILT = 0.09;
+/** Thinking sways the head slowly from side to side: "hmm". */
+const HMM_TILT = 0.1;
+const HMM_SECONDS = 2.2;
 /** At the start of a reply, people often look away for a moment before meeting your eyes again. */
 const LOOK_AWAY_CHANCE = 0.4;
 const LOOK_AWAY_SECONDS: readonly [number, number] = [1, 1.6];
@@ -54,6 +66,8 @@ export class CallBehaviour {
   private time = 0;
   private lastNod = -Infinity;
   private userWasSilentFor = Infinity;
+  private voiceWasSilentFor = Infinity;
+  private phraseSide = 1;
   private emphasisUntil = 0;
   private lookAway: (Point & { until: number }) | undefined;
   private nextNudge = NUDGE_AFTER_SECONDS;
@@ -79,6 +93,7 @@ export class CallBehaviour {
       mouthOpen: voice.open,
       mouthShape,
       nod: 0,
+      tilt: 0,
       stretch: 0,
       hop: 0,
       eyeBoost: 0,
@@ -88,31 +103,46 @@ export class CallBehaviour {
     };
     if (entered === "thinking") Object.assign(beat, { stretch: 1.3 * this.energy, blink: true });
     if (entered === "speaking") this.maybeLookAway();
-    if (phase === "speaking" && voice.onset) {
-      beat.nod = 0.8 * this.energy;
-      beat.stretch = 1.1 * this.energy;
-      if (voice.emphasis) {
-        this.emphasisUntil = this.time + EMPHASIS_SECONDS;
-        beat.hop = 0.55 * this.energy;
-      }
-    }
+    if (phase === "speaking") this.speak(beat, voice);
+    if (phase === "thinking") beat.tilt = Math.sin((this.time * 2 * Math.PI) / HMM_SECONDS) * HMM_TILT;
     if (phase === "listening") this.listen(beat, user.onset, user.silentFor);
     const anyoneTalking = user.silentFor === 0 || voice.silentFor === 0;
     this.quietFor = !inCall || anyoneTalking ? 0 : this.quietFor + dt;
     this.missTheUser(beat);
     this.userWasSilentFor = user.silentFor;
+    this.voiceWasSilentFor = voice.silentFor;
 
     beat.eyeBoost = this.time < this.emphasisUntil ? 0.3 : 0;
     beat.gaze = this.gaze(inCall, phase);
     return beat;
   }
 
-  private listen(beat: CallBeat, onset: boolean, silentFor: number): void {
-    if (onset && this.time - this.lastNod >= LISTEN_NOD_COOLDOWN) {
-      beat.nod = 0.9 * this.energy;
-      this.lastNod = this.time;
+  /** Its own speech: a new phrase tips the head to the other side; syllables nod and stretch, stressed ones hop. */
+  private speak(beat: CallBeat, voice: SpeechFrame): void {
+    if (voice.onset && this.voiceWasSilentFor >= PHRASE_GAP_SECONDS) this.phraseSide *= -1;
+    beat.tilt = this.phraseSide * PHRASE_TILT * this.energy;
+    if (!voice.onset) return;
+    beat.nod = 0.8 * this.energy;
+    beat.stretch = 1.1 * this.energy;
+    if (voice.emphasis) {
+      this.emphasisUntil = this.time + EMPHASIS_SECONDS;
+      beat.hop = 0.55 * this.energy;
     }
-    if (this.userWasSilentFor < PHRASE_END_SECONDS && silentFor >= PHRASE_END_SECONDS) beat.blink = true;
+  }
+
+  private listen(beat: CallBeat, onset: boolean, silentFor: number): void {
+    const phraseEnded = this.userWasSilentFor < PHRASE_END_SECONDS && silentFor >= PHRASE_END_SECONDS;
+    if (phraseEnded) {
+      beat.blink = true;
+      if (this.random() < PHRASE_NOD_CHANCE) this.nod(beat, 1.2);
+    } else if (onset && this.time - this.lastNod >= LISTEN_NOD_COOLDOWN) {
+      this.nod(beat, 0.6);
+    }
+  }
+
+  private nod(beat: CallBeat, strength: number): void {
+    beat.nod = strength * this.energy;
+    this.lastNod = this.time;
   }
 
   /** A long silence deflates the character; every so often it perks up to nudge the user, then sags again. */

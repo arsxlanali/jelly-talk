@@ -18,6 +18,8 @@ const TURN: readonly [number, number] = [45, 9];
 const BROWS: readonly [number, number] = [160, 14];
 const BROW_REST: readonly [number, number, number] = [0, 0, 0];
 const WAVE_SECONDS = 1.4;
+/** Picking up and hanging up: how long the hello (or goodbye) face holds. */
+const HELLO_SECONDS = 1.4;
 /** How far the body turns towards what it looks at, in radians at full gaze. */
 const MAX_TURN = 0.38;
 
@@ -149,8 +151,16 @@ export class JellyBrain {
 
   /** In a call the character keeps eye contact and follows the turns instead of the pointer. */
   setInCall(inCall: boolean): void {
-    if (inCall && !this.inCall && !this.calm) this.ears.wave(WAVE_SECONDS);
+    if (inCall !== this.inCall) this.pickUp();
     this.inCall = inCall;
+  }
+
+  /** Picking up or hanging up, like a video call: a smile, a head tilt, a hop and an ear waving. */
+  private pickUp(): void {
+    this.react("hello", HELLO_SECONDS);
+    if (this.calm) return;
+    this.ears.wave(WAVE_SECONDS);
+    this.springs.bounce.velocity += 0.9 * this.look.personality.energy;
   }
 
   /** Reduced motion: keep blinking and expressions, drop breathing, wobble, hops and squash. */
@@ -277,6 +287,8 @@ export class JellyBrain {
     if (this.reaction) return this.reaction.name;
     if (beat.lonely) return "sad";
     if (beat.phase === "listening" || beat.phase === "thinking") return beat.phase;
+    // With no mood in its words it talks with a lively face, not the resting one.
+    if (beat.phase === "speaking" && this.mood === "neutral") return "talking";
     return this.mood;
   }
 
@@ -371,7 +383,8 @@ export class JellyBrain {
     stepSpring(this.springs.shiftY, followY * held, SHIFT[0], SHIFT[1], dt);
     // Being pulled sideways tips the body towards the pull.
     const pulled = this.drag.values().pullX;
-    stepSpring(this.springs.tilt, expression.tilt - pulled * 0.35, stiffness * 0.5, c + 3, dt);
+    const callTilt = this.calm ? 0 : (this.beat?.tilt ?? 0);
+    stepSpring(this.springs.tilt, expression.tilt + callTilt - pulled * 0.35, stiffness * 0.5, c + 3, dt);
     stepSpring(this.springs.lean, expression.lean, stiffness * 0.5, c + 3, dt);
     stepSpring(this.springs.bounce, 0, stiffness * 0.7, c, dt);
     stepSpring(this.springs.dent, this.pressDepth(), DENT[0], DENT[1], dt);
