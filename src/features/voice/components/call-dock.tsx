@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 import { CaptionsIcon, HangUpIcon, MicIcon, MicOffIcon, TranscriptIcon } from "./icons";
 
 type Props = {
@@ -22,21 +23,19 @@ function Toggle(props: {
   children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      kind="soft"
+      size="icon-lg"
       aria-label={props.label}
       aria-pressed={props.on}
       aria-keyshortcuts={props.shortcut}
       onClick={props.onClick}
-      className={`flex size-12 squish flex-col items-center justify-center rounded-full lg:size-14 ${
-        props.on ? "bg-world-ink text-world-tint" : "bg-world-soft text-world-ink"
-      }`}
     >
       {props.children}
       <span aria-hidden className="hidden text-xs font-semibold lg:block">
         {props.shortcut}
       </span>
-    </button>
+    </Button>
   );
 }
 
@@ -63,15 +62,10 @@ export function CallDock(props: Props) {
       >
         {props.muted ? <MicOffIcon /> : <MicIcon />}
       </Toggle>
-      <button
-        type="button"
-        onClick={props.onEnd}
-        aria-keyshortcuts="Escape"
-        className="flex h-14 squish items-center gap-2 rounded-full bg-danger px-5 font-semibold whitespace-nowrap text-white lg:h-16 lg:px-6"
-      >
+      <Button kind="danger" size="lg" onClick={props.onEnd} aria-keyshortcuts="Escape">
         <HangUpIcon />
         End call
-      </button>
+      </Button>
       <Toggle
         label="Transcript"
         on={props.transcriptOpen}

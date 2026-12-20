@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import type { TranscriptLine } from "../call-log";
 import type { CallFailure } from "../hooks/use-live-call";
 
@@ -23,7 +24,7 @@ type StartProps = { name: string; failure?: CallFailure; connecting: boolean; on
 export function MicPrimer({ name, failure, connecting, onStart }: StartProps) {
   return (
     <div className="flex w-full max-w-md flex-col items-center gap-6 text-center">
-      <p className="rounded-md border-2 border-world-soft bg-world-card px-5 py-4 text-lg">
+      <p className="jelly-surface w-full px-5 py-4 text-lg jelly-card jelly-panel">
         {failure ? (
           <span role="alert">{failureCopy[failure]}</span>
         ) : (
@@ -33,14 +34,9 @@ export function MicPrimer({ name, failure, connecting, onStart }: StartProps) {
           </>
         )}
       </p>
-      <button
-        type="button"
-        onClick={onStart}
-        disabled={connecting}
-        className="jelly-surface min-h-14 jelly px-8 font-display text-xl font-semibold disabled:opacity-60"
-      >
+      <Button size="lg" onClick={onStart} disabled={connecting}>
         {connecting ? `Calling ${name}…` : failure ? "Try again" : `Talk to ${name}`}
-      </button>
+      </Button>
       <p className="text-sm text-world-muted">
         Your browser will ask for the microphone. {name} only listens during the call.
       </p>
@@ -60,7 +56,7 @@ export function CallEnded({
 }) {
   return (
     <div className="flex w-full max-w-md flex-col items-center gap-6 text-center">
-      <p className="rounded-md border-2 border-world-soft bg-world-card px-5 py-4 text-lg">
+      <p className="jelly-surface w-full px-5 py-4 text-lg jelly-card jelly-panel">
         {failure ? (
           <span role="alert">{failureCopy[failure]}</span>
         ) : (
@@ -70,13 +66,9 @@ export function CallEnded({
           </>
         )}
       </p>
-      <button
-        type="button"
-        onClick={onAgain}
-        className="jelly-surface min-h-14 jelly px-8 font-display text-xl font-semibold"
-      >
+      <Button size="lg" onClick={onAgain}>
         Talk again
-      </button>
+      </Button>
     </div>
   );
 }
