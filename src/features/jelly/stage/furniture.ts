@@ -41,6 +41,11 @@ const SHAPES = { sphere: 0, cone: 1, box: 2 } as const;
 /** The desktop layout is set out for a 16:10 screen; narrower wide screens pull it in so nothing is cut off. */
 const LAYOUT_ASPECT = 1.6;
 
+/** The colours a room's shared pieces take: the lamp's cord and cap, and the plant's pot. */
+type Trim = { metal: string };
+const pipTrim: Trim = { metal: "#f2875f" };
+const sterlingTrim: Trim = { metal: "#5f5eb3" };
+
 /**
  * Pip's place: a jelly shelf with jars on the left, a glowing globe lamp hanging on the right, and a plant in a
  * pot. Pale tints of Pip's peach, so Pip stays the strongest colour; the plant is the one green.
@@ -79,16 +84,16 @@ const pipRoom: { wide: readonly Prop[]; narrow: readonly Prop[] } = {
 };
 
 /** A pendant globe: a cord from the ceiling, a small cap, and a glowing jelly globe. `at` is the globe's centre. */
-function lamp([x, y, z]: Vec3, piece: number, scale = 1): Prop[] {
+function lamp([x, y, z]: Vec3, piece: number, scale = 1, trim = pipTrim): Prop[] {
   const common = { piece, blend: 0.06 * scale, motion: "swing" } as const;
   return [
-    { ...common, shape: "cone", at: [x, y + 0.5 * scale, z], size: [0.035, 0.035, 3], colour: "#f2875f" },
+    { ...common, shape: "cone", at: [x, y + 0.5 * scale, z], size: [0.035, 0.035, 3], colour: trim.metal },
     {
       ...common,
       shape: "box",
       at: [x, y + 0.5 * scale, z],
       size: [0.16 * scale, 0.09 * scale, 0.16 * scale, 0.07 * scale],
-      colour: "#f2875f",
+      colour: trim.metal,
     },
     {
       ...common,
@@ -106,7 +111,7 @@ function lamp([x, y, z]: Vec3, piece: number, scale = 1): Prop[] {
  * A potted plant: a round pot and a bush of leaves on top, as two pieces so the leaves stay green and the pot
  * peach. `at` is the middle of the pot.
  */
-function plant([x, y, z]: Vec3, piece: number, scale = 1): Prop[] {
+function plant([x, y, z]: Vec3, piece: number, scale = 1, trim = pipTrim): Prop[] {
   const leaf = { piece: piece + 1, blend: 0.07 * scale, colour: "#9fd36b", motion: "bob" } as const;
   const leaves: [number, number, number][] = [
     [-0.3, 0.55, 0.26],
@@ -120,7 +125,7 @@ function plant([x, y, z]: Vec3, piece: number, scale = 1): Prop[] {
       shape: "box",
       at: [x, y, z],
       size: [0.36 * scale, 0.3 * scale, 0.36 * scale, 0.14 * scale],
-      colour: "#f2875f",
+      colour: trim.metal,
     },
     ...leaves.map(([dx, dy, radius]): Prop => ({
       ...leaf,
@@ -131,8 +136,67 @@ function plant([x, y, z]: Vec3, piece: number, scale = 1): Prop[] {
   ];
 }
 
-/** Only Pip can be called today, so only Pip has a room; the others get theirs when they can be called. */
-const rooms: Partial<Record<CastId, { wide: readonly Prop[]; narrow: readonly Prop[] }>> = { pip: pipRoom };
+/**
+ * Sterling's interview room: calm and tidy. A side table with a mug and a short stack of books on the left, the
+ * pendant lamp just left of centre, and the one green plant far right. Pale tints of his navy-plum, so he stays the strongest colour.
+ */
+const sterlingRoom: { wide: readonly Prop[]; narrow: readonly Prop[] } = {
+  wide: [
+    {
+      shape: "box",
+      at: [-3.7, -0.55, -1.6],
+      size: [0.9, 0.08, 0.38, 0.07],
+      colour: "#b9b8ea",
+      piece: 0,
+      blend: 0.08,
+    },
+    {
+      shape: "box",
+      at: [-3.7, -1.35, -1.6],
+      size: [0.08, 0.75, 0.08, 0.06],
+      colour: "#a3a2e0",
+      piece: 0,
+      blend: 0.08,
+    },
+    {
+      shape: "box",
+      at: [-4.1, -0.33, -1.6],
+      size: [0.36, 0.07, 0.26, 0.05],
+      colour: "#d9d8f6",
+      piece: 3,
+      blend: 0.05,
+    },
+    {
+      shape: "box",
+      at: [-4.08, -0.19, -1.6],
+      size: [0.32, 0.07, 0.24, 0.05],
+      colour: "#8f8ed6",
+      piece: 3,
+      blend: 0.05,
+    },
+    {
+      shape: "cone",
+      at: [-3.3, -0.47, -1.6],
+      size: [0.17, 0.19, 0.38],
+      colour: "#ffffff",
+      piece: 4,
+      blend: 0.04,
+    },
+    // Off-centre, so the room still works when he steps aside for his setup (the panel covers the left side).
+    ...lamp([-1.2, 1.9, -1.4], 1, 0.85, sterlingTrim),
+    ...plant([5, -1.3, -1.8], 2, 1, sterlingTrim),
+  ],
+  narrow: [
+    ...lamp([1.15, 2.05, -1.6], 1, 0.7, sterlingTrim),
+    ...plant([-1.12, -1.3, -1.6], 2, 0.5, sterlingTrim),
+  ],
+};
+
+/** Pip and Sterling take calls, so they have rooms; Bloop and Miso get theirs when they can be called. */
+const rooms: Partial<Record<CastId, { wide: readonly Prop[]; narrow: readonly Prop[] }>> = {
+  pip: pipRoom,
+  sterling: sterlingRoom,
+};
 
 /** Pops in with a jelly overshoot, and out again before another room comes in. */
 const POP = { stiffness: 90, damping: 9 } as const;
