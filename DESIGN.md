@@ -84,9 +84,14 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
 | `duration-slow`   | 320 ms                         | sheets, dialogs, page-level changes   |
 | `ease-standard`   | `cubic-bezier(0.2, 0, 0, 1)`   | most UI                               |
 | `ease-emphasised` | `cubic-bezier(0.3, 0, 0, 1.3)` | a confirming bounce (unlock, "nice!") |
+| `ease-spring`     | damped spring in `linear()`    | a button springing back after a press |
+| `duration-spring` | 640 ms                         | with `ease-spring`                    |
 
-- **UI** uses CSS transitions on `transform` and `opacity` only, never `transition: all`. Press = scale 0.97.
-- **Press** on a jelly button squishes it (wider and shorter, transform only) and springs back with `ease-emphasised`.
+- **UI** uses CSS transitions on `transform` and `opacity` only, never `transition: all`.
+- **Every button moves like jelly** (`squish`): it swells a little under a mouse, sinks fast when pressed
+  (`duration-fast`) and springs back past rest when let go (`ease-spring`). Touch screens skip the hover.
+- **Primary jelly buttons** (`jelly`) rise under a mouse with their highlight sliding along, squash wider and
+  shorter when pressed, and wobble back with `ease-spring`.
 - **The characters** are real-time 3D jelly (ADR 0007): a WebGL2 signed-distance-field renderer driven by a small
   "brain" of springs. They breathe, blink, follow the pointer with their eyes, dent and wobble when poked, and change
   expression (happy, listening, thinking, surprised, encouraging). While talking, the mouth follows the voice level.
