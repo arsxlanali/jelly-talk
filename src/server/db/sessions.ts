@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { interviewSchema, type Interview } from "@/features/characters/interview";
 import { callFeedbackSchema, type CallFeedback } from "@/features/feedback/schema";
 import type { TranscriptLine } from "@/features/voice/call-log";
 import { serviceClient } from "./client";
@@ -18,6 +19,7 @@ const asJson = (lines: readonly TranscriptLine[]): Json =>
 export async function createSession(call: {
   userId: string;
   characterId: string;
+  interview: Interview | undefined;
   seconds: number;
   expiresAt: string;
 }): Promise<{ ok: true; id: string } | DbFailure> {
@@ -26,6 +28,7 @@ export async function createSession(call: {
     .insert({
       user_id: call.userId,
       character_id: call.characterId,
+      interview: call.interview ?? null,
       seconds: call.seconds,
       expires_at: call.expiresAt,
     })
@@ -35,7 +38,7 @@ export async function createSession(call: {
 }
 
 export type Claim =
-  | { ok: true; transcript: TranscriptLine[]; characterId: string }
+  | { ok: true; transcript: TranscriptLine[]; characterId: string; interview: Interview | undefined }
   /** Not the owner, already written, out of attempts, or too late: nothing to do. */
   | { ok: false; reason: "not_claimable" }
   | DbFailure;
@@ -55,9 +58,15 @@ export async function claimCallFeedback(
   const [row] = result.data;
   if (!row) return { ok: false, reason: "not_claimable" };
   const stored = transcriptSchema.safeParse(row.transcript);
-  return stored.success
-    ? { ok: true, transcript: stored.data, characterId: row.character_id }
-    : failure("stored transcript has an unexpected shape");
+  if (!stored.success) return failure("stored transcript has an unexpected shape");
+  // Written by us at mint time; parsed again anyway, and a call without a usable one is reviewed as a plain chat.
+  const interview = interviewSchema.safeParse(row.interview);
+  return {
+    ok: true,
+    transcript: stored.data,
+    characterId: row.character_id,
+    interview: interview.success ? interview.data : undefined,
+  };
 }
 
 export type FeedbackOutcome =
