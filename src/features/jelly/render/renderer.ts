@@ -24,14 +24,16 @@ export type BodyFrame = {
   pose: Pose;
 };
 
+export type WordPlace = { x: number; y: number; halfWidth: number };
+
 /** The landing's wall: the colour on it, the colour flooding over it, and the giant word on each. */
 export type WallFrame = {
   from: string;
   to: string;
   flood: { x: number; y: number; radius: number };
   words: { from: string; to: string };
-  /** Where the word sits on the wall, and half its width (its height follows the word's own shape). */
-  word: { x: number; y: number; halfWidth: number };
+  /** Where each word sits on the wall, and half its width (its height follows the texture's shape). */
+  wordAt: { from: WordPlace; to: WordPlace };
 };
 
 export type SceneFrame = {
@@ -52,6 +54,15 @@ export interface JellyRenderer {
   setLens(halfHeight: number, camera: number): void;
   draw(frame: SceneFrame): void;
   dispose(): void;
+}
+
+/** Chrome's and Firefox's software rasterisers, as WebGL names them. */
+const SOFTWARE_GL = /swiftshader|llvmpipe|software/i;
+
+function isSoftware(gl: WebGL2RenderingContext): boolean {
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const name: unknown = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+  return typeof name === "string" && SOFTWARE_GL.test(name);
 }
 
 const SHAPE_CODE: Record<JellyPart["shape"], number> = { sphere: 0, roundCone: 1, roundBox: 2 };
@@ -293,13 +304,9 @@ function uploadWall(
   gl.uniform3f(at("uWallTo"), ...hexToRgb(wall.to));
   gl.uniform3f(at("uBackdrop"), ...hexToRgb(wall.to));
   gl.uniform4f(at("uFlood"), wall.flood.x, wall.flood.y, wall.flood.radius, 0);
-  gl.uniform4f(
-    at("uWordRect"),
-    wall.word.x,
-    wall.word.y,
-    wall.word.halfWidth,
-    wall.word.halfWidth / WORD_ASPECT,
-  );
+  const { from, to } = wall.wordAt;
+  gl.uniform4f(at("uWordFromRect"), from.x, from.y, from.halfWidth, from.halfWidth / WORD_ASPECT);
+  gl.uniform4f(at("uWordToRect"), to.x, to.y, to.halfWidth, to.halfWidth / WORD_ASPECT);
   [wall.words.from, wall.words.to].forEach((word, unit) => {
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, words.texture(word));
@@ -314,14 +321,22 @@ function uploadWall(
 export function createJellyRenderer(
   canvas: HTMLCanvasElement,
   looks: readonly CharacterLook[],
-  options: { backdrop: string; wall?: boolean },
+  options: {
+    backdrop: string;
+    wall?: boolean;
+    /**
+     * No renderer when WebGL is drawn on the CPU (no GPU, or a blocklisted one). A small jelly still runs there; a
+     * full-screen one takes seconds a frame, and compiling its shader alone stalls the page. Checked before compiling.
+     */
+    gpuOnly?: boolean;
+  },
 ): JellyRenderer | undefined {
   const gl = canvas.getContext("webgl2", {
     alpha: !options.wall,
     premultipliedAlpha: true,
     antialias: false,
   });
-  if (!gl) return undefined;
+  if (!gl || (options.gpuOnly && isSoftware(gl))) return undefined;
   const program = link(gl);
   if (!program) return undefined;
 

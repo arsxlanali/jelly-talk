@@ -76,7 +76,7 @@ uniform int uWall;                     // 0: nothing behind (transparent); 1: th
 uniform vec3 uWallFrom, uWallTo;       // the wall's colour, and the colour flooding in over it
 uniform vec4 uFlood;                   // where the flood started (on the wall), how far it has spread, -
 uniform sampler2D uWordFrom, uWordTo;  // the giant word on each colour (alpha)
-uniform vec4 uWordRect;                // the word's centre on the wall, half width, half height
+uniform vec4 uWordFromRect, uWordToRect; // each word's centre on the wall, half width, half height
 uniform float uTime;
 
 const float IOR = 1.36;
@@ -303,9 +303,12 @@ vec3 studio(vec3 d) {
 }
 
 // One colour of the wall, with its giant word printed in a paler tone of the same colour.
-vec3 wallColour(vec3 base, sampler2D word, vec2 q) {
-  vec2 u = (q - uWordRect.xy) / uWordRect.zw;
-  float ink = abs(u.x) > 1.0 || abs(u.y) > 1.0 ? 0.0 : texture(word, vec2(u.x * 0.5 + 0.5, 0.5 - u.y * 0.5)).a;
+vec3 wallColour(vec3 base, sampler2D word, vec4 rect, vec2 q) {
+  vec2 u = (q - rect.xy) / rect.zw;
+  // Sample everywhere and mask after: sampling only inside the rect left pixel quads on its border with broken
+  // derivatives, which picked the smallest mip level (the whole word averaged) and drew a faint line along the edge.
+  float ink = texture(word, clamp(vec2(u.x * 0.5 + 0.5, 0.5 - u.y * 0.5), 0.0, 1.0)).a;
+  ink *= step(abs(u.x), 1.0) * step(abs(u.y), 1.0);
   return mix(base, mix(base, vec3(1.0), 0.72), ink);
 }
 
@@ -321,7 +324,7 @@ vec3 wall(vec3 ro, vec3 rd) {
   float edge = uFlood.z * (1.0 + 0.04 * sin(3.0 * a + uTime * 1.3) + 0.025 * sin(5.0 * a - uTime) +
                            0.012 * sin(9.0 * a + uTime * 2.1));
   float inside = smoothstep(px * 1.5, -px * 1.5, l - edge);
-  vec3 col = mix(wallColour(uWallFrom, uWordFrom, q), wallColour(uWallTo, uWordTo, q), inside);
+  vec3 col = mix(wallColour(uWallFrom, uWordFrom, uWordFromRect, q), wallColour(uWallTo, uWordTo, uWordToRect, q), inside);
   col *= 1.0 + 0.06 * exp(-pow((l - edge) * 5.0, 2.0)) * step(1e-3, uFlood.z) * (1.0 - inside);
   for (int i = 0; i < ${MAX_BODIES}; i++) {
     if (i >= uBodyCount) break;
