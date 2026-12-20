@@ -8,7 +8,7 @@ const now = new Date("2026-12-19T12:00:00.000Z");
 const plusSeconds = (s: number) => new Date(now.getTime() + s * 1000).toISOString();
 
 describe("buildTokenConfig", () => {
-  const config = buildTokenConfig("pip", 150, now);
+  const config = buildTokenConfig("pip", { seconds: 150, interview: undefined }, now);
 
   it("allows exactly one session, opened within a minute", () => {
     expect(config.uses).toBe(1);
@@ -31,5 +31,19 @@ describe("buildTokenConfig", () => {
   it("turns on transcription for both sides (feedback needs the user's words)", () => {
     expect(config.liveConnectConstraints?.config?.inputAudioTranscription).toEqual({});
     expect(config.liveConnectConstraints?.config?.outputAudioTranscription).toEqual({});
+  });
+
+  it("locks Sterling's interview for the learner's role into his instructions, quoted as data", () => {
+    const sterling = buildTokenConfig(
+      "sterling",
+      { seconds: 600, interview: { role: "Staff nurse", level: "senior" } },
+      now,
+    ).liveConnectConstraints?.config;
+    expect(sterling?.systemInstruction).toContain(characterPrompts.sterling);
+    expect(sterling?.systemInstruction).toContain('"Staff nurse"');
+    expect(sterling?.systemInstruction).toContain("a senior role");
+    expect(sterling?.speechConfig?.voiceConfig?.prebuiltVoiceConfig?.voiceName).toBe(
+      characterVoices.sterling,
+    );
   });
 });

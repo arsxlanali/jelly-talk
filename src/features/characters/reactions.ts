@@ -34,6 +34,29 @@ export const reactionLines: Record<CharacterId, Record<TouchReaction, readonly R
       { text: "Hey! Personal space!", clip: "/audio/pip/pinch-2.m4a" },
     ],
   },
+  sterling: {
+    poke: [
+      { text: "Yes? I'm listening.", clip: "/audio/sterling/poke-1.m4a" },
+      { text: "A firm handshake would do.", clip: "/audio/sterling/poke-2.m4a" },
+    ],
+    hit: [
+      { text: "Noted. Not a strong start.", clip: "/audio/sterling/hit-1.m4a" },
+      { text: "I'll pretend that didn't happen.", clip: "/audio/sterling/hit-2.m4a" },
+    ],
+    pester: [
+      { text: "Persistent. I'll put that down as a strength.", clip: "/audio/sterling/pester-1.m4a" },
+      { text: "Shall we begin the interview instead?", clip: "/audio/sterling/pester-2.m4a" },
+    ],
+    stretch: [
+      { text: "Please. Mind the collar.", clip: "/audio/sterling/stretch-1.m4a" },
+      { text: "I do prefer to stand up straight.", clip: "/audio/sterling/stretch-2.m4a" },
+    ],
+    tear: [{ text: "I'll need that back before we start.", clip: "/audio/sterling/tear-1.m4a" }],
+    pinch: [
+      { text: "Composure. Composure.", clip: "/audio/sterling/pinch-1.m4a" },
+      { text: "That is not in the job description.", clip: "/audio/sterling/pinch-2.m4a" },
+    ],
+  },
 };
 
 /**

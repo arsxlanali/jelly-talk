@@ -7,6 +7,7 @@ import {
   PLUS_SECONDS_PER_DAY,
 } from "@/features/billing/plans";
 import { cast, type CharacterId } from "@/features/characters/cast";
+import type { Interview } from "@/features/characters/interview";
 import type { VoiceSessionGrant } from "@/features/voice/provider";
 import { guardEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
@@ -52,7 +53,15 @@ export function hashIp(ip: string, salt: string, now: Date): string {
 export type CallStart =
   { ok: true; grant: VoiceSessionGrant } | { ok: false; reason: Refusal | "unavailable" | "not_entitled" };
 
-type Caller = { character: CharacterId; userId: string; plan: Plan; ip: string; requestId: string };
+type Caller = {
+  character: CharacterId;
+  /** Sterling's role and level, already validated by the route; undefined for every other character. */
+  interview?: Interview;
+  userId: string;
+  plan: Plan;
+  ip: string;
+  requestId: string;
+};
 
 export const callDeps = {
   reserve: reserveVoiceCall,
@@ -68,7 +77,7 @@ export const callDeps = {
  * never gets a token. The call is recorded as a session, whose id the browser uses to ask for feedback afterwards.
  */
 export async function startVoiceCall(
-  { character, userId, plan, ip, requestId }: Caller,
+  { character, interview, userId, plan, ip, requestId }: Caller,
   deps = callDeps,
   now = new Date(),
 ): Promise<CallStart> {
@@ -98,12 +107,13 @@ export async function startVoiceCall(
 
   const { seconds, usd } = reservation;
   logger.info("voice_call_reserved", { requestId, character, seconds, reservedUsd: usd });
-  const minted = await deps.mint(character, { requestId, seconds }, now);
+  const minted = await deps.mint(character, { requestId, seconds, interview }, now);
   if (minted.ok) {
     const { ok: _ok, ...token } = minted;
     const recorded = await deps.record({
       userId,
       characterId: character,
+      interview,
       seconds,
       expiresAt: token.expiresAt,
     });

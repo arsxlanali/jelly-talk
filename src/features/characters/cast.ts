@@ -5,14 +5,14 @@ import { bodyColours, type PaletteSeed } from "./palette";
 /**
  * The cast: single source of truth for who the characters are. Safe for the browser: the voice prompts live in
  * src/server/services/character-prompts.ts so they never ship to the client. All four are shown; Sterling, Bloop and
- * Miso are Plus and locked, so only Pip can be called today (docs/implementation-plan.md).
+ * Miso are Plus. Pip (free) and Sterling (Plus, mock interviews) take calls; Bloop and Miso are still to come.
  */
 export const castIdSchema = z.enum(["pip", "sterling", "bloop", "miso"]);
 export type CastId = z.infer<typeof castIdSchema>;
 /** Everyone, in the order they stand in a row or a character select. */
 export const castIds = castIdSchema.options;
 /** The characters a call can be started with. */
-export const characterIdSchema = z.enum(["pip"]);
+export const characterIdSchema = z.enum(["pip", "sterling"]);
 export type CharacterId = z.infer<typeof characterIdSchema>;
 
 export type Character = {

@@ -1,12 +1,16 @@
 import { z } from "zod";
-import { characterIdSchema } from "@/features/characters/cast";
+import { interviewSchema } from "@/features/characters/interview";
 import { voiceSwitch } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { clientIp, startVoiceCall, type CallStart } from "@/server/services/voice-call";
 import { planOf } from "@/server/services/entitlements";
 import { currentVisitor } from "@/server/services/visitor";
 
-const bodySchema = z.object({ character: characterIdSchema });
+/** Sterling's calls are interviews, so they come with the role and level; nobody else's do. */
+const bodySchema = z.discriminatedUnion("character", [
+  z.object({ character: z.literal("pip") }).strict(),
+  z.object({ character: z.literal("sterling"), interview: interviewSchema }).strict(),
+]);
 
 const noStore = { "Cache-Control": "no-store" };
 const json = (body: unknown, status: number) => Response.json(body, { status, headers: noStore });
@@ -42,7 +46,7 @@ export async function POST(request: Request) {
   }
 
   const start = await startVoiceCall({
-    character: parsed.data.character,
+    ...parsed.data,
     userId: visitor.userId,
     plan: await planOf(visitor.userId),
     ip: clientIp(request.headers),

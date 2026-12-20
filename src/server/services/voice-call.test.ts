@@ -90,7 +90,11 @@ describe("startVoiceCall", () => {
   it("mints a token for exactly the seconds the database granted", async () => {
     const d = deps({ ok: true, seconds: 95, usd: 0.16 });
     const start = await startVoiceCall(caller, d, now);
-    expect(d.mint).toHaveBeenCalledWith("pip", { requestId: "req-1", seconds: 95 }, now);
+    expect(d.mint).toHaveBeenCalledWith(
+      "pip",
+      { requestId: "req-1", seconds: 95, interview: undefined },
+      now,
+    );
     expect(start.ok && start.grant.token).toBe("auth_tokens/abc");
   });
 
@@ -126,6 +130,7 @@ describe("startVoiceCall", () => {
     expect(d.record).toHaveBeenCalledWith({
       userId: "user-1",
       characterId: "pip",
+      interview: undefined,
       seconds: 180,
       expiresAt: minted.ok ? minted.expiresAt : "",
     });
@@ -146,5 +151,25 @@ describe("startVoiceCall", () => {
     const d = deps({ ok: true, seconds: 180, usd: 0.3 });
     await startVoiceCall(caller, d, now);
     expect(d.release).not.toHaveBeenCalled();
+  });
+
+  describe("Sterling, a Plus character", () => {
+    const interview = { role: "Software engineer", level: "mid" } as const;
+    const sterling = { ...caller, character: "sterling", interview } as const;
+
+    it("refuses a free visitor before reserving anything", async () => {
+      const d = deps({ ok: true, seconds: 180, usd: 0.3 });
+      expect(await startVoiceCall(sterling, d, now)).toEqual({ ok: false, reason: "not_entitled" });
+      expect(d.reserve).not.toHaveBeenCalled();
+      expect(d.mint).not.toHaveBeenCalled();
+    });
+
+    it("gives Plus his interview: the role reaches the token and the stored call", async () => {
+      const d = deps({ ok: true, seconds: 600, usd: 1 });
+      const start = await startVoiceCall({ ...sterling, plan: "plus" }, d, now);
+      expect(start.ok).toBe(true);
+      expect(d.mint).toHaveBeenCalledWith("sterling", { requestId: "req-1", seconds: 600, interview }, now);
+      expect(d.record).toHaveBeenCalledWith(expect.objectContaining({ characterId: "sterling", interview }));
+    });
   });
 });
