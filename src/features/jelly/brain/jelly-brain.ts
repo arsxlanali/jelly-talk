@@ -217,6 +217,24 @@ export class JellyBrain {
     return hit ? "hit" : pester ? "pester" : "poke";
   }
 
+  /** A pop from outside, like changing into someone else: a squash, a tremble and flopping ears. */
+  pop(amount = 1): void {
+    if (this.calm) return;
+    this.springs.squash.velocity -= 2.4 * amount;
+    this.deform.shiver(1.5 * amount, this.random);
+    this.ears.flop(0.6 * amount);
+  }
+
+  /**
+   * The whole body is being carried (flying across the stage): it leans into the move and its edges lag behind.
+   * `acceleration` in body units per second squared.
+   */
+  feelTravel(acceleration: Point, dt: number): void {
+    if (this.calm) return;
+    this.deform.jolt({ x: acceleration.x * 0.35, y: acceleration.y * 0.35 }, dt);
+    this.springs.tilt.velocity -= Math.max(-6, Math.min(6, acceleration.x * 0.02)) * dt * 60;
+  }
+
   /** Advances by `dt` seconds and returns the pose to draw. */
   step(dt: number): Pose {
     const delta = Math.min(dt, 0.1);
