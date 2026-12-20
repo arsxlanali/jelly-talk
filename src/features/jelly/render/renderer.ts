@@ -24,7 +24,26 @@ export type BodyFrame = {
   to: number;
   morph: number;
   pose: Pose;
+  /** How far its colours fade to a cool grey (0–1): a locked friend waiting in the character select. */
+  grey?: number;
 };
+
+/**
+ * A podium under a character in the select: the top centre (x, top, z) and radius, where its bottom is, how lit it
+ * is (the pick's: a bright rim and a beam of light from above) and how much it shows.
+ */
+export type PodiumFrame = {
+  x: number;
+  top: number;
+  z: number;
+  radius: number;
+  bottom: number;
+  lit: number;
+  shown: number;
+};
+
+/** At most one podium per body. */
+const MAX_PODIUMS = 4;
 
 export type WordPlace = { x: number; y: number; halfWidth: number };
 
@@ -41,6 +60,8 @@ export type WallFrame = {
    * runs behind a line you are reading. At most MAX_QUIET; the rest are ignored.
    */
   quiet: readonly (readonly [number, number, number, number])[];
+  /** The character select's podiums, one under each character (none outside a select). */
+  podiums: readonly PodiumFrame[];
 };
 
 const MAX_QUIET = 4;
@@ -90,6 +111,14 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const mixRgb = (a: string, b: string, t: number) => {
   const [x, y] = [hexToRgb(a), hexToRgb(b)];
   return [mix(x[0], y[0], t), mix(x[1], y[1], t), mix(x[2], y[2], t)] as const;
+};
+
+/** A colour faded towards a slightly cool grey of the same lightness. */
+const greyed = (rgb: readonly number[], amount: number): number[] => {
+  const [r = 0, g = 0, b = 0] = rgb;
+  const light = 0.3 * r + 0.59 * g + 0.11 * b;
+  const grey = [light * 0.96 + 0.03, light * 0.98 + 0.03, light + 0.06];
+  return rgb.map((channel, i) => mix(channel, Math.min(1, grey[i] ?? light), amount));
 };
 
 function partSize(part: JellyPart): [number, number, number, number] {
@@ -288,9 +317,9 @@ function packBody(out: Float32Array, index: number, body: BodyFrame, looks: read
     look.ears,
     look.face,
     [...look.faceExtra, look.middle[1]],
-    [...look.colors.base, 0],
+    [...greyed(look.colors.base, body.grey ?? 0), 0],
     [...look.colors.ink, 0],
-    [...look.colors.blush, 0],
+    [...greyed(look.colors.blush, body.grey ?? 0), 0],
     [...look.colors.mouth, 0],
   ];
   rows.forEach((row, k) => out.set(row, (index * BODY_STRIDE + k) * 4));
@@ -352,6 +381,18 @@ function uploadWall(
   const quiet = wall.quiet.slice(0, MAX_QUIET);
   gl.uniform1i(at("uQuietCount"), quiet.length);
   if (quiet.length > 0) gl.uniform4fv(at("uQuiet"), quiet.flat());
+  const podiums = wall.podiums.slice(0, MAX_PODIUMS);
+  gl.uniform1i(at("uPodiumCount"), podiums.length);
+  if (podiums.length > 0) {
+    gl.uniform4fv(
+      at("uPodium"),
+      podiums.flatMap((p) => [p.x, p.top, p.z, p.radius]),
+    );
+    gl.uniform4fv(
+      at("uPodiumLook"),
+      podiums.flatMap((p) => [p.bottom, p.lit, p.shown, 0]),
+    );
+  }
   [wall.words.from, wall.words.to].forEach((word, unit) => {
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, words.texture(word));

@@ -43,4 +43,7 @@ The sections stay server components; a small client shell reads which one crosse
   It costs a few `getBoundingClientRect` calls a frame and keeps the physics in the tested director, not the DOM.
 - The shader compiles in two variants (with and without the wall) and links without blocking where the GPU allows
   it, so neither page freezes on load.
+- The talk page moved onto the same stage (added 2026-12-20) as a character select, so both pages share one look
+  and one renderer. The stage gained a box that follows the star (time ring, bubble, a real Poke button) and the
+  call's voice levels. Without a GPU it keeps stepping undrawn and moves the posters to where the bodies stand.
 - Reduced motion keeps the faces alive but cuts travel, morph and flood to instant changes.

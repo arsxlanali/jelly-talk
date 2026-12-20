@@ -6,7 +6,10 @@ import type { CharacterLook } from "@/features/jelly/look";
  * src/server/services/character-prompts.ts so they never ship to the client. All four are shown; Sterling, Bloop and
  * Miso are Plus and locked, so only Pip can be called today (docs/implementation-plan.md).
  */
-export type CastId = "pip" | "sterling" | "bloop" | "miso";
+export const castIdSchema = z.enum(["pip", "sterling", "bloop", "miso"]);
+export type CastId = z.infer<typeof castIdSchema>;
+/** Everyone, in the order they stand in a row or a character select. */
+export const castIds = castIdSchema.options;
 /** The characters a call can be started with. */
 export const characterIdSchema = z.enum(["pip"]);
 export type CharacterId = z.infer<typeof characterIdSchema>;
@@ -18,6 +21,13 @@ export type Character = {
   tier: "free" | "plus";
   /** What practising with them is like, in one line. */
   pitch: string;
+  /** The giant word on their wall, behind them. */
+  word: string;
+  /**
+   * What they say under themselves on the talk screen, in their voice: a line and a quieter aside. Pip asks for your
+   * ears; a locked friend asks to be let out.
+   */
+  invite: { line: string; aside: string };
   look: CharacterLook;
 };
 
@@ -198,6 +208,8 @@ export const cast: Record<CastId, Character> = {
     mode: "Everyday conversation",
     tier: "free",
     pitch: "Wants to hear about your day, and laughs at your jokes.",
+    word: "Chit-chat",
+    invite: { line: "I need ears. Yours, specifically.", aside: "Three minutes, out loud, about your day." },
     look: pipLook,
   },
   sterling: {
@@ -206,6 +218,11 @@ export const cast: Record<CastId, Character> = {
     mode: "Job interviews",
     tier: "plus",
     pitch: "Asks the follow-up question you were hoping to skip, then helps you answer it.",
+    word: "Interview",
+    invite: {
+      line: "Your next interview, rehearsed until it feels easy.",
+      aside: "Let me out and we start.",
+    },
     look: sterlingLook,
   },
   bloop: {
@@ -214,6 +231,8 @@ export const cast: Record<CastId, Character> = {
     mode: "Pronunciation",
     tier: "plus",
     pitch: "Hears the “th” you swallowed and gets you to say it again, nicely.",
+    word: "Th-th-think",
+    invite: { line: "That “th” you swallow? We’ll make it sing.", aside: "Let me out and we start." },
     look: bloopLook,
   },
   miso: {
@@ -222,9 +241,16 @@ export const cast: Record<CastId, Character> = {
     mode: "Travel",
     tier: "plus",
     pitch: "Orders the coffee, misses the train and asks for directions with you.",
+    word: "Tickets",
+    invite: {
+      line: "Bags packed, tickets ready.",
+      aside: "Let me out and we’ll order that coffee together.",
+    },
     look: misoLook,
   },
 };
 
 /** The Plus characters, in the order the landing shows them. */
 export const lockedCast = (["sterling", "bloop", "miso"] as const).map((id) => cast[id]);
+/** Their ids: locked until the visitor has Plus. */
+export const lockedIds: readonly CastId[] = lockedCast.map((character) => character.id);

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../components/ui/button.css";
 
 /*
  * Design tokens. The source of truth is DESIGN.md: change both together.
@@ -162,33 +163,6 @@
 }
 
 /*
- * How every button moves (DESIGN.md §5): it swells a little under a mouse, sinks quickly when pressed, and springs
- * back past rest when let go. Touch screens skip the hover, which would stick after a tap.
- */
-@utility squish {
-  transition:
-    transform var(--duration-spring) var(--ease-spring),
-    background-color var(--duration-fast) var(--ease-standard);
-  @media (hover: hover) {
-    &:hover:not(:disabled) {
-      transform: scale(1.06);
-    }
-  }
-  &:active:not(:disabled) {
-    transform: scale(0.9);
-    transition-duration: var(--duration-fast);
-    transition-timing-function: var(--ease-standard);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    transition: background-color var(--duration-fast) var(--ease-standard);
-    &:hover:not(:disabled),
-    &:active:not(:disabled) {
-      transform: none;
-    }
-  }
-}
-
-/*
  * The jelly material (DESIGN.md §4): a lit fill, a rim, a highlight streak with a dot, an inner shade at the bottom.
  * Primary buttons, and the landing's nav and bottom bar.
  */
@@ -279,41 +253,6 @@
 @media (min-width: 48rem) {
   html:has([data-story]) {
     scroll-snap-type: y proximity;
-  }
-}
-
-/*
- * How a jelly button moves: it rises under a mouse with its highlight sliding along, squishes wider and shorter when
- * pressed, and wobbles back when let go. Used with `jelly-surface`.
- */
-@utility jelly {
-  transition: transform var(--duration-spring) var(--ease-spring);
-  @media (hover: hover) {
-    &:hover:not(:disabled) {
-      transform: translateY(-2px) scale(1.02, 1.03);
-      &::before,
-      &::after {
-        transform: translateX(6px);
-      }
-    }
-  }
-  &:active:not(:disabled) {
-    transform: translateY(1px) scale(1.07, 0.88);
-    transition-duration: var(--duration-fast);
-    transition-timing-function: var(--ease-standard);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    &,
-    &::before,
-    &::after {
-      transition: none;
-    }
-    &:hover:not(:disabled),
-    &:active:not(:disabled),
-    &:hover:not(:disabled)::before,
-    &:hover:not(:disabled)::after {
-      transform: none;
-    }
   }
 }
 

@@ -4,8 +4,8 @@ import { JellyBrain } from "../brain/jelly-brain";
 import { spring, stepSpring, type Spring } from "../brain/spring";
 import type { CharacterLook } from "../look";
 import type { Pose } from "../pose";
-import type { BodyFrame, SceneFrame, WallFrame, WordPlace } from "../render/renderer";
-import { WALL_Z } from "../render/shader";
+import type { BodyFrame, PodiumFrame, SceneFrame, WallFrame, WordPlace } from "../render/renderer";
+import { RING_TILT, WALL_Z } from "../render/shader";
 import { deepestContact, type StageRect } from "./contact";
 
 type Point = { x: number; y: number };
@@ -27,6 +27,9 @@ export type Beat = {
 
 /** The stage's camera: half the view height at the bodies' plane, and its distance. Far, so edges barely distort. */
 export const STAGE_LENS = { halfHeight: 3, camera: 10 } as const;
+
+/** A character as the camera sees it on the front plane, with its depth. */
+export type Placement = { id: CastId; x: number; y: number; z: number; size: number };
 /** A character at size 1 is about this tall, in world units. */
 const BODY_HEIGHT = 1.9;
 const MORPH_SECONDS = 0.7;
@@ -38,8 +41,10 @@ const MAX_SHOVE = 0.6;
 const SHOVE_SPRING: readonly [number, number] = [30, 5];
 /** How far a press can squash a body (pinch scale at full depth). */
 const SQUASH = 0.4;
-/** The friend in the spotlight steps forward this much bigger. */
-const SPOTLIGHT_GROW = 1.16;
+/** In a character select, the friends round the ring from the pick are this big at the back (in a call, smaller). */
+const SIDEKICK = 0.5;
+const AUDIENCE = 0.34;
+const RING_TURN: readonly [number, number] = [22, 7.5];
 const TRAVEL: readonly [number, number] = [28, 7];
 const GROW: readonly [number, number] = [40, 9];
 /** Wall units per world unit at the bodies' plane: the wall is further away, so it is seen bigger. */
@@ -51,6 +56,8 @@ type Actor = {
   morph: number;
   x: Spring;
   y: Spring;
+  /** Depth: 0 at the front of the stage, negative further back (only the character select's ring uses it). */
+  z: Spring;
   size: Spring;
   /** Off to melt back into the lead. */
   leaving: boolean;
@@ -59,6 +66,10 @@ type Actor = {
   shoveY: Spring;
   /** Where text is pressing into it right now (world units), to look at. */
   pressedAt: Point | undefined;
+  /** 1 while it is the select's pick (its podium raised and in the light), easing between. */
+  lit: Spring;
+  /** How grey it is (0–1): locked friends in a select fade towards grey, and partly back when picked. */
+  grey: Spring;
 };
 
 /** The wall: the beat it shows, the one flooding in over it (radius above 0) and where that flood started. */
@@ -73,6 +84,17 @@ type Flood = {
 const STIR_SETTLE_SECONDS = 0.8;
 
 const ease = (t: number) => t * t * (3 - 2 * t);
+
+type Slot = { x: number; y: number; z: number; size: number };
+
+/** How grey a locked friend is: waiting at the back of the ring, or picked and hopeful (half its colour back). */
+const GREY_WAITING = 0.72;
+const GREY_HOPEFUL = 0.36;
+/** The pick's podium rises by this share of its size, so the chosen one stands above the rest. */
+const PODIUM_RISE = 0.1;
+
+/** An angle brought into (−π, π], so the ring always turns the short way round. */
+const wrapAngle = (angle: number) => angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI));
 
 /** The loose drops: how far out each orbits (in body heights), how fast (radians a second) and how tilted. */
 const DROPS = [
@@ -104,6 +126,17 @@ export class StageDirector {
   private obstacles: readonly StageRect[] = [];
   private presses: number[] = [];
   private spotlight: CastId | undefined;
+  /** In a call: the friends shrink back and watch, so the one you talk to has the stage. */
+  private focus = false;
+  /** How far the select's ring has turned (radians); its floor's height at the front; how much the podiums show. */
+  private ringAngle = spring(0);
+  private ringFloor = 0;
+  private podiumsShown = spring(0);
+  /** Friends that come with Plus: in a select they wait greyish and sad, and wake up halfway when picked. */
+  private locked: ReadonlySet<CastId> = new Set();
+  /** The mood the page wants for the star (from its call), and the moods last given to each brain. */
+  private starMood: Mood | undefined;
+  private readonly moods = new Map<CastId, Mood>();
 
   constructor(
     private readonly looks: Record<CastId, CharacterLook>,
@@ -146,7 +179,16 @@ export class StageDirector {
     this.changeLead(lead, beat.cast[0] ?? lead.to);
     this.recast(beat.cast.slice(1));
     this.startFlood(beat);
-    for (const id of beat.cast) this.brains[id].setMood(beat.mood ?? "neutral");
+  }
+
+  /** Which friends are locked (Plus, not yet unlocked). */
+  setLocked(ids: readonly CastId[]): void {
+    this.locked = new Set(ids);
+  }
+
+  /** The star's mood from the page (how its call is going); a locked star's hope wins over it. */
+  setStarMood(mood: Mood | undefined): void {
+    this.starMood = mood;
   }
 
   /** Where the pointer is (world units at the bodies' plane): characters watch it when nothing else has their eye. */
@@ -164,21 +206,52 @@ export class StageDirector {
     return this.presses;
   }
 
-  /** One friend steps forward and the others turn to look at it (the roll call). */
+  /**
+   * A character select: the picked friend steps into the middle, big, with the drops orbiting it; the rest stand
+   * smaller beside it (above it on a phone) in the cast's order and turn to look at it. Picking another slides the row along.
+   */
   setSpotlight(id: CastId | undefined): void {
     if (id === this.spotlight) return;
     this.spotlight = id;
     if (id) this.brains[id].pop(0.6);
   }
 
+  /** In a call the friends beside the picked one shrink back to watch. */
+  setFocus(focus: boolean): void {
+    this.focus = focus;
+  }
+
+  /** A character's brain, for what the page feeds it directly: its mood, a call, the voices' loudness. */
+  brainOf(id: CastId): JellyBrain {
+    return this.brains[id];
+  }
+
+  /** Who has the stage: the friend in the spotlight if it is on stage, else the lead. */
+  private star(): Actor | undefined {
+    return this.actors.find((actor) => actor.to === this.spotlight && !actor.leaving) ?? this.actors[0];
+  }
+
+  /** Where the star stands and how big, for what rides along with it on the page (its bubble, the poke button). */
+  starPlacement(): Placement | undefined {
+    const star = this.star();
+    return star && this.placements().find((placed) => placed.id === star.to);
+  }
+
   /** The character under a point, its brain and the point in its own body units (for pokes, drags and pinches). */
   touchAt(point: Point): { id: CastId; brain: JellyBrain; local: Point; size: number } | undefined {
-    for (const actor of this.actors) {
+    // Front to back, so a friend peeking over the pick's head is only touched where it shows.
+    const frontFirst = [...this.actors].sort((a, b) => b.z.value - a.z.value);
+    for (const actor of frontFirst) {
       if (actor.leaving) continue;
       const local = this.toLocal(actor, point);
       const { x, y, radiusX, radiusY } = this.looks[actor.to].hitArea;
       if (((local.x - x) / radiusX) ** 2 + ((local.y - y) / radiusY) ** 2 <= 1) {
-        return { id: actor.to, brain: this.brains[actor.to], local, size: actor.size.value };
+        return {
+          id: actor.to,
+          brain: this.brains[actor.to],
+          local,
+          size: actor.size.value * this.nearness(actor),
+        };
       }
     }
     return undefined;
@@ -190,23 +263,37 @@ export class StageDirector {
     return actor && this.toLocal(actor, point);
   }
 
-  /** Each character on stage (not melting away): where it is and how big, for labels and bubbles on the page. */
-  placements(): { id: CastId; x: number; y: number; size: number }[] {
+  /**
+   * Each character on stage (not melting away) as the camera sees it, at the front plane: where it is, how big, and
+   * how far back (`z`), for what rides along with it on the page (badges, bubbles, the still posters).
+   */
+  placements(): Placement[] {
     return this.actors
       .filter((actor) => !actor.leaving)
-      .map((actor) => ({
-        id: actor.to,
-        x: actor.x.value + actor.shoveX.value,
-        y: actor.y.value + actor.shoveY.value,
-        size: actor.size.value,
-      }));
+      .map((actor) => {
+        const near = this.nearness(actor);
+        return {
+          id: actor.to,
+          x: (actor.x.value + actor.shoveX.value) * near,
+          y: (actor.y.value + actor.shoveY.value) * near,
+          z: actor.z.value,
+          size: actor.size.value * near,
+        };
+      });
   }
 
+  /** How much bigger the camera shows something at the actor's depth than at the front plane (1 at the front). */
+  private nearness(actor: Actor): number {
+    return STAGE_LENS.camera / (STAGE_LENS.camera - actor.z.value);
+  }
+
+  /** A point on the front plane, carried back along the camera's ray to the actor's depth, in its body units. */
   private toLocal(actor: Actor, point: Point): Point {
     const size = Math.max(actor.size.value, 1e-3);
+    const back = 1 / this.nearness(actor);
     return {
-      x: (point.x - actor.x.value - actor.shoveX.value) / size,
-      y: (point.y - this.bob(actor) - actor.y.value - actor.shoveY.value) / size,
+      x: (point.x * back - actor.x.value - actor.shoveX.value) / size,
+      y: (point.y * back - this.bob(actor) - actor.y.value - actor.shoveY.value) / size,
     };
   }
 
@@ -218,12 +305,14 @@ export class StageDirector {
     this.stepFlood(delta);
     this.stepStir(delta);
     this.stepContacts(delta);
+    this.stepLooks(delta);
     this.aimEyes();
     const lead = this.actors[0];
+    const star = this.star();
     return {
       bodies: this.actors.map((actor) => this.bodyOf(actor, poses)),
       goo: lead ? lead.size.value * (0.06 + 0.29 * this.stir) : 0,
-      drops: lead && !this.calm ? this.drops(lead) : [],
+      drops: star && !this.calm ? this.drops(star) : [],
       wall: this.wall(),
       time: this.time,
     };
@@ -233,7 +322,6 @@ export class StageDirector {
     const lead = beat.cast[0] ?? "pip";
     const place = this.slots(beat)[0] ?? { x: 0, y: 0, size: 1 };
     this.actors = [this.actor(lead, lead, place)];
-    for (const id of beat.cast) this.brains[id].setMood(beat.mood ?? "neutral");
     this.flood = { from: beat, to: beat, at: { x: 0, y: 0 }, radius: 0 };
     this.recast(beat.cast.slice(1));
   }
@@ -245,11 +333,14 @@ export class StageDirector {
       morph: from === to ? 1 : 0,
       x: spring(place.x),
       y: spring(place.y),
+      z: spring(0),
       size: spring(place.size),
       leaving: false,
       shoveX: spring(0),
       shoveY: spring(0),
       pressedAt: undefined,
+      lit: spring(0),
+      grey: spring(0),
     };
   }
 
@@ -296,33 +387,77 @@ export class StageDirector {
     };
   }
 
-  /** Where each character should stand: the lead's place, and the rest in a row beside it (two by two on a phone). */
-  private slots(beat: Beat): { x: number; y: number; size: number }[] {
+  /**
+   * Where each character in the beat should stand, in the beat's cast order: the lead's place, and the rest in a row
+   * beside it (two by two on a phone), or a character select's ring around the friend in the spotlight.
+   */
+  private slots(beat: Beat): Slot[] {
     const place = this.wide ? beat.wide : beat.narrow;
     const half = STAGE_LENS.halfHeight;
     const centre = { x: place.x * half * this.aspect, y: place.y * half };
     const size = (place.size * 2 * half) / BODY_HEIGHT;
     const count = beat.cast.length;
-    if (count <= 1) return [{ ...centre, size }];
+    if (count <= 1) return [{ ...centre, z: 0, size }];
+    if (this.ringStar(beat) >= 0) return this.ringSlots(count, centre, size);
     const each = size * (this.wide ? 0.62 : 0.55);
     return beat.cast.map((_, i) => {
       const [column, row] = this.wide ? [i - (count - 1) / 2, 0] : [(i % 2) - 0.5, Math.floor(i / 2) - 0.5];
-      return { x: centre.x + column * each * 1.6, y: centre.y - row * each * 2, size: each };
+      return { x: centre.x + column * each * 1.6, y: centre.y - row * each * 2, z: 0, size: each };
     });
+  }
+
+  /** The spotlit friend's place in the beat's cast, or −1 when there is no character select. */
+  private ringStar(beat: Beat): number {
+    return this.spotlight && beat.cast.length > 1 ? beat.cast.indexOf(this.spotlight) : -1;
+  }
+
+  /**
+   * The character select: the cast stands round a ring on a floor seen from a little above, the pick at the front at
+   * full size. Round the ring the others get smaller and further back, rising with the floor, so the one at the back
+   * peeks over the pick's head. Turning the ring brings another to the front. Narrow enough to fit the screen.
+   */
+  private ringSlots(count: number, centre: Point, full: number): Slot[] {
+    const side = full * (this.focus ? AUDIENCE : SIDEKICK);
+    const halfWidth = STAGE_LENS.halfHeight * this.aspect * 0.92;
+    const radius = Math.min(full * (this.wide ? 1.75 : 1.2), halfWidth - side * 0.8);
+    const floor = centre.y - full * 1.05;
+    this.ringFloor = floor;
+    return Array.from({ length: count }, (_, i) => {
+      const turn = (i * 2 * Math.PI) / count + this.ringAngle.value;
+      const front = (1 + Math.cos(turn)) / 2;
+      const size = side + (full - side) * front ** 3;
+      const z = -radius * (1 - Math.cos(turn));
+      const rise = full * PODIUM_RISE * front ** 4;
+      return {
+        x: centre.x + radius * Math.sin(turn),
+        y: floor - RING_TILT * z + rise + size * 0.95,
+        z,
+        size,
+      };
+    });
+  }
+
+  /** Turns the ring the short way round until the pick is at the front, and fades its floor in or out. */
+  private turnRing(beat: Beat, dt: number): void {
+    const star = this.ringStar(beat);
+    stepSpring(this.podiumsShown, star >= 0 ? 1 : 0, 30, 9, dt);
+    if (star < 0) return;
+    const wanted = (-star * 2 * Math.PI) / beat.cast.length;
+    const target = this.ringAngle.value + wrapAngle(wanted - this.ringAngle.value);
+    if (this.calm) this.ringAngle.value = target;
+    else stepSpring(this.ringAngle, target, ...RING_TURN, dt);
   }
 
   private moveActors(dt: number): void {
     const beat = this.beat;
     const lead = this.actors[0];
     if (!beat || !lead) return;
+    this.turnRing(beat, dt);
     const slots = this.slots(beat);
-    const others = this.actors.slice(1).filter((actor) => !actor.leaving);
     this.actors.forEach((actor) => {
-      const home = { x: lead.x.value, y: lead.y.value, size: lead.size.value * 0.3 };
-      const slot = actor === lead ? slots[0] : actor.leaving ? home : slots[1 + others.indexOf(actor)];
-      const grow = actor.to === this.spotlight && !actor.leaving ? SPOTLIGHT_GROW : 1;
-      const target = slot ?? home;
-      this.travel(actor, { ...target, size: target.size * grow }, dt);
+      const home = { x: lead.x.value, y: lead.y.value, z: lead.z.value, size: lead.size.value * 0.3 };
+      const slot = actor === lead ? slots[0] : actor.leaving ? home : slots[beat.cast.indexOf(actor.to)];
+      this.travel(actor, slot ?? home, dt);
       actor.morph = this.calm ? 1 : Math.min(1, actor.morph + dt / MORPH_SECONDS);
       if (actor.morph >= 1) actor.from = actor.to;
     });
@@ -372,7 +507,7 @@ export class StageDirector {
 
   /** Eyes go to the text pressing in, else to the friend in the spotlight, else to the pointer. */
   private aimEyes(): void {
-    const star = this.actors.find((actor) => actor.to === this.spotlight && !actor.leaving);
+    const star = this.spotlight ? this.star() : undefined;
     for (const actor of this.actors) {
       const watching = star && star !== actor ? { x: star.x.value, y: star.y.value } : undefined;
       const target = actor.pressedAt ?? watching ?? this.pointer;
@@ -381,14 +516,15 @@ export class StageDirector {
   }
 
   /** Flies towards its place on springs; the brain feels the acceleration, so the body leans and lags. */
-  private travel(actor: Actor, to: { x: number; y: number; size: number }, dt: number): void {
+  private travel(actor: Actor, to: Slot, dt: number): void {
     if (this.calm) {
-      [actor.x.value, actor.y.value, actor.size.value] = [to.x, to.y, to.size];
+      [actor.x.value, actor.y.value, actor.z.value, actor.size.value] = [to.x, to.y, to.z, to.size];
       return;
     }
     const before = { x: actor.x.velocity, y: actor.y.velocity };
     stepSpring(actor.x, to.x, TRAVEL[0], TRAVEL[1], dt);
     stepSpring(actor.y, to.y, TRAVEL[0], TRAVEL[1], dt);
+    stepSpring(actor.z, to.z, TRAVEL[0], TRAVEL[1], dt);
     stepSpring(actor.size, to.size, GROW[0], GROW[1], dt);
     const size = Math.max(actor.size.value, 0.05);
     const acceleration = {
@@ -437,6 +573,7 @@ export class StageDirector {
       words: { from: flood.from.word, to: to.word },
       wordAt: { from: this.wordPlace(flood.from), to: this.wordPlace(to) },
       quiet: this.obstacles.map(({ left, bottom, right, top }) => [left, bottom, right, top] as const),
+      podiums: this.podiums(),
     };
   }
 
@@ -455,26 +592,85 @@ export class StageDirector {
     );
   }
 
+  /**
+   * The select's podiums, one under each character, following it round the ring: the top at its feet, the bottom on
+   * the tilted floor, so the pick's raised podium is taller. Faded in and out with the select.
+   */
+  private podiums(): PodiumFrame[] {
+    const shown = Math.max(0, Math.min(1, this.podiumsShown.value));
+    if (shown < 0.01) return [];
+    return this.actors
+      .filter((actor) => !actor.leaving)
+      .map((actor) => {
+        const size = actor.size.value;
+        const z = actor.z.value;
+        return {
+          x: actor.x.value,
+          top: actor.y.value - size * 0.95,
+          z,
+          radius: size * 0.78,
+          bottom: this.ringFloor - RING_TILT * z - size * 0.14,
+          lit: Math.max(0, Math.min(1, actor.lit.value)),
+          shown,
+        };
+      });
+  }
+
+  /**
+   * In a select, how each friend looks and feels: the pick lit on its podium; locked friends greyish and sad at the
+   * back, and hopeful with half their colour back when picked. Outside a select nobody is grey.
+   */
+  private stepLooks(dt: number): void {
+    const select = this.beat !== undefined && this.ringStar(this.beat) >= 0;
+    const star = this.star();
+    for (const actor of this.actors) {
+      const picked = actor === star;
+      const locked = select && this.locked.has(actor.to);
+      stepSpring(actor.lit, select && picked ? 1 : 0, 40, 10, dt);
+      stepSpring(actor.grey, locked ? (picked ? GREY_HOPEFUL : GREY_WAITING) : 0, 18, 7, dt);
+      this.feel(actor.to, this.moodOf(picked, locked));
+    }
+  }
+
+  /** Locked: hopeful when picked, sad while waiting. Otherwise the beat's mood, or the page's for the star. */
+  private moodOf(picked: boolean, locked: boolean): Mood {
+    const calm = this.beat?.mood ?? "neutral";
+    if (locked) return picked ? "encouraging" : "sad";
+    return picked ? (this.starMood ?? calm) : calm;
+  }
+
+  /** Gives a brain its mood only when it changes, so its expression isn't restarted every frame. */
+  private feel(id: CastId, mood: Mood): void {
+    if (this.moods.get(id) === mood) return;
+    this.moods.set(id, mood);
+    this.brains[id].setMood(mood);
+  }
+
   private bodyOf(actor: Actor, poses: Record<CastId, Pose>): BodyFrame {
     const morph = ease(actor.morph);
     return {
-      at: [actor.x.value + actor.shoveX.value, actor.y.value + this.bob(actor) + actor.shoveY.value, 0],
+      at: [
+        actor.x.value + actor.shoveX.value,
+        actor.y.value + this.bob(actor) + actor.shoveY.value,
+        actor.z.value,
+      ],
       size: Math.max(actor.size.value, 0.01),
       from: this.order.indexOf(actor.from),
       to: this.order.indexOf(actor.to),
       morph,
       pose: morph < 0.5 ? poses[actor.from] : poses[actor.to],
+      grey: Math.max(0, Math.min(1, actor.grey.value)),
     };
   }
 
-  /** A few loose drops orbiting the lead, at their own distances, tilts and speeds. */
-  private drops(lead: Actor): (readonly [number, number, number, number])[] {
-    const size = lead.size.value;
+  /** A few loose drops orbiting the star, at their own distances, tilts and speeds. */
+  private drops(star: Actor): (readonly [number, number, number, number])[] {
+    const size = star.size.value;
     return DROPS.map(({ far, pace, tilt }, i) => {
       const angle = this.time * pace + i * 2.4;
       return [
-        lead.x.value + Math.cos(angle) * far * size * 0.95,
-        lead.y.value + (Math.sin(angle) * tilt * 0.45 + Math.sin(this.time * 0.8 + i) * 0.08) * far * size,
+        star.x.value + Math.cos(angle) * far * size * 0.95,
+        star.y.value + (Math.sin(angle) * tilt * 0.45 + Math.sin(this.time * 0.8 + i) * 0.08) * far * size,
         Math.sin(angle) * far * size * 0.6,
         (0.035 + 0.02 * (i % 3)) * size,
       ] as const;

@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Offer } from "@/components/ui/offer";
 import type { TranscriptLine } from "../call-log";
 import type { CallFailure } from "../hooks/use-live-call";
 
@@ -14,37 +16,37 @@ const failureCopy: Record<CallFailure, string> = {
   expired: "The voice service closed the call (time limit or a long silence). Start again when you're ready.",
 };
 
-type StartProps = { name: string; failure?: CallFailure; connecting: boolean; onStart: () => void };
+type StartProps = {
+  name: string;
+  invite: { line: string; aside: string };
+  failure?: CallFailure;
+  connecting: boolean;
+  onStart: () => void;
+};
 
 /**
  * Before the call: the character asks for the mic in its own voice, so the browser prompt that follows has a
  * reason (Google Meet saw +14% grants with a pre-prompt; docs/research/character-call-ux.md).
  */
-export function MicPrimer({ name, failure, connecting, onStart }: StartProps) {
+export function MicPrimer({ name, invite, failure, connecting, onStart }: StartProps) {
   return (
-    <div className="flex w-full max-w-md flex-col items-center gap-6 text-center">
-      <p className="rounded-md border-2 border-world-soft bg-world-card px-5 py-4 text-lg">
-        {failure ? (
-          <span role="alert">{failureCopy[failure]}</span>
+    <Offer
+      card={
+        failure ? (
+          <p role="alert">{failureCopy[failure]}</p>
         ) : (
-          <>
-            I need ears. Yours, specifically.{" "}
-            <span className="text-world-muted">Three minutes, out loud, about your day.</span>
-          </>
-        )}
-      </p>
-      <button
-        type="button"
-        onClick={onStart}
-        disabled={connecting}
-        className="jelly-surface min-h-14 jelly px-8 font-display text-xl font-semibold disabled:opacity-60"
-      >
-        {connecting ? `Calling ${name}…` : failure ? "Try again" : `Talk to ${name}`}
-      </button>
-      <p className="text-sm text-world-muted">
-        Your browser will ask for the microphone. {name} only listens during the call.
-      </p>
-    </div>
+          <p>
+            {invite.line} <span className="text-world-muted">{invite.aside}</span>
+          </p>
+        )
+      }
+      action={
+        <Button size="lg" onClick={onStart} disabled={connecting}>
+          {connecting ? `Calling ${name}…` : failure ? "Try again" : `Talk to ${name}`}
+        </Button>
+      }
+      note={`Your browser will ask for the microphone. ${name} only listens during the call.`}
+    />
   );
 }
 
@@ -59,25 +61,23 @@ export function CallEnded({
   onAgain: () => void;
 }) {
   return (
-    <div className="flex w-full max-w-md flex-col items-center gap-6 text-center">
-      <p className="rounded-md border-2 border-world-soft bg-world-card px-5 py-4 text-lg">
-        {failure ? (
-          <span role="alert">{failureCopy[failure]}</span>
+    <Offer
+      card={
+        failure ? (
+          <p role="alert">{failureCopy[failure]}</p>
         ) : (
-          <>
+          <p>
             {name} is writing your 3 fixes…{" "}
             <span className="text-world-muted">Your result screen is coming in the next build.</span>
-          </>
-        )}
-      </p>
-      <button
-        type="button"
-        onClick={onAgain}
-        className="jelly-surface min-h-14 jelly px-8 font-display text-xl font-semibold"
-      >
-        Talk again
-      </button>
-    </div>
+          </p>
+        )
+      }
+      action={
+        <Button size="lg" onClick={onAgain}>
+          Talk again
+        </Button>
+      }
+    />
   );
 }
 

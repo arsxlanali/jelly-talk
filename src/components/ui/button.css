@@ -1,0 +1,143 @@
+/*
+ * Every button in the app: its shape, sizes, kinds and motion (DESIGN.md §4–5). Change buttons here and nowhere else;
+ * `button.tsx` only picks among these classes.
+ *
+ * One shape: a capsule. An icon-only button is the same capsule with equal sides, so it reads as a circle.
+ */
+@utility button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--spacing) * 2);
+  border-radius: 9999px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  /* The jelly material reads its corners from this, so a jelly button is the same capsule. */
+  --jelly-radius: 9999px;
+  &:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+}
+
+/* Sizes. All of them are at least 44 px tall, the smallest comfortable tap. */
+@utility button-sm {
+  min-height: calc(var(--spacing) * 11);
+  padding-inline: calc(var(--spacing) * 3);
+}
+@utility button-md {
+  min-height: calc(var(--spacing) * 12);
+  padding-inline: calc(var(--spacing) * 6);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+}
+@utility button-lg {
+  min-height: calc(var(--spacing) * 14);
+  padding-inline: calc(var(--spacing) * 8);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+}
+@utility button-icon {
+  width: calc(var(--spacing) * 11);
+  height: calc(var(--spacing) * 11);
+}
+/* The call dock's toggles: bigger on a desktop, with the shortcut key printed under the icon. */
+@utility button-icon-lg {
+  flex-direction: column;
+  gap: 0;
+  width: calc(var(--spacing) * 12);
+  height: calc(var(--spacing) * 12);
+  @media (min-width: 64rem) {
+    width: calc(var(--spacing) * 14);
+    height: calc(var(--spacing) * 14);
+  }
+}
+
+/*
+ * Kinds. `jelly` is the glossy material in the world's colour (pair it with `jelly-surface`): the main action of a
+ * screen. The rest are flat: `quiet` (nav links, icon buttons), `soft` (toggles; dark when pressed), `danger` (ending a call).
+ */
+@utility button-quiet {
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background-color: var(--world-soft);
+    }
+  }
+}
+@utility button-soft {
+  background-color: var(--world-soft);
+  color: var(--world-ink);
+  &[aria-pressed="true"] {
+    background-color: var(--world-ink);
+    color: var(--world-tint);
+  }
+}
+@utility button-danger {
+  background-color: var(--color-danger);
+  color: var(--color-white);
+  padding-inline: calc(var(--spacing) * 5);
+}
+
+/*
+ * How a flat button moves: it swells a little under a mouse, sinks quickly when pressed, and springs back past rest
+ * when let go. Touch screens skip the hover, which would stick after a tap.
+ */
+@utility squish {
+  transition:
+    transform var(--duration-spring) var(--ease-spring),
+    background-color var(--duration-fast) var(--ease-standard);
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      transform: scale(1.06);
+    }
+  }
+  &:active:not(:disabled) {
+    transform: scale(0.9);
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-standard);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: background-color var(--duration-fast) var(--ease-standard);
+    &:hover:not(:disabled),
+    &:active:not(:disabled) {
+      transform: none;
+    }
+  }
+}
+
+/*
+ * How a jelly button moves: it rises under a mouse with its highlight sliding along, squishes wider and shorter when
+ * pressed, and wobbles back when let go.
+ */
+@utility jelly {
+  transition: transform var(--duration-spring) var(--ease-spring);
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.02, 1.03);
+      &::before,
+      &::after {
+        transform: translateX(6px);
+      }
+    }
+  }
+  &:active:not(:disabled) {
+    transform: translateY(1px) scale(1.07, 0.88);
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-standard);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    &::before,
+    &::after {
+      transition: none;
+    }
+    &:hover:not(:disabled),
+    &:active:not(:disabled),
+    &:hover:not(:disabled)::before,
+    &:hover:not(:disabled)::after {
+      transform: none;
+    }
+  }
+}

@@ -261,3 +261,41 @@ Problems, dead ends and fixes as they happened. Newest last. These feed the READ
   across four repeats.
 - **A test that passed by accident.** The drag test dragged in a few milliseconds. It only passed because the frozen
   page then took one giant spring step. It now holds the stretch for 300 ms, as a person would.
+
+### 2026-12-20: Picking a friend like a game
+
+- **Engineer's feedback:** the roll call's row hung at the bottom of the screen with Pip cut in half, the friend
+  being talked about barely stood out, and the talk page (one Pip on a pale backdrop) looked bland next to the
+  landing. Locked friends were invisible there, and the buttons came in three shapes. Agreed: one character select
+  used on both pages, `/talk` as its address, and one button module.
+- **Name tags fought the text.** The first pass kept a name tag under each body. In the select they landed on the
+  card and the name plate, and repeated names both already show, so they went. On a phone the friends' row moved
+  above the pick, into the free space under the heading, instead of onto the card.
+- **A commit that would not build.** `git rm` had already staged the old jelly component's deletion, so it rode
+  into the button commit. Checking each commit alone (stash the rest, typecheck, lint, test) caught it. The
+  unpushed commit was amended to keep the file, and the deletion went into the talk-page commit.
+
+### 2026-12-20: From a row to a ring
+
+- **Engineer's feedback:** the select was "too basic", locked friends only showed as a word on a button, nothing
+  said the characters could be tapped, and the Plus text card was too wordy. Agreed: a 3D ring carousel, a padlock
+  on each locked body, a hover hint and a one-line nudge, and no card.
+- **The friend at the back vanished.** With four on a ring, one always stands straight behind the pick, and a camera
+  at eye level hides it completely. Tilting the floor (it rises towards the back) makes it peek over the pick's
+  head. A tilt of 0.42 still hid most of it; 0.58 shows its face.
+- **Depth broke touch.** Bodies now stand at different depths, so a tap on the front plane has to be carried back
+  along the camera's ray before hit-testing, and friends are tested front to back.
+
+### 2026-12-20: Podiums, and friends who wait to be freed
+
+- **Engineer's feedback:** the ring still didn't feel like a game ("the platform looks a bit horizontal"), and the
+  locked friends should look a little sad and greyish. Agreed: a podium for each character with a spotlight on the
+  pick, and a small story for the locked ones (waiting at the back, hopeful when picked, free once unlocked) so
+  paying feels like freeing a friend, not removing a lock.
+- **Seen from eye level, a podium's top is a line.** The camera looks straight ahead, so a disc on the floor shows
+  as a thin sliver. Each podium is hit exactly in its own frame, tipped towards the camera, so its top reads as a
+  disc while the bodies stay upright.
+- **Grey without a new uniform.** A body's colours are packed on the CPU, so the renderer fades them towards a cool
+  grey of the same lightness before upload; the jelly's absorption then tints everything behind it grey too.
+- **Two owners of a mood.** The page set the star's mood from its call while the director set locked friends' moods,
+  and a hopeful Sterling went neutral. The director now owns every mood and takes the call's as a request.

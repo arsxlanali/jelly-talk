@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cast } from "@/features/characters/cast";
+import { cast, type CastId } from "@/features/characters/cast";
 import type { SceneFrame } from "../render/renderer";
 import { StageDirector, type Beat } from "./director";
 
@@ -132,17 +132,74 @@ describe("StageDirector", () => {
     expect(d.pressOn()).toEqual([]);
   });
 
-  it("brings the friend in the spotlight forward", () => {
+  it("is a character select on a ring: the pick at the front, big, the rest round it, the drops around it", () => {
     const d = director();
     d.setViewport(16 / 9, true);
-    d.setBeat(beat("cast", { cast: ["pip", "sterling", "bloop", "miso"] }));
-    const sizeOf = (frame: SceneFrame, id: number) => frame.bodies.find((b) => b.to === id)?.size ?? 0;
-    const row = run(d, 3);
+    d.setBeat(beat("cast", { cast: ["pip", "sterling", "bloop", "miso"], wide: { x: 0, y: 0, size: 0.5 } }));
     d.setSpotlight("bloop");
-    const lit = run(d, 2);
-    const bloop = d.lookOrder.indexOf("bloop");
-    const miso = d.lookOrder.indexOf("miso");
-    expect(sizeOf(lit, bloop)).toBeGreaterThan(sizeOf(row, bloop) * 1.1);
-    expect(sizeOf(lit, miso)).toBeCloseTo(sizeOf(row, miso), 2);
+    run(d, 4);
+    const at = (id: string) => d.placements().find((placed) => placed.id === id);
+    const [pip, sterling, bloop, miso] = [at("pip"), at("sterling"), at("bloop"), at("miso")];
+    if (!pip || !sterling || !bloop || !miso) throw new Error("someone left the stage");
+    // Bloop at the front and middle; its neighbours in the cast to its left and right; Pip, opposite, at the back.
+    expect(bloop.x).toBeCloseTo(0, 1);
+    expect(bloop.z).toBeCloseTo(0, 1);
+    expect(bloop.size).toBeGreaterThan(sterling.size * 1.5);
+    expect(sterling.x).toBeLessThan(bloop.x);
+    expect(miso.x).toBeGreaterThan(bloop.x);
+    expect(pip.z).toBeLessThan(sterling.z);
+    expect(pip.y).toBeGreaterThan(sterling.y);
+    const drops = d.step(1 / 60).drops;
+    const middle = drops.reduce((sum, drop) => sum + drop[0], 0) / drops.length;
+    expect(Math.abs(middle - bloop.x)).toBeLessThan(bloop.size);
+    const podiums = d.step(1 / 60).wall?.podiums ?? [];
+    expect(podiums).toHaveLength(4);
+    // The pick's podium is lit and taller than the others.
+    const lit = podiums.reduce((best, podium) => (podium.lit > best.lit ? podium : best));
+    expect(lit.x).toBeCloseTo(bloop.x, 1);
+    expect(lit.top - lit.bottom).toBeGreaterThan(
+      Math.max(...podiums.filter((p) => p !== lit).map((p) => p.top - p.bottom)),
+    );
+
+    // Picking Miso turns the ring one step the short way: Miso comes to the front, Bloop goes round to the left.
+    d.setSpotlight("miso");
+    run(d, 4);
+    expect(at("miso")?.z ?? -1).toBeCloseTo(0, 1);
+    expect(at("bloop")?.x ?? 1).toBeLessThan(0);
+  });
+
+  it("greys locked friends while they wait, gives the pick half its colour back, and greys nobody outside a select", () => {
+    const d = director();
+    d.setViewport(16 / 9, true);
+    d.setLocked(["sterling", "bloop", "miso"]);
+    d.setBeat(beat("cast", { cast: ["pip", "sterling", "bloop", "miso"], wide: { x: 0, y: 0, size: 0.5 } }));
+    d.setSpotlight("bloop");
+    const greyOf = (frame: SceneFrame, id: CastId) =>
+      frame.bodies.find((body) => body.to === d.lookOrder.indexOf(id))?.grey ?? -1;
+    const picked = run(d, 3);
+    expect(greyOf(picked, "pip")).toBeCloseTo(0, 2);
+    expect(greyOf(picked, "sterling")).toBeGreaterThan(greyOf(picked, "bloop"));
+    expect(greyOf(picked, "bloop")).toBeGreaterThan(0.2);
+
+    d.setSpotlight(undefined);
+    expect(greyOf(run(d, 3), "sterling")).toBeCloseTo(0, 2);
+  });
+
+  it("keeps the whole select on a phone's narrow screen, and shrinks the friends back in a call", () => {
+    const d = director();
+    const aspect = 0.46;
+    d.setViewport(aspect, false);
+    d.setBeat(
+      beat("cast", { cast: ["pip", "sterling", "bloop", "miso"], narrow: { x: 0, y: 0.1, size: 0.34 } }),
+    );
+    d.setSpotlight("pip");
+    run(d, 3);
+    const halfWidth = 3 * aspect;
+    for (const placed of d.placements())
+      expect(Math.abs(placed.x) + placed.size * 0.8).toBeLessThan(halfWidth);
+    const before = d.placements().find((placed) => placed.id === "miso")?.size ?? 0;
+    d.setFocus(true);
+    run(d, 3);
+    expect(d.placements().find((placed) => placed.id === "miso")?.size ?? 1).toBeLessThan(before);
   });
 });

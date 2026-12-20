@@ -1,12 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { cast, type CharacterId } from "@/features/characters/cast";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { Button, buttonClass } from "@/components/ui/button";
+import { Offer } from "@/components/ui/offer";
+import { TRIAL_DAYS } from "@/features/billing/plans";
+import {
+  cast,
+  castIds,
+  characterIdSchema,
+  lockedIds,
+  type CastId,
+  type CharacterId,
+} from "@/features/characters/cast";
 import type { Mood } from "@/features/jelly/brain/expressions";
 import { moodFromLine } from "@/features/jelly/brain/mood-from-line";
-import { Jelly } from "@/features/jelly/components/jelly";
+import { JellyStage, LockGlyph } from "@/features/jelly/components/jelly-stage";
 import { SpeechBubble } from "@/features/jelly/components/speech-bubble";
 import { useTouchAnswers } from "@/features/jelly/hooks/use-touch-answers";
+import type { Beat } from "@/features/jelly/stage/director";
 import { CallDock } from "@/features/voice/components/call-dock";
 import { CallEnded, MicPrimer, TranscriptPanel } from "@/features/voice/components/call-panels";
 import { CaptionStrip } from "@/features/voice/components/caption-strip";
@@ -72,86 +84,257 @@ function useCallShortcuts(call: LiveCall, live: boolean, setPanels: (update: (p:
 }
 
 /**
- * The call screen: the character on a full-bleed stage, its live caption underneath, the controls in the thumb
- * zone. One layout that becomes a centred stage on desktop, with the transcript as a panel on the side.
+ * The scene for whoever is picked: the whole cast in a character select on the picked one's wall. High on the
+ * screen, so the name, the arrows and the call button fit under it.
  */
-export function TalkStage({ character }: { character: CharacterId }) {
-  const { name, mode } = cast[character];
-  const call = useLiveCall(character);
+const pickedBeat = (id: CastId): Beat => ({
+  id: `talk-${id}`,
+  cast: castIds,
+  world: id,
+  word: cast[id].word,
+  wide: { x: 0, y: 0.36, size: 0.32 },
+  narrow: { x: 0, y: 0.33, size: 0.23 },
+});
+
+/**
+ * Who is picked, starting from the address; picking another rewrites the address (no navigation), so a shared link
+ * opens on the same friend.
+ */
+function usePicked(initial: CastId) {
+  const [picked, setPicked] = useState(initial);
+  /** Has the visitor picked anyone yet? Until then the screen says that tapping a friend picks it. */
+  const [explored, setExplored] = useState(false);
+  const pick = useCallback((id: CastId) => {
+    setPicked(id);
+    setExplored(true);
+    window.history.replaceState(null, "", `/talk/${id}`);
+  }, []);
+  const step = useCallback(
+    (by: number) => {
+      const at = castIds.indexOf(picked);
+      const next = castIds[(at + by + castIds.length) % castIds.length];
+      if (next) pick(next);
+    },
+    [picked, pick],
+  );
+  return { picked, pick, step, explored };
+}
+
+/** The left and right arrow keys flip through the cast, like a game's character select (not during a call). */
+function useArrowKeys(step: (by: number) => void, enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === "ArrowLeft") step(-1);
+      else if (event.key === "ArrowRight") step(1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [step, enabled]);
+}
+
+/**
+ * The talk screen is a character select: the whole cast on the picked friend's wall, the picked one big in the
+ * middle with drops orbiting it. Pip can be called; a Plus friend shows what Plus gives. In a call the friends shrink
+ * back to watch, the caption sits under the character and the controls in the thumb zone.
+ */
+export function TalkStage({ initial }: { initial: CastId }) {
+  const { picked, pick, step, explored } = usePicked(initial);
+  const callable = characterIdSchema.safeParse(picked);
+  const caller: CharacterId = callable.success ? callable.data : "pip";
+  const call = useLiveCall(caller);
   const spokenMood = useSpokenMood(call.lines);
-  const mood = useTimeoutSadness(call) ? "sad" : spokenMood;
+  const mood: Mood = useTimeoutSadness(call) ? "sad" : spokenMood;
   const [panels, setPanels] = useState<Panels>({ captions: true, transcript: false });
   const live = call.status === "live";
-  const connecting = call.status === "starting";
+  const busy = live || call.status === "starting";
   useCallShortcuts(call, live, setPanels);
-  const touch = useTouchAnswers({ character, inCall: live, sendNote: call.sendNote });
-  const lastUserLine = call.lines.findLast((line) => line.speaker === "user")?.text;
+  useArrowKeys(step, !busy);
+  const touch = useTouchAnswers({ character: caller, inCall: live, sendNote: call.sendNote });
+  const { name } = cast[picked];
 
   return (
-    // On desktop the open transcript takes the right edge; the stage re-centres in what is left.
-    <div className={`flex min-h-dvh flex-col ${panels.transcript && live ? "lg:pr-96" : ""}`}>
-      <StageHeader name={name} mode={mode} live={live} soundOn={touch.soundOn} onSound={touch.toggleSound} />
+    // On desktop the open transcript takes the right edge.
+    <div
+      data-world={picked}
+      className={`flex min-h-dvh flex-col bg-world-wall text-world-ink transition-colors duration-slow ${panels.transcript && live ? "lg:pr-96" : ""}`}
+    >
+      <JellyStage
+        beat={pickedBeat(picked)}
+        spotlight={picked}
+        locked={lockedIds}
+        onSelect={busy ? undefined : pick}
+        voice={{ mood, inCall: live, voiceLevel: call.voiceLevel, userLevel: call.micLevel }}
+        pokeButton
+        aroundStar={
+          <>
+            <CallClock call={call} />
+            <SpeechBubble bubble={touch.bubble} />
+          </>
+        }
+        onReaction={(reaction, who) => {
+          if (who === caller) touch.onReaction(reaction);
+        }}
+      />
+      <TalkNav live={live} name={name} soundOn={touch.soundOn} onSound={touch.toggleSound} />
+      <CallStatus status={call.status} name={name} />
 
-      <section className="flex flex-1 flex-col items-center justify-center gap-8 px-6 pb-8">
-        <div className="relative size-72 sm:size-80 lg:size-96">
-          {live && call.clock && <TimeRing secondsLeft={call.clock.left} totalSeconds={call.clock.total} />}
-          <Jelly
-            character={character}
-            mood={mood}
-            inCall={live}
-            voiceLevel={call.voiceLevel}
-            userLevel={call.micLevel}
-            onReaction={touch.onReaction}
-            className="size-full"
-          />
-          <SpeechBubble bubble={touch.bubble} />
-        </div>
-        <p role="status" className="sr-only">
-          {connecting ? `Calling ${name}…` : live ? `On a call with ${name}` : ""}
-        </p>
-        <StageBody call={call} name={name} captions={panels.captions} lastUserLine={lastUserLine} />
+      {/* A fixed height, so the name plate stands in the same place for every friend. */}
+      <section className="relative z-10 mt-auto flex min-h-96 flex-col items-center gap-5 px-6 pb-8 md:min-h-80">
+        {!busy && <Picker picked={picked} onStep={step} hint={!explored} />}
+        {callable.success ? (
+          <CallBody call={call} caller={caller} captions={panels.captions} />
+        ) : (
+          <UnlockOffer id={picked} />
+        )}
       </section>
 
-      {(live || connecting) && (
-        <div className="sticky bottom-0 flex justify-center px-4 pb-6">
-          <CallDock
-            muted={call.muted}
-            captions={panels.captions}
-            transcriptOpen={panels.transcript}
-            onMute={call.setMuted}
-            onCaptions={(captions) => setPanels((p) => ({ ...p, captions }))}
-            onTranscript={(transcript) => setPanels((p) => ({ ...p, transcript }))}
-            onEnd={call.end}
-          />
-        </div>
-      )}
+      {busy && <CallControls call={call} panels={panels} setPanels={setPanels} />}
       <TranscriptPanel lines={call.lines} name={name} open={panels.transcript && live} />
     </div>
   );
 }
 
-type HeaderProps = { name: string; mode: string; live: boolean; soundOn: boolean; onSound: () => void };
-
-/** Who you are talking to, and (outside a call) whether pokes are answered out loud. */
-function StageHeader({ name, mode, live, soundOn, onSound }: HeaderProps) {
+/** What the call is doing, for screen readers. */
+function CallStatus({ status, name }: { status: LiveCall["status"]; name: string }) {
+  const text = status === "starting" ? `Calling ${name}…` : status === "live" ? `On a call with ${name}` : "";
   return (
-    <header className="flex items-baseline justify-between gap-4 px-6 pt-6">
-      <h1 className="font-display text-2xl font-semibold">{name}</h1>
-      <div className="flex items-center gap-2">
-        <p className="text-sm font-semibold text-world-muted">{mode}</p>
+    <p role="status" className="sr-only">
+      {text}
+    </p>
+  );
+}
+
+/** Time left, as a ring around the character, while a call is live. */
+function CallClock({ call }: { call: LiveCall }) {
+  if (call.status !== "live" || !call.clock) return null;
+  return <TimeRing secondsLeft={call.clock.left} totalSeconds={call.clock.total} />;
+}
+
+type ControlsProps = { call: LiveCall; panels: Panels; setPanels: (update: (p: Panels) => Panels) => void };
+
+/** The call's controls in the thumb zone. */
+function CallControls({ call, panels, setPanels }: ControlsProps) {
+  return (
+    <div className="sticky bottom-0 z-10 flex justify-center px-4 pb-6">
+      <CallDock
+        muted={call.muted}
+        captions={panels.captions}
+        transcriptOpen={panels.transcript}
+        onMute={call.setMuted}
+        onCaptions={(captions) => setPanels((p) => ({ ...p, captions }))}
+        onTranscript={(transcript) => setPanels((p) => ({ ...p, transcript }))}
+        onEnd={call.end}
+      />
+    </div>
+  );
+}
+
+type NavProps = { name: string; live: boolean; soundOn: boolean; onSound: () => void };
+
+/** The same pale jelly pill as the landing's nav: home, and (outside a call) whether pokes answer out loud. */
+function TalkNav({ name, live, soundOn, onSound }: NavProps) {
+  return (
+    <nav aria-label="Page" className="relative z-30 flex justify-center px-4 pt-4">
+      <div className="jelly-surface flex items-center gap-1 py-1 pr-1 pl-5 jelly-card">
+        <Link href="/" className="mr-3 font-display text-xl font-semibold">
+          Jelly Talk
+        </Link>
         {!live && (
-          <button
-            type="button"
+          <Button
+            kind="quiet"
+            size="icon"
             aria-label={`${name}'s voice when you poke`}
             aria-pressed={soundOn}
             onClick={onSound}
-            className="grid size-11 squish place-items-center rounded-full text-world-muted hover:bg-world-soft"
           >
             {soundOn ? <SoundIcon /> : <SoundOffIcon />}
-          </button>
+          </Button>
         )}
       </div>
-    </header>
+    </nav>
+  );
+}
+
+type PickerProps = { picked: CastId; onStep: (by: number) => void; hint: boolean };
+
+/**
+ * The picked friend's name plate between two arrows: who it is, what it practises, and a padlock if it comes with
+ * Plus. Until the first pick it also says that tapping a friend picks it.
+ */
+function Picker({ picked, onStep, hint }: PickerProps) {
+  const { name, mode, tier } = cast[picked];
+  return (
+    <div className="flex w-full max-w-md items-center justify-between gap-3">
+      <Button kind="quiet" size="icon" aria-label="Previous character" onClick={() => onStep(-1)}>
+        <Arrow towards="left" />
+      </Button>
+      <div className="flex flex-col items-center text-center" aria-live="polite">
+        <div className="flex items-center gap-2">
+          <h1 className="font-display text-4xl font-semibold md:text-5xl">{name}</h1>
+          {tier === "plus" && (
+            <span className="grid size-8 place-items-center rounded-full bg-world-ink text-world-card">
+              <LockGlyph />
+              <span className="sr-only">Locked: comes with Plus</span>
+            </span>
+          )}
+        </div>
+        <p className="md:text-lg">
+          {mode} · <span className="font-semibold">{tier === "free" ? "Free" : "Plus"}</span>
+        </p>
+        {/* Keeps its space once it has gone, so the plate never shifts. */}
+        <p
+          aria-hidden={!hint}
+          className={`mt-1 text-sm font-semibold text-world-muted transition-opacity duration-slow ${hint ? "" : "opacity-0"}`}
+        >
+          Tap a friend to meet them
+        </p>
+      </div>
+      <Button kind="quiet" size="icon" aria-label="Next character" onClick={() => onStep(1)}>
+        <Arrow towards="right" />
+      </Button>
+    </div>
+  );
+}
+
+function Arrow({ towards }: { towards: "left" | "right" }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      className="size-6"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+    >
+      <path
+        d={towards === "left" ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** A locked friend, in the same layout as Pip's call: its plea to be let out, the way to Plus and the trial. */
+function UnlockOffer({ id }: { id: CastId }) {
+  const { name, invite } = cast[id];
+  return (
+    <Offer
+      card={
+        <p>
+          {invite.line} <span className="text-world-muted">{invite.aside}</span>
+        </p>
+      }
+      action={
+        <Link href="/#start" className={buttonClass({ size: "lg" })}>
+          <LockGlyph className="size-5" />
+          Unlock {name}
+        </Link>
+      }
+      note={`Free for ${TRIAL_DAYS} days with Plus. Cancel anytime.`}
+    />
   );
 }
 
@@ -159,16 +342,24 @@ function StageHeader({ name, mode, live, soundOn, onSound }: HeaderProps) {
 const isStartFailure = (failure: LiveCall["failure"]) =>
   failure !== undefined && failure !== "lost" && failure !== "expired";
 
-type BodyProps = { call: LiveCall; name: string; captions: boolean; lastUserLine?: string };
+type BodyProps = { call: LiveCall; caller: CharacterId; captions: boolean };
 
 /** What sits under the character: the caption in a call, the ask before it, the handoff after it. */
-function StageBody({ call, name, captions, lastUserLine }: BodyProps) {
+function CallBody({ call, caller, captions }: BodyProps) {
+  const { name, invite } = cast[caller];
   const start = () => void call.start();
+  const lastUserLine = call.lines.findLast((line) => line.speaker === "user")?.text;
   if (call.status === "live")
     return captions ? <CaptionStrip call={call} name={name} userLine={lastUserLine} /> : null;
   if (call.status === "ended" || (call.status === "failed" && !isStartFailure(call.failure)))
     return <CallEnded name={name} failure={call.failure} onAgain={start} />;
   return (
-    <MicPrimer name={name} failure={call.failure} connecting={call.status === "starting"} onStart={start} />
+    <MicPrimer
+      name={name}
+      invite={invite}
+      failure={call.failure}
+      connecting={call.status === "starting"}
+      onStart={start}
+    />
   );
 }

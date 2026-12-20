@@ -31,6 +31,11 @@ export const MAX_DROPS = 6;
 export const BODY_STRIDE = 24;
 /** How far the wall sits behind the bodies. */
 export const WALL_Z = 3;
+/**
+ * The character select's floor rises towards the back by this much per unit of depth, as if seen from a little
+ * above, so the friend at the back of the ring peeks over the pick's head instead of hiding behind it.
+ */
+export const RING_TILT = 0.58;
 
 export const vertexShader = `#version 300 es
 layout(location = 0) in vec2 position;
@@ -86,6 +91,9 @@ uniform sampler2D uWordFrom, uWordTo;  // the giant word on each colour (alpha)
 uniform vec4 uWordFromRect, uWordToRect; // each word's centre on the wall, half width, half height
 uniform vec4 uQuiet[4];                // the page's text boxes at the bodies' plane: left, bottom, right, top
 uniform int uQuietCount;
+uniform int uPodiumCount;
+uniform vec4 uPodium[4];               // the select's podiums: top centre (x, y, z), radius
+uniform vec4 uPodiumLook[4];           // bottom y, lit (0–1), shown (0–1), -
 uniform float uTime;
 
 const float IOR = 1.36;
@@ -330,6 +338,77 @@ vec3 wallColour(vec3 base, sampler2D word, vec4 rect, vec2 q) {
   return mix(base, mix(base, vec3(1.0), 0.72), ink);
 }
 
+// The character select's podiums. Each is tipped towards the camera by PODIUM_PITCH, as if seen from a little above,
+// so its top reads as a disc instead of a line. A ray is turned into a podium's own frame (origin at its top centre)
+// and hits its top or its side exactly. The top is pale with a bright rim and a soft shadow under the character; the
+// side is shaded round the curve. The pick's podium (lit) glows at the rim.
+const float PODIUM_PITCH = 0.36;
+
+vec3 podiumTop(vec3 wallTint, vec2 at, float lit) {
+  float r = length(at);
+  vec3 col = mix(wallTint, vec3(1.0), 0.5 + 0.12 * lit);
+  col = mix(col, vec3(1.0), smoothstep(0.8, 0.93, r) * (0.55 + 0.4 * lit));
+  col *= 1.0 - 0.22 * exp(-5.0 * r * r);
+  return col;
+}
+
+vec3 podiumSide(vec3 wallTint, vec3 at, float radius, float height, float lit) {
+  float facing = dot(normalize(at.xz), normalize(vec2(-0.55, 0.84)));
+  vec3 col = mix(wallTint, vec3(1.0), 0.3) * (0.68 + 0.3 * max(facing, 0.0));
+  col *= 0.86 + 0.14 * clamp(1.0 + at.y / height, 0.0, 1.0);
+  // A bright band where the side meets the top, like a polished lip.
+  float lip = 1.0 - smoothstep(0.0, 0.05 * radius, -at.y);
+  return mix(col, vec3(1.0), lip * (0.45 + 0.45 * lit));
+}
+
+vec3 podiums(vec3 col, vec3 ro, vec3 rd, float wallT) {
+  float c = cos(PODIUM_PITCH), s = sin(PODIUM_PITCH);
+  float nearest = wallT;
+  vec3 hit = col;
+  for (int k = 0; k < 4; k++) {
+    if (k >= uPodiumCount) break;
+    vec4 place = uPodium[k], look = uPodiumLook[k];
+    vec3 o = ro - place.xyz;
+    o = vec3(o.x, c * o.y + s * o.z, -s * o.y + c * o.z);
+    vec3 d = vec3(rd.x, c * rd.y + s * rd.z, -s * rd.y + c * rd.z);
+    float radius = place.w, height = max(place.y - look.x, 0.05);
+    float tTop = abs(d.y) > 1e-5 ? -o.y / d.y : -1.0;
+    vec3 top = o + d * tTop;
+    if (tTop > 0.0 && tTop < nearest && dot(top.xz, top.xz) < radius * radius) {
+      nearest = tTop;
+      hit = mix(col, podiumTop(uWallTo, top.xz / radius, look.y), look.z);
+      continue;
+    }
+    float a = dot(d.xz, d.xz), b = dot(o.xz, d.xz), cc = dot(o.xz, o.xz) - radius * radius;
+    float disc = b * b - a * cc;
+    if (disc <= 0.0 || a < 1e-6) continue;
+    float tSide = (-b - sqrt(disc)) / a;
+    vec3 side = o + d * tSide;
+    if (tSide > 0.0 && tSide < nearest && side.y <= 0.0 && side.y >= -height) {
+      nearest = tSide;
+      hit = mix(col, podiumSide(uWallTo, side, radius, height, look.y), look.z);
+    }
+  }
+  return hit;
+}
+
+// A soft beam of light falling from the top of the view onto the pick's podium, on the wall behind it.
+vec3 beam(vec3 col, vec2 q) {
+  float toWall = (uLens.y + ${WALL_Z.toFixed(1)}) / uLens.y;
+  for (int k = 0; k < 4; k++) {
+    if (k >= uPodiumCount) break;
+    vec4 place = uPodium[k], look = uPodiumLook[k];
+    float strength = look.y * look.z;
+    if (strength < 0.01) continue;
+    float top = uLens.x * toWall, floorY = place.y * toWall;
+    float down = clamp((top - q.y) / max(top - floorY, 1e-3), 0.0, 1.0);
+    float halfWidth = mix(0.45, 1.25, down) * place.w * toWall;
+    float inside = 1.0 - smoothstep(halfWidth * 0.55, halfWidth, abs(q.x - place.x * toWall));
+    col = mix(col, vec3(1.0), inside * step(floorY, q.y) * (0.1 + 0.16 * down) * strength);
+  }
+  return col;
+}
+
 // Where a ray lands on the wall: the old colour, the new one flooding over it from behind the character in a wobbling
 // ring, and a glow of each body's colour on the wall behind it.
 vec3 wall(vec3 ro, vec3 rd) {
@@ -344,6 +423,7 @@ vec3 wall(vec3 ro, vec3 rd) {
   float inside = smoothstep(px * 1.5, -px * 1.5, l - edge);
   vec3 col = mix(wallColour(uWallFrom, uWordFrom, uWordFromRect, q), wallColour(uWallTo, uWordTo, uWordToRect, q), inside);
   col *= 1.0 + 0.06 * exp(-pow((l - edge) * 5.0, 2.0)) * step(1e-3, uFlood.z) * (1.0 - inside);
+  col = podiums(beam(col, q), ro, rd, t);
   for (int i = 0; i < ${MAX_BODIES}; i++) {
     if (i >= uBodyCount) break;
     vec4 place = B(i, 0);
