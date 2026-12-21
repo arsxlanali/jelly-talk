@@ -504,3 +504,19 @@ nextjs` and redeploying fixed it.
   without the brief instead of failing. Memory is one lookup of the last finished Sterling call (role, fixes, tip),
   backed by a new `(user_id, character_id, started_at)` index. The feedback also aims "next time" at the ad's
   requirements.
+
+## 2026-12-21: Plus gets a monthly pool (ADR 0011)
+
+- **Why:** the product research priced live voice at ~$0.075/min. Plus allowed 30 min a day, so a heavy learner cost
+  ~$67 a month against ~$5 a month from the yearly plan. Now 120 min a month, up to 15 a day, 10 per call.
+- **How:** `reserve_voice_call` takes an optional month cap and sums `usage_daily` since the 1st (UTC) after locking
+  today's row; a new `month_cap_reached` refusal lets the call screen say when the minutes come back.
+- **Checked:** the real migrations in a throwaway Postgres 17 container (Docker; local Supabase not needed): day cap,
+  month cap, last month not counted, only `service_role` may execute, old signature gone. A race with one start
+  holding its lock: the second start waited, then got `month_cap_reached`; the month stopped at exactly 7,200 s.
+  `security-reviewer` found nothing exploitable; noted that the migration and the code must ship together (old code
+  calls the new function without a month cap).
+- **Tooling:** worked in a separate git worktree because another session owns the main folder. Port 3100 was taken
+  by its server, so e2e ran with `E2E_BASE_URL` on :3200. A webpack build serves raw Tailwind on this branch (the
+  PostCSS fix lives on the auth branch) and failed 12 unrelated e2e tests; the real Turbopack build needed the
+  sandbox off to download Google Fonts, then all 32 passed.
