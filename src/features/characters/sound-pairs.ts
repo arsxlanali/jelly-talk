@@ -53,9 +53,9 @@ export const soundContrasts: readonly SoundContrast[] = [
       ["ban", "van"],
       ["boat", "vote"],
       ["bet", "vet"],
-      ["bolt", "volt"],
-      ["curb", "curve"],
       ["bent", "vent"],
+      ["curb", "curve"],
+      ["bolt", "volt"],
       ["bat", "vat"],
       ["marble", "marvel"],
     ],
@@ -77,3 +77,18 @@ export const soundContrasts: readonly SoundContrast[] = [
     ],
   },
 ];
+
+/** The Ear round plays the first six pairs of each contrast, which the list keeps to the most everyday words. */
+export const EAR_PAIRS_PER_CONTRAST = 6;
+export const earPairs = (contrast: SoundContrast) => contrast.pairs.slice(0, EAR_PAIRS_PER_CONTRAST);
+
+/**
+ * Four prebuilt Gemini voices for the Ear round: hearing a sound from several speakers is what trains the ear
+ * (bloop-sounds.md). None is a cast member's voice, so a word never sounds like Pip, Sterling or Miso.
+ */
+export const earVoices = ["Kore", "Aoede", "Iapetus", "Algenib"] as const;
+export type EarVoice = (typeof earVoices)[number];
+
+/** Where a word's clip is served from (made by scripts/generate-word-clips.mjs and committed). */
+export const earClip = (word: string, voice: EarVoice) =>
+  `/audio/bloop/words/${voice.toLowerCase()}/${word}.m4a`;

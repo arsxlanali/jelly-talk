@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { soundContrasts } from "./sound-pairs";
+import { earClip, earPairs, earVoices, soundContrasts } from "./sound-pairs";
 
 describe("soundContrasts", () => {
   const words = soundContrasts.flatMap(({ pairs }) => pairs.flat());
@@ -15,5 +15,20 @@ describe("soundContrasts", () => {
 
   it("keeps words plain: lowercase letters only, as the card and the clip file name show them", () => {
     for (const word of words) expect(word).toMatch(/^[a-z]+$/);
+  });
+});
+
+describe("the Ear round", () => {
+  it("plays six pairs per contrast in four voices: the plan's 192 clips", () => {
+    const clips = soundContrasts
+      .flatMap(earPairs)
+      .flat()
+      .flatMap((word) => earVoices.map((voice) => earClip(word, voice)));
+    expect(clips).toHaveLength(192);
+    expect(new Set(clips).size).toBe(192);
+  });
+
+  it("serves a clip from a lowercase voice folder", () => {
+    expect(earClip("sheep", "Kore")).toBe("/audio/bloop/words/kore/sheep.m4a");
   });
 });
