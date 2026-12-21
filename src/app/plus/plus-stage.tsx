@@ -5,7 +5,7 @@ import { useFormStatus } from "react-dom";
 import { buttonClass } from "@/components/ui/button";
 import { HomePill } from "@/components/ui/home-pill";
 import { PaywallNotice, PlanForm } from "@/features/billing/components/paywall";
-import { usePlan } from "@/features/billing/hooks/use-plan";
+import { usePlan, type PlanState } from "@/features/billing/hooks/use-plan";
 import { PLUS_CALL_SECONDS, PLUS_SECONDS_PER_DAY, PLUS_SECONDS_PER_MONTH } from "@/features/billing/plans";
 import { cast, type CastId } from "@/features/characters/cast";
 import { JellyStage } from "@/features/jelly/components/jelly-stage";
@@ -30,6 +30,15 @@ const notices = {
 } as const;
 
 const { sterling } = cast;
+
+/**
+ * Checkout notices are for someone who isn't Plus yet (once Plus, checkout is behind them); the billing notice is
+ * only ever for Plus, since only Plus has a billing page to open.
+ */
+function shownNotice(notice: Props["notice"], plan: PlanState): Props["notice"] {
+  if (notice === "billing") return notice;
+  return plan === "plus" ? undefined : notice;
+}
 
 /** Who takes calls with Plus today, and who is on the way: never sell a friend who can't answer yet. */
 function WhatYouGet({ friend }: { friend: CastId }) {
@@ -78,6 +87,7 @@ type Props = { notice: keyof typeof notices | undefined; friend: CastId };
 export function PlusStage({ notice, friend }: Props) {
   const { plan } = usePlan();
   const { name } = cast[friend];
+  const shown = shownNotice(notice, plan);
   // Sterling takes Plus calls today; Bloop and Miso are still on the way.
   const onTheWay = friend !== "sterling";
   return (
@@ -94,7 +104,7 @@ export function PlusStage({ notice, friend }: Props) {
             aria-label="Plans"
             className="jelly-surface flex flex-col gap-4 p-5 jelly-card jelly-panel"
           >
-            {notice && plan !== "plus" && <PaywallNotice>{notices[notice]}</PaywallNotice>}
+            {shown && <PaywallNotice>{notices[shown]}</PaywallNotice>}
             {plan === "plus" ? <AlreadyPlus /> : <PlanForm action={checkout} world={friend} />}
           </section>
           <Link
