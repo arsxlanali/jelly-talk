@@ -52,6 +52,8 @@ flowchart LR
    day's worst-case spend against the ceiling → mints a Gemini ephemeral token for exactly the granted seconds
    (locked to the model and system prompt) → records a `sessions` row → returns `{ token, maxSeconds, sessionId, … }`. Seconds are charged here, not at the
    end: tokens can't be revoked (ADR 0009).
+   The talk screen asks `GET /api/voice/minutes` first, so what is left, or that it is used up, shows before a setup or the mic prompt; that
+   answer is only for the page, and the reservation decides.
 3. The browser streams 16 kHz PCM to Gemini Live and plays 24 kHz audio back; transcription is on for both sides;
    the jelly's mouth follows output loudness. The client stops at `maxSeconds`; the token expiry is the server-side backstop.
 4. `POST /api/sessions/{id}/finish {transcript}` → `claim_call_feedback` takes the session atomically (owner only, at
@@ -189,7 +191,7 @@ visitors all of this and must change together with it; the address for deletion 
 | `paywall_viewed`     | `source: result\|locked_character\|daily_cap\|direct`                    | client, free visitors only                        |
 | `checkout_started`   | `plan: monthly\|yearly`                                                  | client                                            |
 | `checkout_completed` | `plan`, `trial`                                                          | webhook (server), once the subscription is stored |
-| `daily_cap_hit`      | `tier: free\|plus`, `reason: cap_reached\|month_cap_reached\|ip_limited` | client, from the voice route's 429                |
+| `daily_cap_hit`      | `tier: free\|plus`, `reason: cap_reached\|month_cap_reached\|ip_limited` | client, when the card saying so is shown          |
 | `ear_round_started`  | `contrast: ship_sheep\|light_right\|berry_very\|bed_bad`                 | client, when Bloop's Ear round starts             |
 | `ear_round_finished` | `contrast`, `right`, `of` (counts of words)                              | client, on the Ear round's result                 |
 

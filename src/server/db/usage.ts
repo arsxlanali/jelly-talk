@@ -55,6 +55,26 @@ export async function reserveVoiceCall(
     : { ok: true, seconds: row.granted_seconds, usd: row.usd };
 }
 
+export type MonthUsage =
+  | { ok: true; todaySeconds: number; monthSeconds: number }
+  | { ok: false; reason: "database_unavailable"; cause: string };
+
+/** The seconds a visitor has reserved today and since the 1st. Days and months are UTC, as in reserve_voice_call. */
+export async function readMonthUsage(userId: string, now: Date): Promise<MonthUsage> {
+  const today = now.toISOString().slice(0, 10);
+  const { data, error } = await serviceClient()
+    .from("usage_daily")
+    .select("day, seconds")
+    .eq("user_id", userId)
+    .gte("day", `${today.slice(0, 7)}-01`);
+  if (error) return { ok: false, reason: "database_unavailable", cause: error.message };
+  return {
+    ok: true,
+    todaySeconds: data.find(({ day }) => day === today)?.seconds ?? 0,
+    monthSeconds: data.reduce((sum, { seconds }) => sum + seconds, 0),
+  };
+}
+
 /** Gives a reservation back. Only for a call that never got a token. Returns whether it was given back. */
 export async function releaseVoiceCall(userId: string, ipHash: string, seconds: number, usd: number) {
   const { error } = await serviceClient().rpc("release_voice_call", {

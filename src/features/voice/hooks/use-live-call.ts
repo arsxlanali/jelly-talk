@@ -5,14 +5,12 @@ import { z } from "zod";
 import type { CharacterId } from "@/features/characters/cast";
 import type { InterviewRequest } from "@/features/characters/interview";
 import type { PipTopic } from "@/features/characters/pip-topics";
-import { track } from "@/lib/analytics";
 import { logger } from "@/lib/logger";
 import { startMicCapture, type MicCapture } from "../audio/capture";
 import { PcmPlayer } from "../audio/player";
 import { appendTranscript, percentile, type TranscriptLine } from "../call-log";
 import { CallReport, type EndedBy } from "../call-report";
 import { CaptionTrack, type Caption } from "../captions";
-import { isCapFailure } from "../components/call-panels";
 import { geminiLiveProvider } from "../gemini/gemini-live";
 import {
   voiceSessionGrantSchema,
@@ -241,9 +239,9 @@ function useCallTimer(finish: (call: Call, outcome: Outcome, by: EndedBy) => voi
 }
 
 /** Who is calling, for the product events only: the server decides what they may do. */
-export type Caller = { isAnonymous: boolean; tier: "free" | "plus" };
+export type Caller = { isAnonymous: boolean };
 
-/** The caller as they are now: their account and plan can finish loading while a call connects. */
+/** The caller as they are now: their account can finish loading while a call connects. */
 function useLatest(caller: Caller): RefObject<Caller> {
   const latest = useRef(caller);
   useEffect(() => {
@@ -338,10 +336,7 @@ export function useLiveCall(
       const opened = await openCall(call, { character, setup, provider }, (event) =>
         handleEvent(call, event),
       );
-      if (typeof opened === "string") {
-        if (isCapFailure(opened)) track("daily_cap_hit", { tier: callerRef.current.tier, reason: opened });
-        return finish(call, opened, "error");
-      }
+      if (typeof opened === "string") return finish(call, opened, "error");
       // The user may have pressed End while we were connecting.
       if (callRef.current !== call) return teardown(call);
       setSessionId(opened.sessionId);

@@ -2,11 +2,18 @@
 
 import { choiceChipClass } from "@/components/ui/choice-chip";
 import Link from "next/link";
+import { useEffect } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Offer } from "@/components/ui/offer";
 import { PrivacyLink } from "@/components/ui/privacy-link";
-import { PLUS_SECONDS_PER_DAY, PLUS_SECONDS_PER_MONTH, poolReturnsOn } from "@/features/billing/plans";
+import {
+  dayReturnsAt,
+  PLUS_SECONDS_PER_DAY,
+  PLUS_SECONDS_PER_MONTH,
+  poolReturnsOn,
+} from "@/features/billing/plans";
 import { pipTopics, pipTopicSchema, type PipTopic } from "@/features/characters/pip-topics";
+import { track } from "@/lib/analytics";
 import type { TranscriptLine } from "../call-log";
 import type { CallFailure } from "../hooks/use-live-call";
 
@@ -30,6 +37,8 @@ type StartProps = {
   name: string;
   /** Pip's topic chips: the one picked, and how to pick another. Absent for anyone else. */
   topics?: { topic: PipTopic; onTopic: (topic: PipTopic) => void };
+  /** A Plus member's minutes: what is left, and what this call takes. Absent on Free. */
+  minutesLine?: string;
   failure?: CallFailure;
   connecting: boolean;
   onStart: () => void;
@@ -40,7 +49,7 @@ type StartProps = {
  * reason (Google Meet saw +14% grants with a pre-prompt; docs/research/character-call-ux.md). No card, so the
  * character keeps the screen; a failure gets one.
  */
-export function MicPrimer({ name, topics, failure, connecting, onStart }: StartProps) {
+export function MicPrimer({ name, topics, minutesLine, failure, connecting, onStart }: StartProps) {
   const button = (
     <Button size="lg" onClick={onStart} disabled={connecting}>
       {connecting ? `Calling ${name}…` : failure ? "Try again" : `Talk to ${name}`}
@@ -62,6 +71,7 @@ export function MicPrimer({ name, topics, failure, connecting, onStart }: StartP
       }
       note={
         <>
+          {minutesLine && <span className="block">{minutesLine}</span>}
           Your browser will ask for the microphone. {name} only listens during the call.{" "}
           <PrivacyLink>How we handle your words</PrivacyLink>
         </>
@@ -105,8 +115,11 @@ type CapFailure = "month_cap_reached" | "cap_reached" | "ip_limited";
 export const isCapFailure = (failure: CallFailure | undefined): failure is CapFailure =>
   failure === "month_cap_reached" || failure === "cap_reached" || failure === "ip_limited";
 
-/** Plus has a daily ceiling inside a monthly pool; say which one ran out, and when it comes back. */
-function PlusCapOffer({ name, month }: { name: string; month: boolean }) {
+/**
+ * Plus has a daily ceiling inside a monthly pool; say which one ran out, and when it comes back. Nobody can be called
+ * until then, so it leads to the practice that needs no call.
+ */
+function PlusCapOffer({ month }: { month: boolean }) {
   return (
     <Offer
       card={
@@ -118,16 +131,16 @@ function PlusCapOffer({ name, month }: { name: string; month: boolean }) {
         ) : (
           <p role="alert">
             That’s today’s {PLUS_SECONDS_PER_DAY / 60} minutes used.{" "}
-            <span className="text-world-muted">{name} will be here tomorrow.</span>
+            <span className="text-world-muted">They come back at {dayReturnsAt(new Date())}.</span>
           </p>
         )
       }
       action={
-        <Link href="/talk" className={buttonClass({ size: "lg" })}>
-          Back to the cast
+        <Link href="/talk/bloop" className={buttonClass({ size: "lg" })}>
+          Train your ear with Bloop
         </Link>
       }
-      note={`Plus is ${PLUS_SECONDS_PER_MONTH / 60} minutes a month, up to ${PLUS_SECONDS_PER_DAY / 60} a day.`}
+      note="Bloop’s sound rounds don’t use your minutes."
     />
   );
 }
@@ -136,14 +149,16 @@ function PlusCapOffer({ name, month }: { name: string; month: boolean }) {
 type CapProps = { name: string; failure: CapFailure; plus: boolean };
 
 export function DailyCapOffer({ name, failure, plus }: CapProps) {
-  if (plus) return <PlusCapOffer name={name} month={failure === "month_cap_reached"} />;
+  // The card is the moment the limit is felt, whether the page knew first or the server refused the call.
+  useEffect(() => track("daily_cap_hit", { tier: plus ? "plus" : "free", reason: failure }), [plus, failure]);
+  if (plus) return <PlusCapOffer month={failure === "month_cap_reached"} />;
   return (
     <Offer
       card={
         <p role="alert">
           {failureCopy[failure]}{" "}
           <span className="text-world-muted">
-            {name} will be here tomorrow, or keep talking now with Plus.
+            {name} is back at {dayReturnsAt(new Date())}, or keep talking now with Plus.
           </span>
         </p>
       }
@@ -194,8 +209,7 @@ export function CallEnded({
       <Offer
         card={
           <p role="status">
-            {name} is writing your 3 fixes…{" "}
-            <span className="text-world-muted">Only takes a few seconds.</span>
+            {name} is writing your fixes… <span className="text-world-muted">Only takes a few seconds.</span>
           </p>
         }
         action={

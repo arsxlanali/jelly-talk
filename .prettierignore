@@ -7,3 +7,5 @@ supabase/.temp
 # vendored third-party skills: keep byte-identical to upstream (SHA-pinned)
 .claude/skills/frontend-design
 .claude/skills/web-design-guidelines
+# other agent sessions' checkouts (git worktrees)
+.claude/worktrees

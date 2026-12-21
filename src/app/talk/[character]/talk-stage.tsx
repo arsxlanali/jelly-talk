@@ -8,7 +8,8 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { NamePlate } from "@/components/ui/name-plate";
 import { Offer } from "@/components/ui/offer";
 import { usePlan } from "@/features/billing/hooks/use-plan";
-import { TRIAL_DAYS } from "@/features/billing/plans";
+import { plusMinutesLine, type MinutesLeft } from "@/features/billing/minutes";
+import { PLUS_CALL_SECONDS, TRIAL_DAYS } from "@/features/billing/plans";
 import {
   cast,
   castIds,
@@ -42,6 +43,7 @@ import { earProgress, EarRoundPicker, EarRoundPlay } from "@/features/ear/compon
 import { useEarRound, type EarRound } from "@/features/ear/hooks/use-ear-round";
 import { useFinishCall } from "@/features/feedback/hooks/use-finish-call";
 import { useLiveCall, type Caller, type LiveCall } from "@/features/voice/hooks/use-live-call";
+import { useMinutesLeft } from "@/features/voice/hooks/use-minutes-left";
 
 /** A mood read from the character's words fades back to neutral after this long. */
 const MOOD_SECONDS = 4;
@@ -190,11 +192,11 @@ function useArrowKeys(step: (by: number) => void, enabled: boolean) {
   }, [step, enabled]);
 }
 
-/** Who is calling, for the funnel: until the account and the plan load, a guest on Free, as most visitors are. */
-function useCaller(plus: boolean): Caller {
+/** Who is calling, for the funnel: until the account loads, a guest, as most visitors are. */
+function useCaller(): Caller {
   const { status } = useAccount();
   const isAnonymous = status.kind !== "ready" || status.account.status === "guest";
-  return { isAnonymous, tier: plus ? "plus" : "free" };
+  return { isAnonymous };
 }
 
 /** The caller's face in a call: what it is saying, or sad when the call ran out of time. */
@@ -246,15 +248,17 @@ export function TalkStage({ initial }: { initial: CastId }) {
   const { picked, pick, step, explored } = usePicked(initial);
   /** Sterling's setup is open on the stage (before his interview starts). */
   const [settingUp, setSettingUp] = useState(false);
-  const plus = usePlan().plan === "plus";
+  const { plan } = usePlan();
+  const plus = plan === "plus";
   const callable = characterIdSchema.safeParse(picked);
   const caller: CharacterId = callable.success ? callable.data : "pip";
-  const call = useLiveCall(caller, useCaller(plus));
+  const call = useLiveCall(caller, useCaller());
   const finish = useFinishCall(call, caller);
   const game = useSoundGame(picked, useCallMood(call));
   const [panels, setPanels] = useState<Panels>({ captions: true, transcript: false });
   const live = call.status === "live";
   const busy = live || call.status === "starting";
+  const minutes = useMinutesLeft(plan, busy);
   const transcriptOpen = panels.transcript && live;
   useCallShortcuts(call, live, setPanels);
   /** In a call or its setup the select holds still: no picking, no arrow keys. */
@@ -297,7 +301,7 @@ export function TalkStage({ initial }: { initial: CastId }) {
           game={game}
           nav={{ name, soundOn: touch.soundOn, onSound: touch.toggleSound }}
           select={{ picked, onStep: step, hint: !explored, plus }}
-          friend={{ picked, plus, call, finish, ear: game.ear }}
+          friend={{ picked, plus, call, minutes, finish, ear: game.ear }}
           setup={{ open: settingUp, set: setSettingUp }}
         />
       )}
@@ -577,12 +581,14 @@ function ComingSoon({ id }: { id: CastId }) {
 type FriendProps = Omit<BodyProps, "caller"> & { picked: CastId; ear: EarRound };
 
 /** Under the picked friend: a note that they're coming, the way to Plus, or their call. */
-function FriendBody({ picked, plus, call, finish, onSetUp, ear }: FriendProps) {
+function FriendBody({ picked, plus, call, minutes, finish, onSetUp, ear }: FriendProps) {
   if (playsSoundGame(picked)) return plus ? <EarRoundPicker round={ear} /> : <UnlockOffer id={picked} />;
   // Asked before the plan: a friend who can't take calls is never offered for sale.
   if (!takesCalls(picked)) return <ComingSoon id={picked} />;
   if (cast[picked].tier === "plus" && !plus) return <UnlockOffer id={picked} />;
-  return <CallBody call={call} caller={picked} finish={finish} plus={plus} onSetUp={onSetUp} />;
+  return (
+    <CallBody call={call} caller={picked} minutes={minutes} finish={finish} plus={plus} onSetUp={onSetUp} />
+  );
 }
 
 /** Failures before the call started belong with the start button; the rest end a call. */
@@ -592,6 +598,8 @@ const isStartFailure = (failure: LiveCall["failure"]) =>
 type BodyProps = {
   call: LiveCall;
   caller: CharacterId;
+  /** What is left to talk, known before anyone asks for a call; undefined while loading or if it can’t be read. */
+  minutes: MinutesLeft | undefined;
   finish: ReturnType<typeof useFinishCall>;
   plus: boolean;
   /** Opens a setup on the stage before a call that needs one (Sterling's interview). */
@@ -599,9 +607,8 @@ type BodyProps = {
 };
 
 /** What sits under the character outside a call: the ask before it, the handoff to the result screen after it. */
-function CallBody({ call, caller, finish, plus, onSetUp }: BodyProps) {
+function CallBody({ call, caller, minutes, finish, plus, onSetUp }: BodyProps) {
   const { name } = cast[caller];
-  const [topic, setTopic] = useState<PipTopic>(DEFAULT_PIP_TOPIC);
   const start = () => void call.start();
   if (isCapFailure(call.failure)) return <DailyCapOffer name={name} failure={call.failure} plus={plus} />;
   if (call.status === "ended" || (call.status === "failed" && !isStartFailure(call.failure)))
@@ -614,9 +621,20 @@ function CallBody({ call, caller, finish, plus, onSetUp }: BodyProps) {
         onAgain={start}
       />
     );
+  if (minutes?.cap) return <DailyCapOffer name={name} failure={minutes.cap} plus={plus} />;
+  const minutesLine = plus && minutes ? plusMinutesLine(minutes, PLUS_CALL_SECONDS) : undefined;
+  return <StartCall call={call} caller={caller} minutesLine={minutesLine} onSetUp={onSetUp} />;
+}
+
+type StartCallProps = Pick<BodyProps, "call" | "caller" | "onSetUp"> & { minutesLine: string | undefined };
+
+/** The ask before a call: Sterling's interview, or the button and Pip's topics. */
+function StartCall({ call, caller, minutesLine, onSetUp }: StartCallProps) {
+  const [topic, setTopic] = useState<PipTopic>(DEFAULT_PIP_TOPIC);
   if (caller === "sterling")
     return (
       <InterviewStart
+        minutesLine={minutesLine}
         failure={call.failure}
         connecting={call.status === "starting"}
         onStart={(interview) => void call.start({ interview })}
@@ -625,7 +643,8 @@ function CallBody({ call, caller, finish, plus, onSetUp }: BodyProps) {
     );
   return (
     <MicPrimer
-      name={name}
+      name={cast[caller].name}
+      minutesLine={minutesLine}
       topics={caller === "pip" ? { topic, onTopic: setTopic } : undefined}
       failure={call.failure}
       connecting={call.status === "starting"}
