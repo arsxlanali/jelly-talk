@@ -162,6 +162,7 @@ export async function startVoiceCall(
       userId,
       characterId: character,
       interview: prepared.interview,
+      scene: undefined,
       seconds,
       expiresAt: token.expiresAt,
     });

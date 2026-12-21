@@ -64,7 +64,13 @@ const finish = {
 
 describe("finishCall", () => {
   it("writes feedback once, adds the counted fillers, and adds the model's cost to today's spend", async () => {
-    const d = deps({ ok: true, transcript: [enoughWords], characterId: "pip", interview: undefined });
+    const d = deps({
+      ok: true,
+      transcript: [enoughWords],
+      characterId: "pip",
+      interview: undefined,
+      scene: undefined,
+    });
     const result = await finishCall(finish, d);
     expect(d.write).toHaveBeenCalledOnce();
     expect(d.addSpend).toHaveBeenCalledWith(0.002);
@@ -80,13 +86,25 @@ describe("finishCall", () => {
   });
 
   it("returns the full report to Plus", async () => {
-    const d = deps({ ok: true, transcript: [enoughWords], characterId: "pip", interview: undefined });
+    const d = deps({
+      ok: true,
+      transcript: [enoughWords],
+      characterId: "pip",
+      interview: undefined,
+      scene: undefined,
+    });
     const result = await finishCall({ ...finish, fullReport: true }, d);
     expect(result).toMatchObject({ ok: true, result: { feedback: { report: modelFeedback.report } } });
   });
 
   it(`skips the model when the learner said under ${MIN_LEARNER_WORDS} words`, async () => {
-    const d = deps({ ok: true, transcript: [tooFew], characterId: "pip", interview: undefined });
+    const d = deps({
+      ok: true,
+      transcript: [tooFew],
+      characterId: "pip",
+      interview: undefined,
+      scene: undefined,
+    });
     const result = await finishCall({ ...finish, transcript: [tooFew] }, d);
     expect(d.write).not.toHaveBeenCalled();
     expect(d.addSpend).not.toHaveBeenCalled();
@@ -94,7 +112,13 @@ describe("finishCall", () => {
   });
 
   it("gives the feedback from the stored transcript, not the one sent now (a retry can't swap the words)", async () => {
-    const d = deps({ ok: true, transcript: [enoughWords], characterId: "pip", interview: undefined });
+    const d = deps({
+      ok: true,
+      transcript: [enoughWords],
+      characterId: "pip",
+      interview: undefined,
+      scene: undefined,
+    });
     await finishCall(
       { ...finish, transcript: [user("something else entirely, said only on the retry request")] },
       d,
@@ -104,7 +128,13 @@ describe("finishCall", () => {
 
   it("reviews a Sterling call as the interview stored when it started, for the role the learner picked", async () => {
     const interview = { role: "Nurse", level: "first_job" } as const;
-    const d = deps({ ok: true, transcript: [enoughWords], characterId: "sterling", interview });
+    const d = deps({
+      ok: true,
+      transcript: [enoughWords],
+      characterId: "sterling",
+      interview,
+      scene: undefined,
+    });
     await finishCall(finish, d);
     expect(d.write).toHaveBeenCalledWith([enoughWords], "Sterling", interview);
   });
@@ -117,7 +147,7 @@ describe("finishCall", () => {
 
   it("records a failed run, still charges what it cost, and offers a retry", async () => {
     const d = deps(
-      { ok: true, transcript: [enoughWords], characterId: "pip", interview: undefined },
+      { ok: true, transcript: [enoughWords], characterId: "pip", interview: undefined, scene: undefined },
       { ok: false, cause: "feedback did not match the schema", costUsd: 0.001, ms: 2000 },
     );
     const result = await finishCall(finish, d);

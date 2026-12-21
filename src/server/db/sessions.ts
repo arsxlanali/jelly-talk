@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { CharacterId } from "@/features/characters/cast";
 import { storedInterviewSchema, type StoredInterview } from "@/features/characters/interview";
+import { travelSceneSchema, type TravelScene } from "@/features/characters/travel-scenes";
 import { callFeedbackSchema, fixSchema, type CallFeedback } from "@/features/feedback/schema";
 import type { TranscriptLine } from "@/features/voice/call-log";
 import { serviceClient } from "./client";
@@ -21,6 +22,8 @@ export async function createSession(call: {
   userId: string;
   characterId: string;
   interview: StoredInterview | undefined;
+  /** Miso's scene; undefined for every other character. */
+  scene: TravelScene | undefined;
   seconds: number;
   expiresAt: string;
 }): Promise<{ ok: true; id: string } | DbFailure> {
@@ -30,6 +33,7 @@ export async function createSession(call: {
       user_id: call.userId,
       character_id: call.characterId,
       interview: call.interview ?? null,
+      scene: call.scene ?? null,
       seconds: call.seconds,
       expires_at: call.expiresAt,
     })
@@ -39,7 +43,13 @@ export async function createSession(call: {
 }
 
 export type Claim =
-  | { ok: true; transcript: TranscriptLine[]; characterId: string; interview: StoredInterview | undefined }
+  | {
+      ok: true;
+      transcript: TranscriptLine[];
+      characterId: string;
+      interview: StoredInterview | undefined;
+      scene: TravelScene | undefined;
+    }
   /** Not the owner, already written, out of attempts, or too late: nothing to do. */
   | { ok: false; reason: "not_claimable" }
   | DbFailure;
@@ -62,11 +72,14 @@ export async function claimCallFeedback(
   if (!stored.success) return failure("stored transcript has an unexpected shape");
   // Written by us at mint time; parsed again anyway, and a call without a usable one is reviewed as a plain chat.
   const interview = storedInterviewSchema.safeParse(row.interview);
+  // The column only allows real scenes; a call without one (any friend but Miso) is reviewed as a plain chat.
+  const scene = travelSceneSchema.safeParse(row.scene);
   return {
     ok: true,
     transcript: stored.data,
     characterId: row.character_id,
     interview: interview.success ? interview.data : undefined,
+    scene: scene.success ? scene.data : undefined,
   };
 }
 
