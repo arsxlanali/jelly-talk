@@ -17,6 +17,7 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { GoogleGenAI } from "@google/genai";
+import { patiently } from "./patiently.mjs";
 import { appModule, root, switchToTrialKey } from "./load-app.mjs";
 import { createJudge } from "./which-word.mjs";
 
@@ -42,15 +43,17 @@ const review = join(root, "trial-output", "bloop");
 
 /** The word, spoken once in one voice, as WAV (the unary default: 24 kHz mono, 16-bit). */
 async function speak(word, voice) {
-  const response = await gemini.models.generateContent({
-    model: TTS_MODEL,
-    contents: [{ role: "user", parts: [{ text: word, speechMetadata: { style: STYLE } }] }],
-    config: {
-      responseModalities: ["AUDIO"],
-      speechConfig: { voiceConfig: { voice } },
-      abortSignal: AbortSignal.timeout(TIMEOUT_MS),
-    },
-  });
+  const response = await patiently("text-to-speech", () =>
+    gemini.models.generateContent({
+      model: TTS_MODEL,
+      contents: [{ role: "user", parts: [{ text: word, speechMetadata: { style: STYLE } }] }],
+      config: {
+        responseModalities: ["AUDIO"],
+        speechConfig: { voiceConfig: { voice } },
+        abortSignal: AbortSignal.timeout(TIMEOUT_MS),
+      },
+    }),
+  );
   const data = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
   if (!data) throw new Error("no audio in the answer");
   return Buffer.from(data, "base64");

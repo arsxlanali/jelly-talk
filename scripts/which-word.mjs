@@ -5,6 +5,7 @@
  */
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
+import { patiently } from "./patiently.mjs";
 import { appModule } from "./load-app.mjs";
 
 const { FLASH_MODEL } = await appModule("server/services/flash-model.ts");
@@ -18,24 +19,26 @@ export function createJudge(apiKey) {
 
   /** One run: which of two words, in this order, is on the clip. The word, or null for "not sure". */
   async function hears(audio, first, second) {
-    const response = await gemini.models.generateContent({
-      model: FLASH_MODEL,
-      contents: [
-        { inlineData: { mimeType: "audio/wav", data: audio } },
-        {
-          text: `This clip is one English word, said once by one speaker. Which word did you hear?
+    const response = await patiently("judge", () =>
+      gemini.models.generateContent({
+        model: FLASH_MODEL,
+        contents: [
+          { inlineData: { mimeType: "audio/wav", data: audio } },
+          {
+            text: `This clip is one English word, said once by one speaker. Which word did you hear?
 A: "${first}"
 B: "${second}"
 Judge only the sound in the clip. Answer "not_sure" if you can't tell them apart.`,
+          },
+        ],
+        config: {
+          responseMimeType: "application/json",
+          responseJsonSchema: z.toJSONSchema(answerSchema),
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          abortSignal: AbortSignal.timeout(TIMEOUT_MS),
         },
-      ],
-      config: {
-        responseMimeType: "application/json",
-        responseJsonSchema: z.toJSONSchema(answerSchema),
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        abortSignal: AbortSignal.timeout(TIMEOUT_MS),
-      },
-    });
+      }),
+    );
     const { answer } = answerSchema.parse(JSON.parse(response.text ?? "null"));
     return { A: first, B: second, not_sure: null }[answer];
   }
