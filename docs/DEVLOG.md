@@ -860,3 +860,17 @@ nextjs` and redeploying fixed it.
   one button.
 - **A guest with Plus is never offered the switch,** because the subscription belongs to the guest. If the plan can't
   be read, the server refuses too. Everywhere else "free" is the safe guess; here it would cost someone what they paid.
+
+## The limit that looked like a crash
+
+- **What the engineer hit, twice:** pick a scene, allow the mic, and land back on the stage. "Miso is not working." He
+  was: the day's 15 Plus minutes were used, and the server refused the call. A card said so, but only after the setup and
+  the mic prompt, and it read as a crash. Sterling did the same on the live site after three questions.
+- **Now the page asks first.** `GET /api/voice/cap` applies the reservation's own rules to `usage_daily`, and the friend's
+  card says the minutes are used before anything else. The reservation still decides when a call starts, so a wrong or
+  missing answer costs nothing.
+- **"Tomorrow" was wrong.** Days are UTC. Just after midnight in Karachi the minutes were five hours away, not a day. The
+  card now gives the time on the visitor's own clock.
+- **"Back to the cast" led nowhere** once the card showed on the cast screen. Plus members now go to Bloop, whose rounds
+  need no call minutes.
+- **`daily_cap_hit` moved to the card.** It was sent when a call was refused, and those refusals are now rare.
