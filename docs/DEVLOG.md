@@ -808,3 +808,16 @@ nextjs` and redeploying fixed it.
   beside the logo. It is now one round button, a person inside a reload arrow, with the same words for screen readers.
 - The account is read once more after two seconds before anything is said: most failures are a dropped network that is
   back by then. The e2e test watches the page itself, so an error that flashed by would still fail it.
+
+## Bloop shipped without his words
+
+- **What the engineer saw:** "That word didn't play. Check your sound is on, then try again." The sound was fine: the
+  round had been merged before its 192 clips were made, and every word was a 404. The e2e test had swapped each clip
+  for one of Pip's, so it passed. It now plays the real ones, and a unit test lists any clip that isn't on disk.
+- **The generator had never spoken a word.** `generateContent` refuses `speechConfig` for this model; it needs Gemini's
+  Interactions API. That defaults to `v1`, where the model answers 404, so the script asks for `v1beta`. It takes no
+  system instruction either, and a style note in the input could be read out loud, so the input is the word alone.
+- **The free tier allows 20 judge calls a day, and the check needs at least 384** (every clip is asked twice). Waiting
+  a few seconds never helps against a daily cap, so the script now says so and stops. The clips were made on the paid key.
+- **What the judge can't tell us:** it hears the right word even when it is said very fast. Comparing lengths across the
+  four voices found Algenib's "man" at 0.19 s against 0.40 to 0.84 s for the others. A fluent listener still decides.
