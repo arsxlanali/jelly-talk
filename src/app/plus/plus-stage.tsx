@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { buttonClass } from "@/components/ui/button";
 import { HomePill } from "@/components/ui/home-pill";
@@ -99,9 +99,11 @@ type Props = {
   friend: CastId;
   /** Which door led here; undefined when this isn't a new view (the loading fallback, or back from Stripe). */
   source: Source;
+  /** What follows the first screen, on the plain wall below the character. Missing while the page streams in. */
+  children?: ReactNode;
 };
 
-export function PlusStage({ notice, friend, source }: Props) {
+export function PlusStage({ notice, friend, source, children }: Props) {
   const { plan } = usePlan();
   usePaywallViewed(source, plan);
   const { name } = cast[friend];
@@ -112,25 +114,31 @@ export function PlusStage({ notice, friend, source }: Props) {
       <JellyStage beat={plusBeat(friend)} scrollsWithPage />
       <HomePill />
       <main className="pointer-events-none relative z-10 flex-1 px-6 pt-64 pb-16 md:px-16 md:pt-16">
-        <div className="pointer-events-auto flex max-w-xl flex-col gap-6">
-          <h1 className="font-display text-5xl leading-none font-semibold text-balance md:text-7xl">
-            {onTheWay ? `${name} is on the way.` : `Let ${name} out.`}
-          </h1>
-          <WhatYouGet friend={friend} />
-          <section
-            aria-label="Plans"
-            className="jelly-surface flex flex-col gap-4 p-5 jelly-card jelly-panel"
-          >
-            {shown && <PaywallNotice>{notices[shown]}</PaywallNotice>}
-            {plan === "plus" ? <AlreadyPlus /> : <PlanForm action={checkout} world={friend} />}
-          </section>
-          <Link
-            href="/talk/pip"
-            className="w-fit font-semibold text-world-muted underline underline-offset-4"
-          >
-            Not now, back to Pip
-          </Link>
+        {/* At least a screen tall beside the character, so what follows starts below its stage. */}
+        <div className="flex flex-col items-start md:min-h-svh">
+          <div className="pointer-events-auto flex max-w-xl flex-col gap-6">
+            <h1 className="font-display text-5xl leading-none font-semibold text-balance md:text-7xl">
+              {onTheWay ? `${name} is on the way.` : `Let ${name} out.`}
+            </h1>
+            <WhatYouGet friend={friend} />
+            <section
+              aria-label="Plans"
+              className="jelly-surface flex flex-col gap-4 p-5 jelly-card jelly-panel"
+            >
+              {shown && <PaywallNotice>{notices[shown]}</PaywallNotice>}
+              {plan === "plus" ? <AlreadyPlus /> : <PlanForm action={checkout} world={friend} />}
+            </section>
+            <Link
+              href="/talk/pip"
+              className="w-fit font-semibold text-world-muted underline underline-offset-4"
+            >
+              Not now, back to Pip
+            </Link>
+          </div>
         </div>
+        {children && (
+          <div className="pointer-events-auto flex max-w-6xl flex-col gap-24 pt-24 md:pt-0">{children}</div>
+        )}
       </main>
     </div>
   );
