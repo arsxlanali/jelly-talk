@@ -8,7 +8,8 @@ export type ButtonLook = { kind?: ButtonKind; size?: ButtonSize };
 // Whole class names, written out, so Tailwind finds them when it scans the source.
 const kinds: Record<ButtonKind, string> = {
   jelly: "jelly-surface jelly",
-  pale: "jelly-surface jelly jelly-card",
+  // `button-answer` only shows once a `data-answer` is set: right or wrong, in green or red.
+  pale: "jelly-surface jelly jelly-card button-answer",
   quiet: "button-quiet squish",
   soft: "button-soft squish",
   danger: "button-danger squish",

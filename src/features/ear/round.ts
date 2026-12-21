@@ -77,6 +77,22 @@ export function missesInARow(answers: readonly EarAnswer[]): number {
   return answers.length - 1 - lastRight;
 }
 
+/** How many answers in a row, counting back from the last, were right: the streak the round shows. */
+export function hitsInARow(answers: readonly EarAnswer[]): number {
+  const lastWrong = answers.findLastIndex(({ go, picked }) => picked !== go.word);
+  return answers.length - 1 - lastWrong;
+}
+
+/** Right answers in a row that earn the streak badge (and every one after it). */
+export const STREAK_FROM = 3;
+
+/** One mark per answered go, in order: what the progress bar fills with. */
+export type EarMark = "right" | "wrong";
+
+export function earMarks(answers: readonly EarAnswer[]): EarMark[] {
+  return answers.map(({ go, picked }) => (picked === go.word ? "right" : "wrong"));
+}
+
 /** Misses in a row that make Bloop grumpy at the pair (and say so). */
 export const GRUMPY_AFTER_MISSES = 3;
 

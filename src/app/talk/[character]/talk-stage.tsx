@@ -24,7 +24,7 @@ import { DEFAULT_PIP_TOPIC, type PipTopic } from "@/features/characters/pip-topi
 import { INTERVIEW_STEPS, questionReached } from "@/features/characters/interview";
 import type { Mood } from "@/features/jelly/brain/expressions";
 import { moodFromLine } from "@/features/jelly/brain/mood-from-line";
-import { JellyStage, PlusPadlock } from "@/features/jelly/components/jelly-stage";
+import { JellyStage, PlusPadlock, type StarVoice } from "@/features/jelly/components/jelly-stage";
 import { SpeechBubble } from "@/features/jelly/components/speech-bubble";
 import { useTouchAnswers } from "@/features/jelly/hooks/use-touch-answers";
 import type { Beat } from "@/features/jelly/stage/director";
@@ -217,6 +217,25 @@ function useSoundGame(picked: CastId, callMood: Mood): SoundGameState {
   return { ear, playing: on && ear.stage.step !== "picking", mood: (on ? ear.mood : undefined) ?? callMood };
 }
 
+type Bubble = ReturnType<typeof useTouchAnswers>["bubble"] | EarRound["bubble"];
+
+/** Over the star: in Bloop's round, what he is saying (a poke still answers while he is quiet); else a poke's answer. */
+function starBubble(game: SoundGameState, touched: Bubble): Bubble {
+  return (game.playing && game.ear.bubble) || touched;
+}
+
+/** Whose voice moves the star's mouth: Bloop's lines in his round, else the call's. */
+function starVoice(call: LiveCall, game: SoundGameState, live: boolean): StarVoice {
+  const speaker = game.playing ? game.ear : call;
+  return {
+    mood: game.mood,
+    inCall: live,
+    voiceLevel: speaker.voiceLevel,
+    voiceTone: speaker.voiceTone,
+    userLevel: call.micLevel,
+  };
+}
+
 /** Nobody locked: a Plus visitor. One array, so the stage sees the same value every render. */
 const noneLocked: readonly CastId[] = [];
 
@@ -236,7 +255,6 @@ export function TalkStage({ initial }: { initial: CastId }) {
   const call = useLiveCall(caller, useCaller());
   const finish = useFinishCall(call, caller);
   const game = useSoundGame(picked, useCallMood(call));
-  const { mood } = game;
   const [panels, setPanels] = useState<Panels>({ captions: true, transcript: false });
   const live = call.status === "live";
   const busy = live || call.status === "starting";
@@ -260,18 +278,12 @@ export function TalkStage({ initial }: { initial: CastId }) {
         spotlight={picked}
         locked={plus ? noneLocked : lockedIds}
         onSelect={held ? undefined : pick}
-        voice={{
-          mood,
-          inCall: live,
-          voiceLevel: call.voiceLevel,
-          voiceTone: call.voiceTone,
-          userLevel: call.micLevel,
-        }}
+        voice={starVoice(call, game, live)}
         pokeButton
         aroundStar={
           <>
             {live && panels.captions && <CallBubble call={call} userLine={latestUserLine(call)} />}
-            <SpeechBubble bubble={touch.bubble} />
+            <SpeechBubble bubble={starBubble(game, touch.bubble)} below={game.playing} wide={game.playing} />
           </>
         }
         onReaction={(reaction, who) => {
@@ -406,10 +418,17 @@ function CallHeader({ name, clock, progress }: HeaderProps) {
   );
 }
 
-type StageHeaderProps = { name: string; line: ReactNode; lineClass: string; progress: string | undefined };
+type StageHeaderProps = {
+  name: string;
+  line: ReactNode;
+  lineClass: string;
+  progress: string | undefined;
+  /** A drawn progress (Bloop's round), which reads itself out, instead of the line of text. */
+  meter?: ReactNode;
+};
 
 /** Over a character who has the stage (a call, Bloop's round): its name, a line under it, and how far along. */
-function StageHeader({ name, line, lineClass, progress }: StageHeaderProps) {
+function StageHeader({ name, line, lineClass, progress, meter }: StageHeaderProps) {
   return (
     <header className="relative z-30 flex flex-col items-center pt-4 text-center">
       <p className="font-display text-3xl font-semibold">{name}</p>
@@ -419,6 +438,7 @@ function StageHeader({ name, line, lineClass, progress }: StageHeaderProps) {
           {progress}
         </p>
       )}
+      {meter}
     </header>
   );
 }
@@ -438,10 +458,10 @@ function AwayFromCall({ game, nav, ...before }: AwayProps) {
 
 /** Bloop's round on its own stage: the header a call has, and the round where the call's controls sit. */
 function SoundGame({ name, round }: { name: string; round: EarRound }) {
-  const { line, progress } = earProgress(round);
+  const { line, meter } = earProgress(round);
   return (
     <>
-      <StageHeader name={name} line={line} lineClass="text-world-muted" progress={progress} />
+      <StageHeader name={name} line={line} lineClass="text-world-muted" progress={undefined} meter={meter} />
       <div className="sticky bottom-0 z-10 mt-auto flex justify-center px-4 pb-6">
         <EarRoundPlay round={round} />
       </div>
