@@ -21,10 +21,30 @@ export const reportSchema = z.object({
   nextTime: z.string().min(1).max(400),
 });
 
+/** The CEFR bands, lowest first: their order is what `speakingRange` compares. */
+export const cefrBands = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
+export const cefrBandSchema = z.enum(cefrBands);
+export type CefrBand = z.infer<typeof cefrBandSchema>;
+
+/**
+ * A cautious estimate of spoken interaction from one call: a range, never a level, with the learner's own line that
+ * shows it. Kept free of refinements (low ≤ high) because the model's JSON Schema can't express them and a failed
+ * parse would lose the fixes too: `speakingRange` orders it and drops a range too wide to mean anything.
+ */
+export const spokenRangeSchema = z.object({
+  low: cefrBandSchema,
+  high: cefrBandSchema,
+  /** The learner's words, quoted from the transcript, that best show the range. */
+  evidence: z.string().min(1).max(300),
+});
+export type SpokenRange = z.infer<typeof spokenRangeSchema>;
+
 export const modelFeedbackSchema = z.object({
   fixes: z.array(fixSchema).min(1).max(3),
   /** The best thing they said, verbatim, or null if nothing stood out. */
   bestSentence: z.string().max(300).nullable(),
+  /** Null when the call gave too little to go on. */
+  spokenRange: spokenRangeSchema.nullable(),
   report: reportSchema,
 });
 export type ModelFeedback = z.infer<typeof modelFeedbackSchema>;
@@ -33,7 +53,11 @@ export type ModelFeedback = z.infer<typeof modelFeedbackSchema>;
 export const fillerSchema = z.object({ word: z.string(), count: z.number().int().positive() });
 export type Filler = z.infer<typeof fillerSchema>;
 
-export const callFeedbackSchema = modelFeedbackSchema.extend({ fillers: z.array(fillerSchema) });
+export const callFeedbackSchema = modelFeedbackSchema.extend({
+  /** Calls saved before the range existed have none. */
+  spokenRange: spokenRangeSchema.nullable().optional(),
+  fillers: z.array(fillerSchema),
+});
 export type CallFeedback = z.infer<typeof callFeedbackSchema>;
 
 /**

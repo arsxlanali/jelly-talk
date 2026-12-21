@@ -13,6 +13,7 @@ const tooFew = user("Hello, I am fine thanks.");
 const modelFeedback: ModelFeedback = {
   fixes: [{ said: "I go to the market", better: "I went to the market", why: "It happened yesterday." }],
   bestSentence: "It was very fun",
+  spokenRange: { low: "A2", high: "B1", evidence: "I go to the market with my sister" },
   report: {
     fluency: "Good pace.",
     grammar: "Watch past tenses.",
@@ -72,7 +73,7 @@ describe("finishCall", () => {
       result: {
         status: "ready",
         characterId: "pip",
-        // The full report stays on the server for a free visitor.
+        // The full report stays on the server for a free visitor; the speaking range is theirs.
         feedback: { ...modelFeedback, fillers: [{ word: "um", count: 1 }], report: null },
       },
     });
