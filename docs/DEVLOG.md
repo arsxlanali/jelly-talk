@@ -687,3 +687,7 @@ nextjs` and redeploying fixed it.
 - **"No" had a hole on the server.** With no browser id, the webhook made up a random one and still sent
   `checkout_completed`. It now sends nothing.
 - **Seen, not fixed here:** on a phone, Pip stands on the text of the last chapter. It did before this slice.
+- **The first buttons barely looked like buttons**, which the engineer caught in review. The flat `soft` kind has a
+  contrast of 1.19:1 on the bar and 1.07:1 on the wall. Four versions of the bar were mocked on the real page: "No" and
+  "Yes" in the pale jelly won, because short words fit one line and both get the same width. On `/privacy` it is a
+  setting, not a question, so it became a switch.

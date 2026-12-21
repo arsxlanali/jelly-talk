@@ -58,6 +58,9 @@ const storedNames = (page: Page) =>
   );
 const answers = (names: string[]) => names.every((name) => name.startsWith("__ph_opt_in_out_"));
 
+/** The setting on /privacy. */
+const countMyVisits = (page: Page) => page.getByRole("switch", { name: "Count my visits" });
+
 const namesOf = (sent: Sent[]) => sent.map(({ event }) => event);
 
 test("the whole funnel is measured, and nothing said in the call leaves with it", async ({ page }) => {
@@ -85,7 +88,7 @@ test("the whole funnel is measured, and nothing said in the call leaves with it"
   // As from a creator's link, with what the platform and a careless sender add to it.
   await page.goto("/?utm_source=tiktok&utm_content=jane%40example.com&ttclid=CLICK123");
   await expect(page.locator("canvas[data-stage]")).not.toHaveAttribute("data-stage", "starting");
-  await page.getByRole("button", { name: "Allow" }).click();
+  await page.getByRole("button", { name: "Yes" }).click();
   await page.getByRole("link", { name: "Talk to Pip" }).first().click();
   await page.getByRole("button", { name: "Talk to Pip" }).click();
   await expect(page.getByText("notepad", { exact: true })).toBeVisible();
@@ -148,7 +151,8 @@ test("a used-up free call is counted, with the paywall it leads to", async ({ pa
     route.fulfill({ status: 429, json: { error: "cap_reached" } }),
   );
   await page.goto("/privacy");
-  await page.getByRole("button", { name: "Allow" }).click();
+  await countMyVisits(page).click();
+  await expect(countMyVisits(page)).toBeChecked();
   await page.goto("/talk/pip");
   await page.getByRole("button", { name: "Talk to Pip" }).click();
   await page.getByRole("link", { name: "See Plus" }).click();
@@ -170,7 +174,7 @@ test("nothing is stored or sent before an answer, or after a no", async ({ page 
   await page.getByRole("link", { name: "Talk to Pip" }).first().click({ trial: true });
   expect(await storedNames(page)).toEqual([]);
 
-  await question.getByRole("button", { name: "No thanks" }).click();
+  await question.getByRole("button", { name: "No", exact: true }).click();
   await expect(question).toBeHidden();
   await page.reload();
   await expect(page.getByRole("link", { name: "Talk", exact: true })).toBeVisible();
@@ -185,28 +189,28 @@ test("nothing is stored or sent before an answer, or after a no", async ({ page 
   expect(answers(await storedNames(page))).toBe(true);
   // Leaving the page flushes whatever PostHog was still holding back.
   await page.goto("/privacy");
-  await expect(page.getByRole("button", { name: "No thanks" })).toHaveAttribute("aria-pressed", "true");
+  await expect(countMyVisits(page)).not.toBeChecked();
   expect(sent).toEqual([]);
 });
 
 test("a yes can be taken back on the privacy page, and the visitor id goes with it", async ({ page }) => {
   const sent = await listen(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Allow" }).click();
+  await page.getByRole("button", { name: "Yes" }).click();
   await expect.poll(() => namesOf(sent), { timeout: 10_000 }).toEqual(["landing_viewed"]);
   expect(answers(await storedNames(page))).toBe(false);
 
   await page.goto("/plus");
   await page.getByRole("link", { name: "Privacy" }).click();
-  await expect(page.getByRole("button", { name: "Allow" })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "No thanks" }).click();
-  await expect(page.getByRole("button", { name: "No thanks" })).toHaveAttribute("aria-pressed", "true");
+  await expect(countMyVisits(page)).toBeChecked();
+  await page.getByText("Count my visits").click();
+  await expect(countMyVisits(page)).not.toBeChecked();
   expect(answers(await storedNames(page))).toBe(true);
 
   const before = namesOf(sent).length;
   await page.goto("/plus");
   await expect(page.getByRole("button", { name: "Start 7 days free" })).toBeVisible();
   await page.goto("/privacy");
-  await expect(page.getByRole("button", { name: "No thanks" })).toHaveAttribute("aria-pressed", "true");
+  await expect(countMyVisits(page)).not.toBeChecked();
   expect(namesOf(sent)).toHaveLength(before);
 });

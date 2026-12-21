@@ -1,10 +1,12 @@
+import { Button } from "@/components/ui/button";
 import { PrivacyLink } from "@/components/ui/privacy-link";
 import type { CastId } from "@/features/characters/cast";
-import { ConsentButtons } from "./consent-buttons";
+import { setAnalyticsConsent } from "@/lib/analytics";
 
 /**
  * Asks once whether we may count this visit; the page works the same while it waits. It stands where the landing's
- * bottom bar does and stays as low: the chapters keep only that much room free under their own buttons.
+ * bottom bar does and stays as low: the chapters keep only that much room free under their own buttons. The answers
+ * are the same kind and width: a "no" that is harder to see than the "yes" isn't a choice.
  */
 export function ConsentBar({ world }: { world: CastId }) {
   return (
@@ -18,7 +20,14 @@ export function ConsentBar({ world }: { world: CastId }) {
           <strong className="font-semibold">May we count your visit?</strong> Never your words.{" "}
           <PrivacyLink>What we store</PrivacyLink>
         </p>
-        <ConsentButtons />
+        <div className="flex shrink-0 gap-2">
+          <Button kind="pale" size="sm" className="min-w-16" onClick={() => setAnalyticsConsent(false)}>
+            No
+          </Button>
+          <Button kind="pale" size="sm" className="min-w-16" onClick={() => setAnalyticsConsent(true)}>
+            Yes
+          </Button>
+        </div>
       </div>
     </section>
   );

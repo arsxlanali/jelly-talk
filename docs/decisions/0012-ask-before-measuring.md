@@ -24,8 +24,8 @@ doesn't strictly need, and that id is not needed to talk to Pip. The login cooki
 - **A no is a no.** We don't count decliners without a cookie instead, though PostHog can. The webhook sends no
   `checkout_completed` for them either; Stripe has the true number of payments.
 - **Asked once, on the landing, in the bottom bar's place.** It is as low as that bar, so it never covers "Talk to Pip".
-  Both answers are the same kind of button, and nothing waits for one.
-- **Changed any time on `/privacy`**, which also says what we store and who handles it. A no there deletes the ids.
+  "No" and "Yes" are the same kind of button at the same width, and nothing waits for one.
+- **Changed any time with a switch on `/privacy`**, which also says what we store and who handles it. A no there deletes the ids.
 
 ## Consequences
 

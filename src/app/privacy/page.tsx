@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { HomePill } from "@/components/ui/home-pill";
-import { ConsentButtons } from "@/features/consent/components/consent-buttons";
+import { ConsentSwitch } from "@/features/consent/components/consent-switch";
 import { contactEnv } from "@/lib/env";
 
 export const metadata: Metadata = {
@@ -92,7 +92,7 @@ export default function PrivacyPage() {
             words, name or email. If you say no, nothing is counted, and any id we made is deleted from this
             browser.
           </p>
-          <ConsentButtons />
+          <ConsentSwitch />
         </Part>
 
         <Part title="In your browser">

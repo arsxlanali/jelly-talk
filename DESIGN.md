@@ -96,8 +96,10 @@ Shared, not per character: `success #1A7A50` (corrected sentences), `danger #C24
   rim colour. Used for primary buttons and the cards. Bubbles are `card` with a `soft` rim.
 - **Buttons** are all one shape, a capsule. An icon-only button is the same capsule with equal sides, so it reads
   as a circle. Every button's shape, size (`sm` 44 px, `md` 48, `lg` 56, `icon`, `icon-lg` 64 and
-  `icon-xl` 80 for the call's round buttons), kind (`jelly` for a screen's main action, then `quiet`, `soft`, `danger`) and motion lives in `src/components/ui/button.css`;
+  `icon-xl` 80 for the call's round buttons), kind (`jelly` for a screen's main action, `pale` for equal answers to a question, then `quiet`, `soft`, `danger`) and motion lives in `src/components/ui/button.css`;
   `button.tsx` (`<Button>`, `buttonClass()` for links) only picks among them. Change buttons there, nowhere else.
+- **Switch** (`src/components/ui/switch.tsx`): a setting that takes effect at once, on a jelly card with its name and a
+  line saying what its state means. The whole card toggles it. Off is pale with the `rim` outline, on is `ink`.
 - **Jelly cards** (`jelly-card jelly-panel`): the pale material at radius `md`, holding the landing's paragraphs so
   they read on any wall. `jelly-press` lets a card give way where a character presses into it (`--press`, 0–1).
 - **The call screen is just the two of you.** When a call starts the friends, podiums and giant word leave and the
