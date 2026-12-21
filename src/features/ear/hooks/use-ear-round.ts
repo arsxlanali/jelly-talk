@@ -157,6 +157,7 @@ export function useEarRound(): EarRound {
   const [answers, setAnswers] = useState<EarAnswer[]>([]);
   const [stage, setStage] = useState<EarStage>({ step: "picking" });
   const player = useClipPlayer();
+  const { stop: stopWord } = player;
   // The functions, not the object: they keep their identity across renders, so the callbacks below do too.
   const { bubble, say, hush, forget, quiet, quietFor, voiceLevel, voiceTone } = useBloopVoice();
   const { hear, cancel } = useCuedWords(player, setStage, quietFor);
@@ -177,13 +178,16 @@ export function useEarRound(): EarRound {
   const next = useCallback(() => {
     if (stage.step !== "hearing" || !picked) return;
     // After a miss "Next word" cuts his tip short; after a right answer his line keeps going over the cue.
-    if (stage.answer !== stage.go.word) hush();
+    if (stage.answer !== stage.go.word) {
+      hush();
+      stopWord();
+    }
     if (stage.index + 1 < goes.length) return hear(goes, stage.index + 1);
     const result = earResult(answers);
     track("ear_round_finished", { contrast: picked.id, right: result.right, of: result.of });
     setStage({ step: "result", result });
     say({ step: "result", right: result.right, of: result.of });
-  }, [stage, goes, answers, picked, hear, hush, say]);
+  }, [stage, goes, answers, picked, hear, hush, say, stopWord]);
 
   const answer = useCallback(
     (word: string) => {
@@ -191,6 +195,8 @@ export function useEarRound(): EarRound {
       const done = [...answers, { go: stage.go, picked: word }];
       const right = word === stage.go.word;
       setAnswers(done);
+      // A quick answer can come before the word has ended: Bloop never talks over it.
+      stopWord();
       answerFeedback(right);
       setStage({ ...stage, answer: word });
       say({
@@ -201,7 +207,7 @@ export function useEarRound(): EarRound {
         contrast: picked.id,
       });
     },
-    [stage, answers, picked, say],
+    [stage, answers, picked, say, stopWord],
   );
   useMoveOnWhenRight(stage, next);
 
@@ -225,7 +231,7 @@ export function useEarRound(): EarRound {
     stop: () => {
       cancel();
       hush();
-      player.stop();
+      stopWord();
       setStage({ step: "picking" });
     },
   };

@@ -17,6 +17,8 @@ export function useClipPlayer() {
     setPlaying(true);
     clip.onended = () => setPlaying(false);
     clip.play().catch(() => {
+      // Cut off while it was still loading (an answer, or the next word) is not a clip that failed.
+      if (audio.current !== clip) return;
       setPlaying(false);
       setFailed(true);
     });
@@ -27,6 +29,7 @@ export function useClipPlayer() {
   }, []);
   const stop = useCallback(() => {
     audio.current?.pause();
+    audio.current = null;
     setPlaying(false);
   }, []);
   useEffect(() => () => audio.current?.pause(), []);

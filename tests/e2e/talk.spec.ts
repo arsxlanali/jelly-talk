@@ -363,6 +363,8 @@ test("Pip can be poked, dragged and pressed with the keyboard without any consol
 test("a member plays a whole ear round with Bloop: sixteen words, an answer each time, then the score", async ({
   page,
 }) => {
+  // Each word waits until Bloop has finished talking, so a whole round takes about as long as the default limit.
+  test.slow();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/api/plan", (route) => route.fulfill({ json: { plan: "plus" } }));
@@ -404,7 +406,10 @@ test("the ear round answers back: a miss goes red and marks the bar, three right
   await page.addInitScript(() => {
     window.Audio = class extends window.Audio {
       override play() {
-        document.documentElement.dataset.lastClip = this.src;
+        const page = document.documentElement.dataset;
+        page.lastClip = this.src;
+        page.word = "playing";
+        for (const over of ["pause", "ended"]) this.addEventListener(over, () => (page.word = "over"));
         return super.play();
       }
     };
@@ -432,6 +437,8 @@ test("the ear round answers back: a miss goes red and marks the bar, three right
     .filter({ hasNotText: new RegExp(`^${first}$`) })
     .click();
   await expect(words.locator('[data-answer="wrong"]')).toHaveCount(1);
+  // Bloop talks now, so the word he is talking about must not still be playing under him.
+  await expect(page.locator("html")).toHaveAttribute("data-word", "over", { timeout: 200 });
   await expect(words.getByRole("button", { name: `Hear “${first}”` })).toHaveAttribute(
     "data-answer",
     "right",
