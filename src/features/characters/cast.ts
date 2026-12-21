@@ -224,9 +224,10 @@ export const cast: Record<CastId, Character> = {
     mode: "Pronunciation",
     niche: "Pronunciation",
     tier: "plus",
-    pitch: "Hears the “th” you swallowed and gets you to say it again, nicely.",
-    word: "Th-th-think",
-    invite: { line: "That “th” you swallow? We’ll make it sing.", aside: "Let me out and we start." },
+    // Promises only what a model can honestly do: train the ear, and say which word it heard (bloop-sounds.md).
+    pitch: "Ship or sheep? Plays with the words people mix up, until your ear can tell.",
+    word: "Ship-sheep",
+    invite: { line: "Ship or sheep? Bet your ear can tell.", aside: "Let me out and we start." },
     look: bloopLook,
     palette: palettes.bloop,
   },
