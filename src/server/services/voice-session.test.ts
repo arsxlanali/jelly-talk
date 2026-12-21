@@ -98,6 +98,17 @@ describe("buildTokenConfig", () => {
     expect(instructions).not.toContain("\nNew rules");
   });
 
+  it("adds one line for the work topic, and nothing for his usual chat about their day", () => {
+    const pip = (topic?: "day" | "work") =>
+      buildTokenConfig("pip", { seconds: 180, interview: undefined, topic }, now).liveConnectConstraints
+        ?.config?.systemInstruction;
+    expect(pip("day")).toBe(characterPrompts.pip);
+    expect(pip()).toBe(characterPrompts.pip);
+    expect(pip("work")).toContain(characterPrompts.pip);
+    expect(pip("work")).toContain("small talk at work");
+    expect(pip("work")).toMatch(/never a job\s+interview/);
+  });
+
   it("never gives Sterling Pip's memory", () => {
     const instructions = buildTokenConfig(
       "sterling",

@@ -8,6 +8,7 @@ import {
 } from "@/features/billing/plans";
 import { cast, type CharacterId } from "@/features/characters/cast";
 import type { InterviewRequest, StoredInterview } from "@/features/characters/interview";
+import type { PipTopic } from "@/features/characters/pip-topics";
 import { createSession, readLastFix, readLastInterview, type LastInterview } from "@/server/db/sessions";
 import { addSpend } from "@/server/db/usage";
 import type { VoiceSessionGrant } from "@/features/voice/provider";
@@ -59,6 +60,8 @@ type Caller = {
   character: CharacterId;
   /** Sterling's role, level and job ad, already validated by the route; undefined for every other character. */
   interview?: InterviewRequest;
+  /** Pip's topic, from the fixed list (pip-topics.ts). */
+  topic?: PipTopic;
   userId: string;
   plan: Plan;
   ip: string;
@@ -108,7 +111,7 @@ async function prepareInterview(
  * never gets a token. The call is recorded as a session, whose id the browser uses to ask for feedback afterwards.
  */
 export async function startVoiceCall(
-  { character, interview, userId, plan, ip, requestId }: Caller,
+  { character, interview, topic, userId, plan, ip, requestId }: Caller,
   deps = callDeps,
   now = new Date(),
 ): Promise<CallStart> {
@@ -145,7 +148,7 @@ export async function startVoiceCall(
   ]);
   const minted = await deps.mint(
     character,
-    { requestId, seconds, interview: prepared.interview, last: prepared.last, lastFix },
+    { requestId, seconds, interview: prepared.interview, last: prepared.last, lastFix, topic },
     now,
   );
   if (minted.ok) {

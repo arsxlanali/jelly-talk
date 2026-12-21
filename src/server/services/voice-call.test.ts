@@ -185,6 +185,12 @@ describe("startVoiceCall", () => {
       expect(d.mint).toHaveBeenCalledWith("pip", expect.objectContaining({ lastFix: fix }), now);
     });
 
+    it("passes the learner's chosen topic to Pip's token", async () => {
+      const d = deps({ ok: true, seconds: 180, usd: 0.3 });
+      await startVoiceCall({ ...caller, topic: "work" }, d, now);
+      expect(d.mint).toHaveBeenCalledWith("pip", expect.objectContaining({ topic: "work" }), now);
+    });
+
     it("starts a first call with no memory", async () => {
       const d = deps({ ok: true, seconds: 180, usd: 0.3 });
       await startVoiceCall(caller, d, now);
