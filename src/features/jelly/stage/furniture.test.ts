@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { characterIdSchema } from "@/features/characters/cast";
 import { MAX_PROPS } from "../render/shader";
 import { Furniture } from "./furniture";
 
@@ -48,7 +49,7 @@ describe("Furniture", () => {
 
   it("fits every room in the shader's furniture slots, on a desktop and a phone", () => {
     for (const layout of [desk, { wide: false, aspect: 0.46, calm: true }]) {
-      for (const caller of ["pip", "sterling"] as const) {
+      for (const caller of characterIdSchema.options) {
         const furniture = new Furniture();
         furniture.setRoom(caller);
         const pieces = run(furniture, 1.5, layout).length;

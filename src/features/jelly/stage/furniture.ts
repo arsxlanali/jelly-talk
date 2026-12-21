@@ -45,6 +45,7 @@ const LAYOUT_ASPECT = 1.6;
 type Trim = { metal: string };
 const pipTrim: Trim = { metal: "#f2875f" };
 const sterlingTrim: Trim = { metal: "#5f5eb3" };
+const misoTrim: Trim = { metal: "#2a9d91" };
 
 /**
  * Pip's place: a jelly shelf with jars on the left, a glowing globe lamp hanging on the right, and a plant in a
@@ -192,10 +193,57 @@ const sterlingRoom: { wide: readonly Prop[]; narrow: readonly Prop[] } = {
   ],
 };
 
+/**
+ * Miso's place, between two trips: a packed suitcase on the left, the lamp and the one green plant on the right. Pale
+ * tints of teal, so Miso stays the strongest colour.
+ */
+const misoRoom: { wide: readonly Prop[]; narrow: readonly Prop[] } = {
+  wide: [
+    ...suitcase([-3.7, -1.1, -1.6], 0),
+    ...lamp([3.5, 1.4, -1.4], 1, 0.85, misoTrim),
+    ...plant([5, -1.3, -1.8], 2, 1, misoTrim),
+  ],
+  narrow: [
+    // Lower than the others' lamps: the scene's facts run across the top of a phone.
+    ...lamp([1.2, 1.7, -1.6], 1, 0.6, misoTrim),
+    ...suitcase([-1.05, -1.3, -1.6], 0, 0.45),
+  ],
+};
+
+/**
+ * An old-fashioned suitcase standing on its long side: the case, its handle, and two straps round it (their own piece,
+ * so they keep their colour). `at` is the middle of the case.
+ */
+function suitcase([x, y, z]: Vec3, piece: number, scale = 1): Prop[] {
+  const strap = { piece: piece + 4, shape: "box", colour: misoTrim.metal } as const;
+  return [
+    {
+      piece,
+      shape: "box",
+      at: [x, y, z],
+      size: [0.98 * scale, 0.6 * scale, 0.3 * scale, 0.18 * scale],
+      colour: "#8fdcd2",
+    },
+    {
+      piece: piece + 5,
+      shape: "box",
+      at: [x, y + 0.68 * scale, z],
+      size: [0.26 * scale, 0.11 * scale, 0.09 * scale, 0.08 * scale],
+      colour: misoTrim.metal,
+    },
+    ...[-0.52, 0.52].map((dx): Prop => ({
+      ...strap,
+      at: [x + dx * scale, y, z],
+      size: [0.09 * scale, 0.63 * scale, 0.34 * scale, 0.08 * scale],
+    })),
+  ];
+}
+
 /** Everyone who has the stage to themselves in a call has a room; Bloop's round plays on a bare one. */
 const rooms: Partial<Record<CastId, { wide: readonly Prop[]; narrow: readonly Prop[] }>> = {
   pip: pipRoom,
   sterling: sterlingRoom,
+  miso: misoRoom,
 };
 
 /** Pops in with a jelly overshoot, and out again before another room comes in. */
