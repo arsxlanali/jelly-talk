@@ -771,3 +771,15 @@ nextjs` and redeploying fixed it.
   two words swapped. Only an answer both runs agree on counts; anything else is "not sure", which is not a pass.
 - **Recorded in a shuffled order**, so the speaker never reads "ship, sheep" side by side and exaggerates the
   difference.
+
+## The Ear round's word clips
+
+- **192 clips** (four contrasts × six pairs × two words × four voices) from `gemini-3.8-flash-tts`, made once by
+  `scripts/generate-word-clips.mjs` and committed: the app never generates speech while someone plays.
+- **Every clip is checked by Bloop's own judge** before it is kept, and made again if Gemini doesn't hear the intended
+  word. A clip the judge can't tell apart would teach the learner's ear nothing. The judge moved to
+  `scripts/which-word.mjs` now that the sound test and the generator both use it.
+- **Four voices, none from the cast,** because hearing a sound from several speakers is what trains the ear; a word
+  should never sound like Pip, Sterling or Miso. A fluent listener still checks them all on a generated review page.
+- **Silence trimmed** with ffmpeg, so a tap plays the word at once (0.5 s of word from 1.8 s of padded audio in the
+  offline check).
