@@ -109,9 +109,9 @@ function lamp([x, y, z]: Vec3, piece: number, scale = 1, trim = pipTrim): Prop[]
 
 /**
  * A potted plant: a round pot and a bush of leaves on top, as two pieces so the leaves stay green and the pot
- * peach. `at` is the middle of the pot.
+ * peach. `at` is the middle of the pot. `leafCount` trims the bush when a room is short of furniture slots.
  */
-function plant([x, y, z]: Vec3, piece: number, scale = 1, trim = pipTrim): Prop[] {
+function plant([x, y, z]: Vec3, piece: number, scale = 1, trim = pipTrim, leafCount = 4): Prop[] {
   const leaf = { piece: piece + 1, blend: 0.07 * scale, colour: "#9fd36b", motion: "bob" } as const;
   const leaves: [number, number, number][] = [
     [-0.3, 0.55, 0.26],
@@ -127,7 +127,7 @@ function plant([x, y, z]: Vec3, piece: number, scale = 1, trim = pipTrim): Prop[
       size: [0.36 * scale, 0.3 * scale, 0.36 * scale, 0.14 * scale],
       colour: trim.metal,
     },
-    ...leaves.map(([dx, dy, radius]): Prop => ({
+    ...leaves.slice(0, leafCount).map(([dx, dy, radius]): Prop => ({
       ...leaf,
       shape: "sphere",
       at: [x + dx * scale, y + dy * scale, z],
@@ -184,7 +184,9 @@ const sterlingRoom: { wide: readonly Prop[]; narrow: readonly Prop[] } = {
     },
     // Off-centre, so the room still works when he steps aside for his setup (the panel covers the left side).
     ...lamp([-1.2, 1.9, -1.4], 1, 0.85, sterlingTrim),
-    ...plant([5, -1.3, -1.8], 2, 1, sterlingTrim),
+    // Three leaves: his table takes five shapes, and a room has 12 slots (MAX_PROPS). The renderer used to drop the
+    // fourth leaf silently; now the room asks for what it can show.
+    ...plant([5, -1.3, -1.8], 2, 1, sterlingTrim, 3),
   ],
   narrow: [
     ...lamp([1.15, 2.05, -1.6], 1, 0.7, sterlingTrim),

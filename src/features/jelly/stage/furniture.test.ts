@@ -47,11 +47,14 @@ describe("Furniture", () => {
   });
 
   it("fits every room in the shader's furniture slots, on a desktop and a phone", () => {
-    for (const layout of [desk, { wide: false, aspect: 0.46, calm: true }]) {
-      const furniture = new Furniture();
-      furniture.setRoom("pip");
-      expect(run(furniture, 1.5, layout).length).toBeLessThanOrEqual(MAX_PROPS);
-    }
+    for (const room of ["pip", "sterling"] as const)
+      for (const layout of [desk, { wide: false, aspect: 0.46, calm: true }]) {
+        const furniture = new Furniture();
+        furniture.setRoom(room);
+        const props = run(furniture, 1.5, layout);
+        expect(props.length).toBeGreaterThan(0);
+        expect(props.length).toBeLessThanOrEqual(MAX_PROPS);
+      }
   });
 
   it("has no room for a friend who cannot be called yet", () => {
