@@ -146,6 +146,15 @@ line, at most two sentences, with no stage directions.`,
   return run.data.line;
 }
 
+const speakers = { user: "You", character: "Miso", app: "[app]" };
+
+/** Keeps a line, and shows it as it happens: a scene takes minutes, and silence looks like a hang. */
+function say(log, line) {
+  log.push(line);
+  const text = line.text.length > 100 ? `${line.text.slice(0, 100)}…` : line.text;
+  console.log(`    ${clock(line.at)}  ${speakers[line.speaker]}: ${text}`);
+}
+
 /** One five-minute scene, timed the way a real call runs, with the app's wrap-up note at 25 seconds left. */
 async function runCall(scene, style) {
   const live = openScene(scene);
@@ -156,17 +165,17 @@ async function runCall(scene, style) {
   let wrapped = false;
   while (at < CALL_SECONDS && log.length < MAX_TURNS) {
     const turn = await live.nextTurn();
-    log.push({ speaker: "character", text: turn.text, at });
+    say(log, { speaker: "character", text: turn.text, at });
     at += turn.seconds + GAP_SECONDS;
     if (wrapped) break;
     if (CALL_SECONDS - at <= WRAP_UP_AT_SECONDS) {
       wrapped = true;
       live.say(WRAP_UP_NOTE);
-      log.push({ speaker: "app", text: WRAP_UP_NOTE, at });
+      say(log, { speaker: "app", text: WRAP_UP_NOTE, at });
       continue;
     }
     const line = await learnerLine(scene, style, log);
-    log.push({ speaker: "user", text: line, at });
+    say(log, { speaker: "user", text: line, at });
     at += words(line) / WORDS_PER_SECOND + GAP_SECONDS;
     live.say(line);
   }
@@ -206,10 +215,7 @@ const sceneEnd = (log) =>
     ?.at;
 
 function callReport(name, { log, seconds }, judge) {
-  const lines = log.map(
-    (line) =>
-      `${clock(line.at)}  ${{ user: "You", character: "Miso", app: "[app]" }[line.speaker]}: ${line.text}`,
-  );
+  const lines = log.map((line) => `${clock(line.at)}  ${speakers[line.speaker]}: ${line.text}`);
   return `# ${name}\n\nLength ${clock(seconds)}. Judge: ${JSON.stringify(judge)}\n\n${lines.join("\n")}\n`;
 }
 
@@ -218,6 +224,7 @@ async function trialCalls(out) {
   for (const scene of travelSceneSchema.options) {
     for (const style of Object.keys(learnerStyles)) {
       const name = `${scene}-${style}`;
+      console.log(`\n${name}`);
       try {
         const call = await runCall(scene, style);
         const judge = await judgeCall(scene, call.log);
