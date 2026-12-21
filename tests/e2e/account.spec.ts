@@ -67,9 +67,10 @@ test("account checking has loading and retry states without showing a false sign
   await expect(page.getByRole("status", { name: "Checking account" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toHaveCount(0);
   release?.();
-  await page.getByRole("button", { name: "Couldn’t check account. Try again" }).waitFor();
+  const retry = page.getByRole("button", { name: "Try again", exact: true });
+  await expect(retry).toHaveAccessibleDescription("Account didn’t load.");
   fail = false;
-  await page.getByRole("button", { name: "Couldn’t check account. Try again" }).click();
+  await retry.click();
   await expect(page.getByLabel("Account for Sana")).toBeVisible();
 });
 

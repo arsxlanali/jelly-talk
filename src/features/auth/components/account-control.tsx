@@ -100,14 +100,22 @@ export function AccountControl() {
     );
   if (status.kind === "error")
     return (
-      <button
-        type="button"
-        className={buttonClass({ kind: "quiet", size: "sm" })}
-        onClick={reload}
-        aria-label="Couldn’t check account. Try again"
-      >
-        Retry account
-      </button>
+      <span className="flex items-center gap-1 sm:pl-3">
+        <span
+          id="account-unavailable"
+          className="sr-only text-sm whitespace-nowrap text-world-muted sm:not-sr-only"
+        >
+          Account didn’t load.
+        </span>
+        <button
+          type="button"
+          className={buttonClass({ kind: "quiet", size: "sm" })}
+          onClick={reload}
+          aria-describedby="account-unavailable"
+        >
+          Try again
+        </button>
+      </span>
     );
   if (status.account.status === "guest") return <LoginControl />;
   return (
