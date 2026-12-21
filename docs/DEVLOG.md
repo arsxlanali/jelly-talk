@@ -963,3 +963,23 @@ nextjs` and redeploying fixed it.
 - **Two icon links compete.** Next's `app/icon.png` added its own, so the icon moved to `public/favicon.ico`: what a browser
   asks for when a page names none.
 - **Checked in Chrome itself:** its debugging port says which icon each tab shows, and it was right at every step.
+
+## One tab per friend on Your practice (slice)
+
+- **Asked for:** the report page had a filter (All, Everyday, Interviews), no movement and one peach world. Now each
+  friend has a tab, Pip's open first, and a switch changes the wall colour, slides the reports and morphs the friend,
+  like scrolling the landing. The engineer chose the live jelly over a still drawing beside the reports.
+- **How it slides:** React 19.3's `<ViewTransition>` keyed on the tab, with the direction as a transition type
+  (`addTransitionType`), as Next's own view-transitions guide shows. No library. During a tab switch the page root
+  takes no part (`:root:active-view-transition-type(...)`), so the jelly and the wall's fade keep running live under
+  the sliding reports instead of freezing in a snapshot. Browsers without the API just switch.
+- **Caught in the browser:** two quick arrow presses landed on Bloop, not Miso. The tab only moved when the slide
+  rendered, so the second press still counted from Sterling. The tab, wall and friend now change at once and only the
+  reports follow in the transition.
+- **Caught on a phone:** four chips wrapped, Miso alone on a second row. Now four equal tabs in one row (54 px), the
+  dot and padlock over the name.
+- **No loading flash mid-slide:** Pip's and Sterling's reports load together when the page opens, so a switch shows
+  calls straight away. The address keeps the tab (`history.replaceState`, no server trip), and a result's links open
+  its friend's tab.
+- **Not run here:** Playwright (the sandbox again). Every new e2e step was walked by hand against the built app at
+  375 and 1280, reduced motion on and off, free and Plus.

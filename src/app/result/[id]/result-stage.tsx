@@ -65,7 +65,7 @@ function ResultBody({ state, caller, onReload, onWriteAgain }: BodyProps) {
     return (
       <ResultMessage title="This call isn’t here" action={<TalkAgain caller={caller} />}>
         <p>Sign in to the account that made this call, or open it in the original browser.</p>
-        <Link href="/practice" className={buttonClass({ kind: "soft" })}>
+        <Link href={`/practice?with=${caller}`} className={buttonClass({ kind: "soft" })}>
           Open saved practice
         </Link>
       </ResultMessage>
@@ -106,7 +106,7 @@ function Outcome({ result, caller, onWriteAgain }: OutcomeProps) {
             practice={
               <div className="flex flex-col items-start gap-4 *:first:self-stretch">
                 <PhrasePractice fixes={result.feedback.fixes} />
-                <Link href="/practice" className={buttonClass({ kind: "pale" })}>
+                <Link href={`/practice?with=${caller}`} className={buttonClass({ kind: "pale" })}>
                   Save and revisit your practice
                 </Link>
               </div>
