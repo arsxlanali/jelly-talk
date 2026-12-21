@@ -1,14 +1,17 @@
 import { Suspense } from "react";
+import { castIdSchema } from "@/features/characters/cast";
 import { ResultSkeleton } from "@/features/feedback/components/result-panels";
 import { ResultStage } from "./result-stage";
 
-async function Result({ params }: Pick<PageProps<"/result/[id]">, "params">) {
-  const { id } = await params;
-  return <ResultStage id={id} />;
+async function Result({ params, searchParams }: PageProps<"/result/[id]">) {
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  // Only paints the first frame in the caller's world; the stored call decides once it has loaded.
+  const hint = castIdSchema.safeParse(query.with);
+  return <ResultStage id={id} hint={hint.success ? hint.data : "pip"} />;
 }
 
 /** A call's result. Private to whoever made the call, so nothing here is prerendered: the browser loads it. */
-export default function ResultPage({ params }: PageProps<"/result/[id]">) {
+export default function ResultPage({ params, searchParams }: PageProps<"/result/[id]">) {
   return (
     <Suspense
       fallback={
@@ -22,7 +25,7 @@ export default function ResultPage({ params }: PageProps<"/result/[id]">) {
         </main>
       }
     >
-      <Result params={params} />
+      <Result params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

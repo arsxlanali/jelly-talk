@@ -475,3 +475,32 @@ nextjs` and redeploying fixed it.
   `[data-world]` rules. The derived shades matched the old hand-picked ones closely enough that screens looked the same.
 - **Bloop's wall:** on pink, the jelly reflected the wall and his lime body read as olive. Four walls rendered side
   by side; sky blue keeps him bright and is the only blue world. A one-value change.
+
+## 2026-12-21: Sterling interviews you (slice D2)
+
+- **Should Sterling exist at all?** Researched before building: Duolingo's roleplays are everyday scenes, while
+  small apps sell interview practice to the same learners, and career anxiety is a top reason they pay. The engineer
+  chose the bigger version: Sterling interviews you for your own job and level.
+- **Questions in the prompt, not a second model call.** Sterling gets a five-step interview plan for the role inside
+  his locked instructions. A separate call to write the questions first would add ~2 s and a cost for little gain.
+  He announces each main question ("Question two."), so the call screen shows "Question 2 of 5" without guessing
+  from follow-ups.
+- **The role is typed text that ends up in a prompt.** It is flattened to one plain line of at most 60 characters,
+  quoted as data, stored with the call when the token is minted, and read back by the feedback from the database.
+  The browser's copy at the end is never trusted.
+- **The setup moved three times.** A form on the select hid Sterling. A sheet over the page was rejected: the
+  engineer wanted it on the stage. Now "Start interview" springs Sterling aside and the two questions slide in one at
+  a time; the chosen row fills with ink a beat before the next step. The empty wall got Sterling's own room.
+- **Colours:** the engineer felt the characters looked wrong on their walls. A parallel agent rendered four options.
+  The real cause was translucency: Sterling (density 1.1) showed his wall through him. Walls are now each
+  character's own hue, and bodies are denser.
+- **Small catches:** making Sterling callable would have sent free visitors to his call screen (now gated by tier
+  before the call). The clip script broke on the `@/` alias once prompts imported a value (a Node resolve hook fixed
+  it). A nested `<form>` inside the setup was found in the console during screenshots.
+- **Sterling needed the job, not just its title.** The engineer asked for the company or job ad and memory. Chosen:
+  an optional pasted job ad plus light memory; résumé upload is listed as next. The ad is never put into the Live
+  prompt as it is: Live bills the whole context again on every turn, and the ad is untrusted text. A flash call turns
+  it into a brief of at most 5 requirements, inside the same spend guard. If that call fails, the interview starts
+  without the brief instead of failing. Memory is one lookup of the last finished Sterling call (role, fixes, tip),
+  backed by a new `(user_id, character_id, started_at)` index. The feedback also aims "next time" at the ad's
+  requirements.

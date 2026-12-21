@@ -56,7 +56,7 @@ describe("Furniture", () => {
 
   it("has no room for a friend who cannot be called yet", () => {
     const furniture = new Furniture();
-    furniture.setRoom("sterling");
+    furniture.setRoom("bloop");
     expect(run(furniture, 1)).toEqual([]);
   });
 });

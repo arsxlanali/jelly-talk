@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { z } from "zod";
 import type { CharacterId } from "@/features/characters/cast";
+import type { InterviewRequest } from "@/features/characters/interview";
 import { logger } from "@/lib/logger";
 import { startMicCapture, type MicCapture } from "../audio/capture";
 import { PcmPlayer } from "../audio/player";
@@ -152,12 +153,15 @@ const refusalSchema = z.object({
   error: z.enum(["voice_disabled", "cap_reached", "ip_limited", "spend_ceiling", "not_entitled"]),
 });
 
-async function requestGrant(character: CharacterId): Promise<VoiceSessionGrant | CallFailure> {
+async function requestGrant(
+  character: CharacterId,
+  interview: InterviewRequest | undefined,
+): Promise<VoiceSessionGrant | CallFailure> {
   try {
     const response = await fetch("/api/voice/session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ character }),
+      body: JSON.stringify({ character, interview }),
     });
     const body: unknown = await response.json();
     if (!response.ok) {
@@ -174,7 +178,7 @@ async function requestGrant(character: CharacterId): Promise<VoiceSessionGrant |
 /** Mic first, so a blocked mic never spends a token; then the token; then the provider session. */
 async function openCall(
   call: Call,
-  request: { character: CharacterId; provider: VoiceProvider },
+  request: { character: CharacterId; interview: InterviewRequest | undefined; provider: VoiceProvider },
   onEvent: (event: VoiceEvent) => void,
 ): Promise<VoiceSessionGrant | CallFailure> {
   try {
@@ -188,7 +192,7 @@ async function openCall(
   } catch (error) {
     return micFailure(error);
   }
-  const grant = await requestGrant(request.character);
+  const grant = await requestGrant(request.character, request.interview);
   if (typeof grant === "string") return grant;
   try {
     call.connection = await request.provider.connect(grant, onEvent);
@@ -229,6 +233,8 @@ export function useLiveCall(character: CharacterId, provider: VoiceProvider = ge
   /** The call's id on our server, once it has one: its transcript goes there when it ends (the result screen). */
   const [sessionId, setSessionId] = useState<string>();
   const callRef = useRef<Call>(undefined);
+  /** Sterling's last interview setup: calling again repeats the same interview. */
+  const interviewRef = useRef<InterviewRequest>(undefined);
 
   const finish = useCallback((call: Call, outcome: Outcome) => {
     // Late events from an older call (its socket closing after End) must not end the current one.
@@ -267,23 +273,29 @@ export function useLiveCall(character: CharacterId, provider: VoiceProvider = ge
 
   const { clock, setClock, startTimer } = useCallTimer(finish);
 
-  const start = useCallback(async () => {
-    if (callRef.current) return;
-    const call = createCall();
-    callRef.current = call;
-    setStatus("starting");
-    setFailure(undefined);
-    setLines([]);
-    setClock(undefined);
-    setSessionId(undefined);
-    const opened = await openCall(call, { character, provider }, (event) => handleEvent(call, event));
-    if (typeof opened === "string") return finish(call, opened);
-    // The user may have pressed End while we were connecting.
-    if (callRef.current !== call) return teardown(call);
-    setSessionId(opened.sessionId);
-    startTimer(call, opened.maxSeconds);
-    setStatus("live");
-  }, [character, provider, finish, handleEvent, startTimer, setClock]);
+  const start = useCallback(
+    async (interview: InterviewRequest | undefined = interviewRef.current) => {
+      if (callRef.current) return;
+      interviewRef.current = interview;
+      const call = createCall();
+      callRef.current = call;
+      setStatus("starting");
+      setFailure(undefined);
+      setLines([]);
+      setClock(undefined);
+      setSessionId(undefined);
+      const opened = await openCall(call, { character, interview, provider }, (event) =>
+        handleEvent(call, event),
+      );
+      if (typeof opened === "string") return finish(call, opened);
+      // The user may have pressed End while we were connecting.
+      if (callRef.current !== call) return teardown(call);
+      setSessionId(opened.sessionId);
+      startTimer(call, opened.maxSeconds);
+      setStatus("live");
+    },
+    [character, provider, finish, handleEvent, startTimer, setClock],
+  );
 
   const end = useCallback(() => {
     if (callRef.current) finish(callRef.current, "ended");

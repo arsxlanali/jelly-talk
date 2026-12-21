@@ -8,7 +8,7 @@ import type { TranscriptLine } from "../call-log";
 import type { CallFailure } from "../hooks/use-live-call";
 
 /** Plain words for failures: no jokes when something is broken (DESIGN.md voice rules). */
-const failureCopy: Record<CallFailure, string> = {
+export const failureCopy: Record<CallFailure, string> = {
   mic_denied: "Your microphone is blocked. Allow it for this site in your browser settings, then try again.",
   mic_unavailable: "No microphone found. Connect one, or try another browser.",
   mic_insecure: "Voice needs a secure connection. Open this page from its https:// address and try again.",

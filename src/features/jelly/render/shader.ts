@@ -615,9 +615,10 @@ vec3 shadeJelly(int i, vec3 p, vec3 rd, float pixel, bool drop) {
   // Thin parts (ears, feet, edges) would let almost all light through and go pale; real jelly keeps its colour
   // there, so every path counts as at least a little thick.
   vec3 transmitted = behind(exitPoint, outward) * exp(-absorption * max(inside.x, 0.4 * size));
-  // A little milkiness: light scattered inside, lit from above, so the body keeps its colour from every angle.
+  // Milkiness: light scattered inside, lit from above, so the body keeps its colour from every angle. Enough of it
+  // (with the cast's densities) that a body reads as solid jelly, not as a tinted window onto its own wall.
   float lit = clamp(dot(n, normalize(vec3(-0.4, 0.9, 0.5))) * 0.5 + 0.5, 0.0, 1.0);
-  vec3 jelly = mix(transmitted, base * (0.55 + 0.6 * lit), 0.12);
+  vec3 jelly = mix(transmitted, base * (0.55 + 0.6 * lit), 0.3);
   vec3 q = toBody(i, p);
   // Light gathers in the bottom of a jelly and glows there, brighter and more saturated than the top.
   float pool = 1.0 - smoothstep(0.0, 0.6, q.y - B(i, 4).w);

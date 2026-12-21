@@ -7,12 +7,15 @@ import {
   PLUS_SECONDS_PER_DAY,
 } from "@/features/billing/plans";
 import { cast, type CharacterId } from "@/features/characters/cast";
+import type { InterviewRequest, StoredInterview } from "@/features/characters/interview";
+import { createSession, readLastInterview, type LastInterview } from "@/server/db/sessions";
+import { addSpend } from "@/server/db/usage";
 import type { VoiceSessionGrant } from "@/features/voice/provider";
 import { guardEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
-import { createSession } from "@/server/db/sessions";
 import { releaseVoiceCall, reserveVoiceCall, type Refusal } from "@/server/db/usage";
 import type { Plan } from "./entitlements";
+import { briefJobAd } from "./job-brief";
 import { mintVoiceToken } from "./voice-session";
 
 /**
@@ -52,14 +55,50 @@ export function hashIp(ip: string, salt: string, now: Date): string {
 export type CallStart =
   { ok: true; grant: VoiceSessionGrant } | { ok: false; reason: Refusal | "unavailable" | "not_entitled" };
 
-type Caller = { character: CharacterId; userId: string; plan: Plan; ip: string; requestId: string };
+type Caller = {
+  character: CharacterId;
+  /** Sterling's role, level and job ad, already validated by the route; undefined for every other character. */
+  interview?: InterviewRequest;
+  userId: string;
+  plan: Plan;
+  ip: string;
+  requestId: string;
+};
 
 export const callDeps = {
   reserve: reserveVoiceCall,
   release: releaseVoiceCall,
   mint: mintVoiceToken,
   record: createSession,
+  brief: briefJobAd,
+  lastInterview: readLastInterview,
+  addSpend,
 };
+
+/**
+ * Sterling's interview, ready for his instructions: the job ad (if pasted) boiled down to a brief, and his notes from
+ * the learner's last interview. Both are extras, so either failing still lets the interview start; the brief's cost
+ * is logged and counted towards today's spend.
+ */
+async function prepareInterview(
+  request: InterviewRequest | undefined,
+  context: { userId: string; requestId: string },
+  deps: typeof callDeps,
+): Promise<{ interview: StoredInterview | undefined; last: LastInterview | undefined }> {
+  if (!request) return { interview: undefined, last: undefined };
+  const { jobAd, ...setup } = request;
+  const [brief, last] = await Promise.all([
+    jobAd ? deps.brief(jobAd, setup.role) : undefined,
+    deps.lastInterview(context.userId),
+  ]);
+  if (brief && brief.costUsd > 0) await deps.addSpend(brief.costUsd);
+  if (brief?.ok) {
+    logger.info("job_brief_written", { requestId: context.requestId, ms: brief.ms, costUsd: brief.costUsd });
+  } else if (brief) {
+    logger.error("job_brief_failed", { requestId: context.requestId, ms: brief.ms, cause: brief.cause });
+  }
+  return { interview: brief?.ok ? { ...setup, brief: brief.data } : setup, last };
+}
 
 /**
  * Starts a voice call only if the visitor has time left today, their IP has starts left, and today's AI spend stays
@@ -68,7 +107,7 @@ export const callDeps = {
  * never gets a token. The call is recorded as a session, whose id the browser uses to ask for feedback afterwards.
  */
 export async function startVoiceCall(
-  { character, userId, plan, ip, requestId }: Caller,
+  { character, interview, userId, plan, ip, requestId }: Caller,
   deps = callDeps,
   now = new Date(),
 ): Promise<CallStart> {
@@ -98,12 +137,18 @@ export async function startVoiceCall(
 
   const { seconds, usd } = reservation;
   logger.info("voice_call_reserved", { requestId, character, seconds, reservedUsd: usd });
-  const minted = await deps.mint(character, { requestId, seconds }, now);
+  const prepared = await prepareInterview(interview, { userId, requestId }, deps);
+  const minted = await deps.mint(
+    character,
+    { requestId, seconds, interview: prepared.interview, last: prepared.last },
+    now,
+  );
   if (minted.ok) {
     const { ok: _ok, ...token } = minted;
     const recorded = await deps.record({
       userId,
       characterId: character,
+      interview: prepared.interview,
       seconds,
       expiresAt: token.expiresAt,
     });

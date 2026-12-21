@@ -47,4 +47,4 @@ The project is set up for Claude Code: [CLAUDE.md](CLAUDE.md) (working manual), 
 
 ## What's next (beyond v1)
 
-Phoneme-level pronunciation scores, playable Bloop (pronunciation) and Miso (travel), a mobile app, more languages, live payments.
+Résumé upload for Sterling (the job ad is in; the résumé needs file parsing and PII care), phoneme-level pronunciation scores, playable Bloop (pronunciation) and Miso (travel), a mobile app, more languages, live payments.

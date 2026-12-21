@@ -7,7 +7,7 @@ import {
   TRIAL_DAYS,
   yearlyPerMonth,
 } from "@/features/billing/plans";
-import { cast, lockedCast, type CastId } from "@/features/characters/cast";
+import { cast, castIds, lockedCast, type CastId } from "@/features/characters/cast";
 import { buttonClass } from "@/components/ui/button";
 import { LandingStory, RollCall } from "./landing-story";
 
@@ -61,6 +61,11 @@ function Scene({ id, world, side, hold = "chapter", children }: SceneProps) {
       >
         <div className={`pointer-events-auto flex flex-col gap-4 ${holdText[side]}`}>{children}</div>
       </div>
+      {hold === "roll-call" &&
+        castIds.map((id, i) => (
+          // The middle of friend i's screen of scrolling (rollCallAt in landing-story.tsx splits it evenly).
+          <span key={id} aria-hidden className="roll-stop" style={{ top: `${(i + 0.5) * 100}svh` }} />
+        ))}
     </section>
   );
 }

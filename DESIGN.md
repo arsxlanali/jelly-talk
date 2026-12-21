@@ -34,10 +34,10 @@ cards); utilities read it (`bg-world-tint`, `text-world-ink`).
 
 | Character | `body` (the jelly) | `wall` (full-screen background) |
 | --------- | ------------------ | ------------------------------- |
-| Pip       | `#FF9A70`          | `#FFD36B`                       |
-| Sterling  | `#7473C8`          | `#C7C4F5`                       |
-| Bloop     | `#B8E05A`          | `#BFE2F6`                       |
-| Miso      | `#3CC2B4`          | `#F6C9A0`                       |
+| Pip       | `#FF9A70`          | `#FFD8C6`                       |
+| Sterling  | `#7473C8`          | `#C4C6EB`                       |
+| Bloop     | `#B8E05A`          | `#E2F4C3`                       |
+| Miso      | `#3CC2B4`          | `#BCE7E0`                       |
 
 `src/features/characters/palette.ts` derives everything else by mixing in OKLab (`src/lib/colour.ts`), and the root
 layout writes the result as one `[data-world]` rule per character:
@@ -54,8 +54,11 @@ layout writes the result as one `[data-world]` rule per character:
 
 Contrast is enforced while deriving and checked again by `palette.test.ts` (every AA text pair, 3:1 for rims).
 **Retuning a character means editing its two values.** Walls must stay light: page text sits directly on them, and
-a wall too dark for dark ink fails the test. Pick a wall that contrasts with the body's hue; the jelly reflects its
-wall, so a clashing wall muddies the body (Bloop on pink turned olive). The page takes the wall of the chapter in view.
+a wall too dark for dark ink fails the test. Each wall is the character's own hue, tone on tone: the body mixed about
+60% towards white in OKLab. Contrasting walls were tried first (Pip on yellow, Bloop on sky blue, Sterling on a
+cooler lilac); the jelly shows its wall through it, and a wall of another hue muddied the body (Bloop on pink turned
+olive). The bodies are dense enough (`density` per character in `cast.ts`, milkiness in the shader) that they read
+as solid jelly in front of their own colour. The page takes the wall of the chapter in view.
 
 Shared, not per character: `success #1A7A50` (corrected sentences), `danger #C2412D` (errors, text and icons only),
 `focus #2F6FEB` (2 px ring, 2 px offset).
@@ -83,6 +86,10 @@ Shared, not per character: `success #1A7A50` (corrected sentences), `danger #C24
 - Radius: `sm 8px` (inputs, chips) · `md 16px` (buttons, sheets) · `full` (avatars, the mic button). Characters have their own organic shapes.
 - Elevation: two levels only, for sheets and dialogs (the jelly material has its own depth). `raised` = `0 1px 2px rgb(29 28 51 / .06), 0 4px 12px rgb(29 28 51 / .06)` for
   sheets; `overlay` = `0 12px 40px rgb(29 28 51 / .18)` for dialogs. No other shadows.
+- **Stage setup** (`slide-in-left` in `globals.css`): a short task that belongs to one character happens on its stage,
+  not over it. The character springs aside to the right (a beat), and a `card` jelly panel slides in from the left
+  over `slow` with `emphasised` easing (a fade with reduced motion). One question per step; picking the last answer
+  starts the call, and the character springs back to the centre. Sterling's interview setup is the first use.
 - Icons: one outline set (Lucide), 1.5 px stroke, 20/24 px; decorative icons `aria-hidden`.
 - **The jelly material** (`.jelly` in `globals.css`): a top-to-bottom fill (`fill-light` → `fill` → `fill-deep`), a
   2 px `rim`, a white highlight streak with a dot near the top, an inner shade at the bottom and a soft drop in the
@@ -164,13 +171,15 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   cast (joined by goo while they move) and melts them back; the new wall colour floods in from behind it in a
   wobbling ring, and a pale word the width of the screen sits behind the cast, bent by the jelly in front of it.
   Loose drops orbit the lead. Text sits on the side opposite the character on wide screens and below it on a phone.
-  **Chapters hold still**: each one pins (`chapter`, about two screens; `chapter-long`, about four, for the cast) so
-  the jelly can act before the next beat. On desktop the page snaps to chapters (`proximity`); on a phone it does
-  not, because snapping pulled the Talk button away mid-swipe. **Text pushes the jelly**: headings and cards are
+  **Chapters hold still**: each one pins (`chapter`, about two screens; `chapter-long`, one screen per friend plus
+  one, for the cast) so the jelly can act before the next beat. On desktop the page snaps to chapters (`proximity`);
+  on a phone it does not, because snapping pulled the Talk button away mid-swipe. The roll call has a stop per friend
+  at every width (`roll-stop`, `scroll-snap-stop: always`), so a fast flick can't fly past one. **Text pushes the jelly**: headings and cards are
   obstacles (`data-jelly-obstacle`). A character they touch is shoved aside on a spring (capped below its radius),
   squashed along the push, looks at the text and wobbles back when it leaves. The card gives a little where it is
   pressed, and the giant word fades behind text. **The roll call is a character select**: scrolling the cast chapter
-  walks through the friends, and a tap on a body or on a name in the card picks one. The cast stands on a ring seen
+  walks through the friends, and a tap on a body or the arrows of the name plate under the podium picks one. No card:
+  the picked friend pitches itself in a speech bubble over its head. The cast stands on a ring seen
   from a little above, each friend on its own podium: a pale top with a bright rim, a shaded side, and a soft shadow
   under the character. The pick is at the front, big, on a raised podium with a glowing lip, in a soft beam of light
   from above, with the drops orbiting it; the wall floods to its colour behind its word. Round the ring the others get

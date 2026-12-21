@@ -4,18 +4,18 @@ import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
 import { HomePill } from "@/components/ui/home-pill";
 import { TRIAL_DAYS } from "@/features/billing/plans";
-import { cast, castIdSchema } from "@/features/characters/cast";
+import { cast, castIdSchema, type CastId } from "@/features/characters/cast";
 import type { Mood } from "@/features/jelly/brain/expressions";
 import { JellyStage, LockGlyph } from "@/features/jelly/components/jelly-stage";
 import type { Beat } from "@/features/jelly/stage/director";
 import { ResultMessage, ResultReady, ResultSkeleton } from "@/features/feedback/components/result-panels";
 import { useCallResult, type ResultState } from "@/features/feedback/hooks/use-call-result";
 
-/** Pip beside the result: opposite the text on wide screens, above it on a phone. Its mood follows the result. */
-const resultBeat = (mood: Mood): Beat => ({
-  id: `result-${mood}`,
-  cast: ["pip"],
-  world: "pip",
+/** The caller beside the result: opposite the text on wide screens, above it on a phone. Its mood follows the result. */
+const resultBeat = (mood: Mood, caller: CastId): Beat => ({
+  id: `result-${caller}-${mood}`,
+  cast: [caller],
+  world: caller,
   word: "",
   wide: { x: 0.5, y: 0.02, size: 0.44 },
   narrow: { x: 0, y: 0.56, size: 0.22 },
@@ -34,13 +34,13 @@ function moodOf(state: ResultState): Mood {
   return moods[state.result.status] ?? "neutral";
 }
 
-const talkAgain = (
-  <Link href="/talk/pip" className={buttonClass({ size: "lg" })}>
-    Talk to Pip again
+const TalkAgain = ({ caller }: { caller: CastId }) => (
+  <Link href={`/talk/${caller}`} className={buttonClass({ size: "lg" })}>
+    Talk to {cast[caller].name} again
   </Link>
 );
 
-/** The paywall's first door: the full report is part of Plus. Points at the prices until checkout lands. */
+/** The paywall's first door: the full report is part of Plus. Only a free visitor sees it, after a call with Pip. */
 const unlock = (
   <div className="flex flex-col items-start gap-2">
     <Link href="/plus?from=result" data-world="pip" className={buttonClass({ size: "lg" })}>
@@ -51,20 +51,14 @@ const unlock = (
   </div>
 );
 
-function ResultBody({
-  state,
-  onReload,
-  onWriteAgain,
-}: {
-  state: ResultState;
-  onReload: () => void;
-  onWriteAgain: () => void;
-}) {
+type BodyProps = { state: ResultState; caller: CastId; onReload: () => void; onWriteAgain: () => void };
+
+function ResultBody({ state, caller, onReload, onWriteAgain }: BodyProps) {
   if (state.kind === "loading") return <ResultSkeleton status="Opening your fixes…" />;
   if (state.kind === "not_found")
     return (
-      <ResultMessage title="This call isn’t here" action={talkAgain}>
-        <p>A result opens only in the browser that made the call. Talk to Pip to get your own.</p>
+      <ResultMessage title="This call isn’t here" action={<TalkAgain caller={caller} />}>
+        <p>A result opens only in the browser that made the call. Make a call to get your own.</p>
       </ResultMessage>
     );
   if (state.kind === "error")
@@ -80,21 +74,27 @@ function ResultBody({
         <p>Check your connection, then try again. Your call is saved.</p>
       </ResultMessage>
     );
-  return <Outcome result={state.result} onWriteAgain={onWriteAgain} />;
+  return <Outcome result={state.result} caller={caller} onWriteAgain={onWriteAgain} />;
 }
 
-function Outcome({
-  result,
-  onWriteAgain,
-}: {
+type OutcomeProps = {
   result: Extract<ResultState, { kind: "result" }>["result"];
+  caller: CastId;
   onWriteAgain: () => void;
-}) {
-  const character = castIdSchema.safeParse(result.characterId);
-  const name = character.success ? cast[character.data].name : "Pip";
+};
+
+function Outcome({ result, caller, onWriteAgain }: OutcomeProps) {
+  const { name } = cast[caller];
+  const talkAgain = <TalkAgain caller={caller} />;
   switch (result.status) {
     case "ready":
-      return <ResultReady name={name} feedback={result.feedback} unlock={unlock} />;
+      return (
+        <>
+          <ResultReady name={name} feedback={result.feedback} unlock={unlock} />
+          {/* With the full report there is nothing to unlock: the next step is another call. */}
+          {result.feedback.report && <div className="mt-8">{talkAgain}</div>}
+        </>
+      );
     case "writing":
       return <ResultSkeleton status={`${name} is writing your 3 fixes…`} />;
     case "too_short":
@@ -102,7 +102,9 @@ function Outcome({
         <ResultMessage title={`${name} needs a bit more to go on`} action={talkAgain}>
           <p>You only said a few words, so there’s nothing honest to fix yet.</p>
           <p className="text-world-muted">
-            Next time, tell {name} about your day: what you did, who you saw, what went wrong.
+            {caller === "sterling"
+              ? "Next time, answer Sterling’s questions in full: where you were, what you did, how it ended."
+              : `Next time, tell ${name} about your day: what you did, who you saw, what went wrong.`}
           </p>
         </ResultMessage>
       );
@@ -130,16 +132,32 @@ function Outcome({
   }
 }
 
-/** The result screen: the fixes on one side, Pip on the other, in Pip's world. */
-export function ResultStage({ id }: { id: string }) {
+/** Whose call it was: the stored call once it has loaded, the address's hint before that. */
+function callerOf(state: ResultState, hint: CastId): CastId {
+  if (state.kind !== "result") return hint;
+  const stored = castIdSchema.safeParse(state.result.characterId);
+  return stored.success ? stored.data : hint;
+}
+
+/** The result screen: the fixes on one side, the caller on the other, in the caller's world. */
+export function ResultStage({ id, hint }: { id: string; hint: CastId }) {
   const { state, reload, writeAgain } = useCallResult(id);
+  const caller = callerOf(state, hint);
   return (
-    <div data-world="pip" className="relative flex min-h-dvh flex-col bg-world-wall text-world-ink">
-      <JellyStage beat={resultBeat(moodOf(state))} />
+    <div
+      data-world={caller}
+      className="relative flex min-h-dvh flex-col bg-world-wall text-world-ink transition-colors duration-slow"
+    >
+      <JellyStage beat={resultBeat(moodOf(state), caller)} />
       <HomePill />
       <main className="pointer-events-none relative z-10 flex-1 px-6 pt-64 pb-16 md:px-16 md:pt-16">
         <div className="pointer-events-auto max-w-xl">
-          <ResultBody state={state} onReload={reload} onWriteAgain={() => void writeAgain()} />
+          <ResultBody
+            state={state}
+            caller={caller}
+            onReload={reload}
+            onWriteAgain={() => void writeAgain()}
+          />
         </div>
       </main>
     </div>

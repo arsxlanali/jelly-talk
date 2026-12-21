@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { storedInterviewSchema, type StoredInterview } from "@/features/characters/interview";
 import { callFeedbackSchema, type CallFeedback } from "@/features/feedback/schema";
 import type { TranscriptLine } from "@/features/voice/call-log";
 import { serviceClient } from "./client";
@@ -18,6 +19,7 @@ const asJson = (lines: readonly TranscriptLine[]): Json =>
 export async function createSession(call: {
   userId: string;
   characterId: string;
+  interview: StoredInterview | undefined;
   seconds: number;
   expiresAt: string;
 }): Promise<{ ok: true; id: string } | DbFailure> {
@@ -26,6 +28,7 @@ export async function createSession(call: {
     .insert({
       user_id: call.userId,
       character_id: call.characterId,
+      interview: call.interview ?? null,
       seconds: call.seconds,
       expires_at: call.expiresAt,
     })
@@ -35,7 +38,7 @@ export async function createSession(call: {
 }
 
 export type Claim =
-  | { ok: true; transcript: TranscriptLine[]; characterId: string }
+  | { ok: true; transcript: TranscriptLine[]; characterId: string; interview: StoredInterview | undefined }
   /** Not the owner, already written, out of attempts, or too late: nothing to do. */
   | { ok: false; reason: "not_claimable" }
   | DbFailure;
@@ -55,9 +58,15 @@ export async function claimCallFeedback(
   const [row] = result.data;
   if (!row) return { ok: false, reason: "not_claimable" };
   const stored = transcriptSchema.safeParse(row.transcript);
-  return stored.success
-    ? { ok: true, transcript: stored.data, characterId: row.character_id }
-    : failure("stored transcript has an unexpected shape");
+  if (!stored.success) return failure("stored transcript has an unexpected shape");
+  // Written by us at mint time; parsed again anyway, and a call without a usable one is reviewed as a plain chat.
+  const interview = storedInterviewSchema.safeParse(row.interview);
+  return {
+    ok: true,
+    transcript: stored.data,
+    characterId: row.character_id,
+    interview: interview.success ? interview.data : undefined,
+  };
 }
 
 export type FeedbackOutcome =
@@ -101,4 +110,41 @@ export async function readSession(
   if (!data) return { ok: true, row: undefined };
   const row = rowSchema.safeParse(data);
   return row.success ? { ok: true, row: row.data } : failure("session row has an unexpected shape");
+}
+
+/** What Sterling remembers of a learner's last interview with him: the job, what they fixed, and the tip. */
+export type LastInterview = {
+  role: string;
+  fixes: { said: string; better: string }[];
+  nextTime: string;
+};
+
+const lastInterviewSchema = z.object({
+  interview: storedInterviewSchema,
+  feedback: callFeedbackSchema,
+});
+
+/**
+ * The learner's most recent Sterling interview that got its feedback, or undefined if there is none yet (or it can't
+ * be read: memory is a nicety, so a failure here never stops a call).
+ */
+export async function readLastInterview(userId: string): Promise<LastInterview | undefined> {
+  const { data, error } = await serviceClient()
+    .from("sessions")
+    .select("interview, feedback")
+    .eq("user_id", userId)
+    .eq("character_id", "sterling")
+    .eq("feedback_status", "ready")
+    .order("started_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error || !data) return undefined;
+  const row = lastInterviewSchema.safeParse(data);
+  if (!row.success) return undefined;
+  const { interview, feedback } = row.data;
+  return {
+    role: interview.role,
+    fixes: feedback.fixes.map(({ said, better }) => ({ said, better })),
+    nextTime: feedback.report.nextTime,
+  };
 }

@@ -1,3 +1,4 @@
+import { cast } from "@/features/characters/cast";
 import { expect, test } from "./fixtures";
 
 test("a stranger lands on Pip, scrolls past the Plus cast and the prices, and gets to the call in one tap", async ({
@@ -16,18 +17,19 @@ test("a stranger lands on Pip, scrolls past the Plus cast and the prices, and ge
   // waits for the stage to mount (the story is hydrated) before tapping anything.
   await expect(page.locator("canvas[data-stage]")).not.toHaveAttribute("data-stage", "starting");
 
-  // The roll call is a character select: it holds while the reader scrolls through the cast, and a tap picks.
-  const rollCall = page.getByRole("list", { name: "The cast" });
+  // The roll call is a character select: it holds while the reader scrolls through the cast, and the arrows pick.
+  // The picked friend's name sits under its podium; it pitches itself in a bubble on stage.
+  const rollCall = page.locator("#cast");
   await rollCall.scrollIntoViewIfNeeded();
-  await expect(rollCall.getByRole("listitem")).toHaveCount(4);
   await page.evaluate(() => {
     const chapter = document.getElementById("cast");
     if (chapter) window.scrollTo(0, chapter.offsetTop + (chapter.offsetHeight - innerHeight) * 0.95);
   });
-  await expect(rollCall.locator('[aria-current="true"]')).toContainText("Miso");
-  await rollCall.getByRole("button", { name: "Bloop" }).click();
-  await expect(rollCall.locator('[aria-current="true"]')).toContainText("Bloop");
-  await expect(page.getByText("Pronunciation · Plus.")).toBeVisible();
+  await expect(rollCall.getByText("Miso", { exact: true })).toBeVisible();
+  await rollCall.getByRole("button", { name: "Previous character" }).click();
+  await expect(rollCall.getByText("Bloop", { exact: true })).toBeVisible();
+  await expect(rollCall.getByText("Pronunciation")).toBeVisible();
+  await expect(page.locator("[aria-live=polite]").getByText(cast.bloop.pitch)).toBeVisible();
 
   // The story: each Plus character gets its own chapter, then the prices from the plans.
   for (const name of ["Sterling", "Bloop", "Miso"]) {

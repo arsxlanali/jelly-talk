@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { CastId } from "@/features/characters/cast";
 import type { TranscriptLine } from "@/features/voice/call-log";
 
 export type FinishState = "idle" | "writing" | "failed";
@@ -16,7 +17,7 @@ type Call = { status: string; failure?: string; sessionId?: string; lines: reado
  * When a call ends, sends its transcript to the server (which writes the feedback) and opens the result screen. Each
  * call is sent once; if the request fails (offline), `retry` sends it again with the transcript still in memory.
  */
-export function useFinishCall({ status, failure, sessionId, lines }: Call) {
+export function useFinishCall({ status, failure, sessionId, lines }: Call, caller: CastId) {
   const router = useRouter();
   const [state, setState] = useState<FinishState>("idle");
   const sent = useRef<string>(undefined);
@@ -31,13 +32,14 @@ export function useFinishCall({ status, failure, sessionId, lines }: Call) {
           body: JSON.stringify({ transcript }),
         });
         // The result screen shows every outcome (ready, too short, a failed model run with its retry).
-        if (response.ok) return router.push(`/result/${id}`);
+        // `with` only paints the caller's world before the result loads; the stored call decides after that.
+        if (response.ok) return router.push(`/result/${id}?with=${caller}`);
       } catch {
         // Offline or the connection dropped: stay here, with the transcript, and offer a retry.
       }
       setState("failed");
     },
-    [router],
+    [router, caller],
   );
 
   useEffect(() => {

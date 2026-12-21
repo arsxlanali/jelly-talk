@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { mockCall, sessionId, type CallRecord } from "./mock-call";
 
 test("the talk page for Pip loads, and an unknown character shows the not-found page", async ({ page }) => {
   const response = await page.goto("/talk/pip");
@@ -88,21 +89,8 @@ test.describe("with a working microphone", () => {
   });
 });
 
-/** One second of a quiet 220 Hz tone as 24 kHz PCM16, base64: enough for the player, captions and mouth to run. */
-function toneChunk(): string {
-  const samples = new Int16Array(24000);
-  for (let i = 0; i < samples.length; i++)
-    samples[i] = Math.round(Math.sin((i / 24000) * 2 * Math.PI * 220) * 4000);
-  return Buffer.from(samples.buffer).toString("base64");
-}
-
 test.describe("a call, with the voice service mocked", () => {
   test.use({ permissions: ["microphone"] });
-  /** What the page sent to the mocked Gemini Live socket in this test. */
-  let sent: string[] = [];
-  /** What the page sent to the finish route when the call ended. */
-  let finished: unknown;
-  const sessionId = "8f1c2e9a-4b7d-4c1e-9a2b-3d4e5f6a7b8c";
   const result = {
     status: "ready",
     characterId: "pip",
@@ -113,51 +101,12 @@ test.describe("a call, with the voice service mocked", () => {
       report: null,
     },
   };
+  let call: CallRecord;
 
   test.beforeEach(async ({ page }) => {
-    sent = [];
-    finished = undefined;
-    await page.route(`**/api/sessions/${sessionId}/finish`, (route) => {
-      finished = route.request().postDataJSON();
-      return route.fulfill({ json: result });
-    });
-    await page.route(`**/api/sessions/${sessionId}`, (route) => route.fulfill({ json: result }));
-    await page.route("**/api/voice/session", (route) =>
-      route.fulfill({
-        json: {
-          token: "test-token",
-          model: "gemini-live-1",
-          apiVersion: "v1beta",
-          maxSeconds: 180,
-          expiresAt: new Date(Date.now() + 240_000).toISOString(),
-          sessionId,
-        },
-      }),
-    );
-    // Stands in for Gemini Live: ready after setup, then Pip's opening reply in timed chunks, like the real stream.
-    await page.routeWebSocket(/generativelanguage/, (socket) => {
-      socket.onMessage((message) => {
-        const text = typeof message === "string" ? message : message.toString();
-        sent.push(text);
-        if (text.includes('"setup"')) socket.send(JSON.stringify({ setupComplete: {} }));
-        if (!text.includes('"clientContent"')) return;
-        const chunks = ["Well, hello! I'm Pip, ", "and my notepad is ", "officially OPEN."];
-        chunks.forEach((chunk, index) =>
-          setTimeout(() => {
-            socket.send(
-              JSON.stringify({
-                serverContent: {
-                  modelTurn: {
-                    parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: toneChunk() } }],
-                  },
-                  outputTranscription: { text: chunk },
-                },
-              }),
-            );
-          }, index * 300),
-        );
-        setTimeout(() => socket.send(JSON.stringify({ serverContent: { turnComplete: true } })), 1200);
-      });
+    call = await mockCall(page, {
+      opening: ["Well, hello! I'm Pip, ", "and my notepad is ", "officially OPEN."],
+      result,
     });
   });
 
@@ -194,13 +143,14 @@ test.describe("a call, with the voice service mocked", () => {
     await pip.focus();
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter");
-    await expect.poll(() => sent.filter((text) => text.includes("poked you")).length).toBe(1);
+    await expect.poll(() => call.sent.filter((text) => text.includes("poked you")).length).toBe(1);
     await expect(page.locator(".pop-in")).toHaveCount(0);
 
     // Hanging up sends the transcript and opens the result: the fix, the fillers, and the locked report.
     await page.keyboard.press("Escape");
-    await expect(page).toHaveURL(new RegExp(`/result/${sessionId}$`));
-    expect(JSON.stringify(finished)).toContain("officially OPEN.");
+    await expect(page).toHaveURL(new RegExp(`/result/${sessionId}\\?with=pip$`));
+    expect(JSON.stringify(call.finished)).toContain("officially OPEN.");
+    expect(call.grantRequest).toEqual({ character: "pip" });
     await expect(page.getByRole("heading", { name: "1 thing to say better" })).toBeVisible();
     await expect(page.getByText("I went to the market")).toBeVisible();
     await expect(page.getByText("You said “um” twice.")).toBeVisible();

@@ -94,11 +94,11 @@ export async function finishCall(
 
   const character = castIdSchema.safeParse(claim.characterId);
   const name = character.success ? cast[character.data].name : "Pip";
-  const run = await deps.write(claim.transcript, name);
+  const run = await deps.write(claim.transcript, name, claim.interview);
   const outcome = run.ok
     ? {
         status: "ready" as const,
-        feedback: { ...run.feedback, fillers: countFillers(claim.transcript) },
+        feedback: { ...run.data, fillers: countFillers(claim.transcript) },
         costUsd: run.costUsd,
       }
     : { status: "failed" as const, costUsd: run.costUsd };
