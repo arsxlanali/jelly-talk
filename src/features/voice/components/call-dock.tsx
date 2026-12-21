@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import type { Turn } from "../turn";
-import { CaptionsIcon, HangUpIcon, MicIcon, MicOffIcon } from "./icons";
+import { CaptionsIcon, HangUpIcon, MicIcon, MicOffIcon } from "@/components/ui/icons";
 
 type Props = {
   name: string;

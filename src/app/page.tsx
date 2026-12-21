@@ -8,14 +8,7 @@ import {
   TRIAL_DAYS,
   yearlyPerMonth,
 } from "@/features/billing/plans";
-import {
-  cast,
-  castIds,
-  comingCast,
-  readyPlusCast,
-  takesCalls,
-  type CastId,
-} from "@/features/characters/cast";
+import { cast, castIds, comingCast, isReady, readyPlusCast, type CastId } from "@/features/characters/cast";
 import { buttonClass } from "@/components/ui/button";
 import { SampleChat } from "@/components/ui/sample-chat";
 import { PrivacyLink } from "@/components/ui/privacy-link";
@@ -138,7 +131,7 @@ const pill =
 /** A Plus character's chapter: who they are, what they practise, and the way to them, or that they're not ready yet. */
 function PlusScene({ id, side }: { id: Exclude<CastId, "pip">; side: "left" | "right" }) {
   const character = cast[id];
-  const ready = takesCalls(id);
+  const ready = isReady(id);
   return (
     <Scene id={id} world={id} side={side}>
       {ready ? (
@@ -307,9 +300,12 @@ function StartScene() {
         plus={
           <Card>
             <p>
-              {cast.pip.name} for {cast.pip.mode.toLowerCase()}, {cast.sterling.name} for{" "}
-              {cast.sterling.mode.toLowerCase()}. {comingCast.map(({ name }) => name).join(" and ")} join your
-              Plus as soon as they’re ready.
+              {[cast.pip, ...readyPlusCast]
+                .map(({ name, mode }) => `${name} for ${mode.toLowerCase()}`)
+                .join(", ")}
+              .
+              {comingCast.length > 0 &&
+                ` ${comingCast.map(({ name }) => name).join(" and ")} ${comingCast.length === 1 ? "joins" : "join"} your Plus as soon as they’re ready.`}
             </p>
             <MemberButtons />
           </Card>

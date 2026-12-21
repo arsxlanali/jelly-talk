@@ -17,7 +17,7 @@ import {
 } from "@/features/characters/interview";
 import type { CallFailure } from "../hooks/use-live-call";
 import { failureCopy } from "./call-panels";
-import { BackIcon, ChevronIcon, CloseIcon } from "./icons";
+import { BackIcon, ChevronIcon, CloseIcon } from "@/components/ui/icons";
 
 /** The last interview set up in this browser, so practising for the same job again is one tap. */
 const SAVED_KEY = "jelly-talk:interview";

@@ -95,6 +95,8 @@ test("the whole funnel is measured, and nothing said in the call leaves with it"
   await page.getByRole("button", { name: "End call" }).click();
   await expect(page.getByRole("heading", { name: "1 thing to say better" })).toBeVisible();
   await page.getByRole("link", { name: "Unlock the full report" }).click();
+  // The plans can be picked once the page has streamed in, not before (a tap then would be undone).
+  await expect(page.getByRole("radio", { name: /^Monthly/ })).toBeEnabled();
   await page.getByText("Monthly").click();
 
   // Hold the form here: what matters is what it posts, and Stripe isn't part of this test.

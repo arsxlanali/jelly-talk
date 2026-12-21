@@ -59,14 +59,14 @@ function afterTrial(plan: PlanId, endsOn: string | null): string {
   return `Nothing to pay today. ${free}, then ${formatUsd(priceUsd)} a ${interval}. ${cancel} and you pay nothing; cancel any time from this page.`;
 }
 
-function Submit({ world }: { world: CastId }) {
+function Submit({ world, waiting }: { world: CastId; waiting: boolean }) {
   const { pending } = useFormStatus();
   return (
     // Its own world: inside a jelly card the card's colours would otherwise reach the button.
     <button
       type="submit"
       data-world={world}
-      disabled={pending}
+      disabled={pending || waiting}
       className={`${buttonClass({ size: "lg" })} w-full`}
     >
       {pending ? "Opening checkout…" : `Start ${TRIAL_DAYS} days free`}
@@ -75,9 +75,17 @@ function Submit({ world }: { world: CastId }) {
 }
 
 /** The two plans as one radio group: yearly first and picked, because it's what most learners should choose. */
-type FormProps = { action: (formData: FormData) => Promise<void>; world: CastId };
+type FormProps = {
+  action: (formData: FormData) => Promise<void>;
+  world: CastId;
+  /**
+   * Shown while the page streams in: the plans are there to read but can't be picked yet, because the form that
+   * arrives replaces this one and would quietly put a tapped Monthly back to Yearly.
+   */
+  waiting?: boolean;
+};
 
-export function PlanForm({ action, world }: FormProps) {
+export function PlanForm({ action, world, waiting = false }: FormProps) {
   const [plan, setPlan] = useState<PlanId>("yearly");
   const endsOn = useTrialEnd();
   const visitId = useAnalyticsId();
@@ -88,7 +96,7 @@ export function PlanForm({ action, world }: FormProps) {
       className="flex flex-col gap-4"
     >
       <input type="hidden" name="analytics_id" value={visitId} />
-      <fieldset className="grid grid-cols-2 gap-3">
+      <fieldset disabled={waiting} className="grid grid-cols-2 gap-3">
         <legend className="sr-only">Choose a plan</legend>
         {choices.map((choice) => (
           <label
@@ -109,7 +117,7 @@ export function PlanForm({ action, world }: FormProps) {
           </label>
         ))}
       </fieldset>
-      <Submit world={world} />
+      <Submit world={world} waiting={waiting} />
       <p className="text-sm text-pretty text-world-muted">
         {afterTrial(plan, endsOn)} <PrivacyLink>Privacy</PrivacyLink>
       </p>

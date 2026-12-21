@@ -39,11 +39,14 @@ test("a stranger lands on Pip, scrolls past the Plus cast and the prices, and ge
     "href",
     "/plus?from=locked&friend=sterling",
   );
-  for (const name of ["Bloop", "Miso"]) {
-    await chapterOf(name).scrollIntoViewIfNeeded();
-    await expect(chapterOf(name).getByText("Coming soon to Plus")).toBeVisible();
-    await expect(chapterOf(name).getByRole("link")).toHaveCount(0);
-  }
+  await chapterOf("Bloop").scrollIntoViewIfNeeded();
+  await expect(chapterOf("Bloop").getByRole("link", { name: "Unlock Bloop" })).toHaveAttribute(
+    "href",
+    "/plus?from=locked&friend=bloop",
+  );
+  await chapterOf("Miso").scrollIntoViewIfNeeded();
+  await expect(chapterOf("Miso").getByText("Coming soon to Plus")).toBeVisible();
+  await expect(chapterOf("Miso").getByRole("link")).toHaveCount(0);
   const prices = page.getByRole("region", { name: "Start with Pip. It’s free." });
   await prices.scrollIntoViewIfNeeded();
   await expect(prices.getByText("$59.99")).toBeVisible();
