@@ -190,6 +190,8 @@ visitors all of this and must change together with it; the address for deletion 
 | `checkout_started`   | `plan: monthly\|yearly`                                                  | client                                            |
 | `checkout_completed` | `plan`, `trial`                                                          | webhook (server), once the subscription is stored |
 | `daily_cap_hit`      | `tier: free\|plus`, `reason: cap_reached\|month_cap_reached\|ip_limited` | client, from the voice route's 429                |
+| `ear_round_started`  | `contrast: ship_sheep\|light_right\|berry_very\|bed_bad`                 | client, when Bloop's Ear round starts             |
+| `ear_round_finished` | `contrast`, `right`, `of` (counts of words)                              | client, on the Ear round's result                 |
 
 The funnel to watch is `landing_viewed → call_started → result_viewed → paywall_viewed → checkout_completed`.
 `BrowserEvents` in `src/lib/analytics-events.ts` is the source of truth: values are fixed words, numbers and booleans,

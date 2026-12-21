@@ -43,7 +43,7 @@ async function Plus({ searchParams }: Pick<PageProps<"/plus">, "searchParams">) 
   // Back from Stripe, or after an error, it is still the same visit to the paywall: not counted again.
   const door = notice ? undefined : (doors.get(query.from) ?? "direct");
   return (
-    <PlusStage notice={notice} friend={friend} door={door} benefits={<PlusBenefits />}>
+    <PlusStage notice={notice} friend={friend} door={door} benefits={<PlusBenefits friend={friend} />}>
       <PlanComparison />
       <PlusQuestions />
     </PlusStage>

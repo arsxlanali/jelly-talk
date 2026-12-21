@@ -759,3 +759,45 @@ nextjs` and redeploying fixed it.
   one key and one data agreement; Azure stays written down as the fallback if Gemini misses the 90% mark.
 - **Still gated:** Miso's trial decides whether its screens get built, and the sound test decides Bloop's Mouth round.
   Both run on a free-tier key with invented conversations and our own voices only.
+
+## Bloop's sound test, before any game
+
+- **What:** `scripts/sound-test-bloop.mjs` records 80 words from the Mac's microphone (ffmpeg, already installed, so no
+  new dependency and no test page in the app), then asks Gemini which word of each pair it heard.
+- **Words:** four contrasts (ship/sheep, light/right, berry/very, bed/bad), ten pairs each, in
+  `src/features/characters/sound-pairs.ts` so the game reuses them. Words with two pronunciations ("read", "live",
+  "row") are out: a clip has to mean one word.
+- **The judge can't guess its way through:** it never knows which word was meant, and each clip is asked twice with the
+  two words swapped. Only an answer both runs agree on counts; anything else is "not sure", which is not a pass.
+- **Recorded in a shuffled order**, so the speaker never reads "ship, sheep" side by side and exaggerates the
+  difference.
+
+## The Ear round's word clips
+
+- **192 clips** (four contrasts × six pairs × two words × four voices) from `gemini-3.8-flash-tts`, made once by
+  `scripts/generate-word-clips.mjs` and committed: the app never generates speech while someone plays.
+- **Every clip is checked by Bloop's own judge** before it is kept, and made again if Gemini doesn't hear the intended
+  word. A clip the judge can't tell apart would teach the learner's ear nothing. The judge moved to
+  `scripts/which-word.mjs` now that the sound test and the generator both use it.
+- **Four voices, none from the cast,** because hearing a sound from several speakers is what trains the ear; a word
+  should never sound like Pip, Sterling or Miso. A fluent listener still checks them all on a generated review page.
+- **Silence trimmed** with ffmpeg, so a tap plays the word at once (0.5 s of word from 1.8 s of padded audio in the
+  offline check).
+
+## The Ear round on its own stage, and a paywall per friend
+
+- **Pushback from the engineer: "be consistent."** The first round sat in the character select, under the stage, and
+  its result card overlapped Bloop at both widths. It now plays on its own stage, as a call does, and Bloop reacts
+  through a held mood ladder: listening, happy at a right answer, sad at a miss, and grumpy after three misses in a row,
+  **at the words, never at the learner** ("These two are sneaky.").
+- **The paywall from Bloop sold Sterling.** Benefits were written for the only ready friend. `/plus` now leads with the
+  friend whose "Unlock" brought the visitor, with a playable ship/sheep pair on Bloop's page. A text audit against
+  ELSA, Speak and RevenueCat's paywall research cut Bloop's page from 525 words in 8 sections to 374 in 6.
+- **Nothing jumps after a tap.** Swapping a hint for an error moved the card under it. `SameHeight` stacks every
+  version of a message in one grid cell, so the slot is always as tall as its tallest version (DESIGN.md §6).
+- **A tapped Monthly turned back into Yearly.** The new e2e funnel run failed 10 times out of 12: `/plus` streams in,
+  its Suspense fallback held a working plan form, and the form that replaced it started on Yearly again. The
+  visitor would have paid for the plan they didn't pick. The fallback's plans are now shown but disabled until the
+  real form arrives. The bug predates this branch; Bloop's heavier page just made the window wide enough to hit.
+- **An e2e race of our own:** a right answer moves on after 900 ms, faster than Playwright's polling, so the round test
+  waits for "the next word or the Next button" instead of the "Right" line.

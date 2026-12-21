@@ -1,13 +1,16 @@
 import type { ReactNode } from "react";
 import { SampleChat } from "@/components/ui/sample-chat";
-import { cast } from "@/features/characters/cast";
+import { showcaseOrder, type PlusFriend, type Showcased } from "@/features/billing/offer";
+import { cast, castIds, takesCalls } from "@/features/characters/cast";
 import { INTERVIEW_STEPS } from "@/features/characters/interview";
-import { JellyPoster } from "@/features/jelly/components/jelly-poster";
+import { earVoices } from "@/features/characters/sound-pairs";
+import { HearPair } from "@/features/ear/components/hear-pair";
+import { EAR_GOES } from "@/features/ear/round";
 import { PricingSection } from "@/features/billing/components/pricing-section";
 
 const { sterling } = cast;
 
-/** Says plainly that what is shown was written by us: nobody's real call is ever put on a page. */
+/** Says plainly that what is shown was written by us: nobody's real call or round is ever put on a page. */
 function Example({ caption, children }: { caption: string; children: ReactNode }) {
   return (
     <figure className="flex flex-col gap-4">
@@ -28,39 +31,91 @@ const reportSample = [
   { title: "Next time", text: "Finish each story with how it ended." },
 ];
 
+/** A round's ending as `RoundResult` shows it: the score, and one word the ear mixed up. */
+const roundSample: { right: number; mixedUp: readonly [word: string, heardAs: string] } = {
+  right: 12,
+  mixedUp: ["cheap", "chip"],
+};
+
+/** Who writes a report after a call: the friends who take calls ("Pip or Sterling"), never Bloop's game. */
+const reportWriters = new Intl.ListFormat("en", { type: "disjunction" }).format(
+  castIds.filter(takesCalls).map((id) => cast[id].name),
+);
+
+/** Sterling's part, in one card: the question made for your job, and how the next interview opens. */
+function SterlingBenefits() {
+  return (
+    <PricingSection
+      id="benefit-question"
+      title="Meet the hard question here first."
+      lead={`Paste the job ad. Get ${INTERVIEW_STEPS} questions made for it.`}
+    >
+      <div className={card}>
+        <Example caption="Example: an interview for a nurse">
+          <SampleChat
+            label="A sample interview"
+            lines={[
+              {
+                from: "character",
+                text: "Question three. Tell me about a time a family was upset with you.",
+              },
+              { from: "learner", text: "I talk with them and it was fine." },
+              { from: "character", text: "What did you do, specifically?" },
+            ]}
+          />
+          <p className="text-world-muted">Next time, {sterling.name} opens with the tip from this one.</p>
+        </Example>
+      </div>
+    </PricingSection>
+  );
+}
+
+/** Bloop's part, in one card: hear his game right here, then how a round ends. It trains the ear; it scores nothing. */
+function BloopBenefits() {
+  const [word, heardAs] = roundSample.mixedUp;
+  return (
+    <PricingSection
+      id="benefit-ear"
+      title="Ship or sheep? Your ear decides."
+      lead={`Tap the word you heard. ${EAR_GOES} words, ${earVoices.length} voices.`}
+    >
+      <div className={`${card} flex flex-col gap-6`}>
+        <Example caption="Try it: ship or sheep">
+          <HearPair words={["ship", "sheep"]} voice={earVoices[0]} />
+        </Example>
+        <Example caption="Example: the end of a round">
+          {/* Two lines, as the round's own result: the score, then a word it mixed up. */}
+          <p className="font-display text-2xl leading-tight font-semibold">
+            Your ear: {roundSample.right} of {EAR_GOES}
+          </p>
+          <p className="text-lg">
+            <strong className="font-display">{word}</strong>
+            <span className="text-world-muted"> you heard as </span>
+            <strong className="font-display">{heardAs}</strong>
+          </p>
+        </Example>
+      </div>
+    </PricingSection>
+  );
+}
+
+const benefitsOf: Record<Showcased, () => ReactNode> = { sterling: SterlingBenefits, bloop: BloopBenefits };
+
 /**
- * What changes for the learner with Plus, each shown rather than described. Only what the code does today: the five
- * questions, the job ad and the follow-ups (character-prompts.ts), the report (feedback-model.ts), and the tip from the
- * last interview (readLastInterview).
+ * What changes for the learner with Plus, each shown rather than described: the friend the visitor came for first,
+ * then the other friends, then the report every call gets. Only what the code does today.
  */
-export function PlusBenefits() {
+export function PlusBenefits({ friend }: { friend: PlusFriend }) {
   return (
     <>
-      <PricingSection
-        id="benefit-question"
-        title="Meet the hard question here first."
-        lead={`Tell ${sterling.name} the job, or paste the ad. You get ${INTERVIEW_STEPS} questions made for it, and a follow-up when an answer is vague.`}
-      >
-        <div className={card}>
-          <Example caption="Example: an interview for a nurse">
-            <SampleChat
-              label="A sample interview"
-              lines={[
-                {
-                  from: "character",
-                  text: "Question three. Tell me about a time a family was upset with you.",
-                },
-                { from: "learner", text: "I talk with them and it was fine." },
-                { from: "character", text: "What did you do, specifically?" },
-              ]}
-            />
-          </Example>
-        </div>
-      </PricingSection>
+      {showcaseOrder(friend).map((id) => {
+        const Benefits = benefitsOf[id];
+        return <Benefits key={id} />;
+      })}
       <PricingSection
         id="benefit-report"
         title="Know the one thing to work on next."
-        lead={`After every call with ${cast.pip.name} or ${sterling.name}, the full report covers your fluency, grammar and vocabulary, and names your next step.`}
+        lead={`After every call with ${reportWriters}: the one thing to fix next.`}
       >
         <div className={card}>
           <Example caption="Example: part of a report">
@@ -74,25 +129,6 @@ export function PlusBenefits() {
             </dl>
           </Example>
         </div>
-      </PricingSection>
-      <PricingSection
-        id="benefit-memory"
-        title="Come back, and he picks up where you left off."
-        lead={`${sterling.name} opens your next interview with the tip from your last one.`}
-      >
-        <Example caption="Example: how a second interview can start">
-          <div className="flex items-end gap-2 md:gap-4">
-            <JellyPoster
-              id="benefit-sterling"
-              look={sterling.look}
-              className="-ml-4 size-28 shrink-0 md:size-40"
-            />
-            <blockquote className="jelly-surface mb-6 p-5 text-lg text-pretty jelly-card jelly-panel md:mb-10 md:text-xl">
-              Welcome back. Last time’s tip: finish the story with how it ended. Question one. Tell me about
-              yourself.
-            </blockquote>
-          </div>
-        </Example>
       </PricingSection>
     </>
   );

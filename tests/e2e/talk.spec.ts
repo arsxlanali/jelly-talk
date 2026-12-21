@@ -34,13 +34,13 @@ test("the talk page is a character select: the arrows flip through the cast, and
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("heading", { name: "Miso" })).toBeVisible();
 
-  // A shared link opens on that friend. Someone who can't take calls yet is never sold, on Free either.
-  for (const name of ["Bloop", "Miso"]) {
-    await page.goto(`/talk/${name.toLowerCase()}`);
-    await expect(page.getByRole("heading", { name })).toBeVisible();
-    await expect(page.getByText(`${name} is still learning their lines.`)).toBeVisible();
-    await expect(page.getByRole("link", { name: /Unlock/ })).toHaveCount(0);
-  }
+  // A shared link opens on that friend. Someone who isn't ready yet is never sold, on Free either; Bloop's game is.
+  await page.goto("/talk/miso");
+  await expect(page.getByRole("heading", { name: "Miso" })).toBeVisible();
+  await expect(page.getByText("Miso is still learning their lines.")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Unlock/ })).toHaveCount(0);
+  await page.goto("/talk/bloop");
+  await expect(page.getByRole("link", { name: "Unlock Bloop" })).toBeVisible();
 });
 
 test("a blocked microphone explains what to do and never asks for a voice token", async ({ page }) => {
@@ -285,5 +285,36 @@ test("Pip can be poked, dragged and pressed with the keyboard without any consol
   await pip.focus();
   await page.keyboard.press("Enter");
 
+  expect(errors).toEqual([]);
+});
+
+test("a member plays a whole ear round with Bloop: sixteen words, an answer each time, then the score", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("**/api/plan", (route) => route.fulfill({ json: { plan: "plus" } }));
+  // Any real clip will do: the test checks the round, not which word was said.
+  await page.route("**/audio/bloop/words/**", (route) =>
+    route.fulfill({ path: "public/audio/pip/poke-1.m4a", contentType: "audio/mp4" }),
+  );
+
+  await page.goto("/talk/bloop");
+  await page.getByRole("button", { name: "Start listening" }).click();
+  const words = page.getByRole("group", { name: "Which word did you hear?" });
+  for (let go = 1; go <= 16; go++) {
+    await expect(page.getByText(`Word ${go} of 16`)).toBeVisible();
+    await words.getByRole("button").first().click();
+    // A right answer moves on by itself after a moment; a wrong one waits for the learner to go on.
+    const next = page.getByRole("button", { name: go < 16 ? "Next word" : "See how you did" });
+    const movedOn =
+      go < 16 ? page.getByText(`Word ${go + 1} of 16`) : page.getByRole("heading", { name: /^Your ear/ });
+    await expect(next.or(movedOn)).toBeVisible();
+    if (await next.isVisible()) await next.click();
+  }
+
+  await expect(page.getByRole("heading", { name: /^Your ear: \d+ of 16$/ })).toBeVisible();
+  await page.getByRole("button", { name: "Try another pair" }).click();
+  await expect(page.getByRole("button", { name: "Start listening" })).toBeVisible();
   expect(errors).toEqual([]);
 });

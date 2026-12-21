@@ -9,14 +9,14 @@ import {
   plusPlans,
   TRIAL_DAYS,
 } from "@/features/billing/plans";
-import { cast, castIds, takesCalls } from "@/features/characters/cast";
+import { cast, castIds, isReady } from "@/features/characters/cast";
 import { PricingSection } from "./pricing-section";
 
 const names = (friends: readonly { name: string }[]) =>
   new Intl.ListFormat("en").format(friends.map(({ name }) => name));
 
-/** Who answers a call today: friends still on the way are in plus-friends.tsx, never counted in here. */
-const callable = castIds.filter(takesCalls).map((id) => cast[id]);
+/** Who is ready today (a call, or Bloop's game): friends still on the way are in plus-friends.tsx, never counted. */
+const ready = castIds.filter(isReady).map((id) => cast[id]);
 const { yearly, monthly } = plusPlans;
 
 type Row = { about: string; free: ReactNode; plus: ReactNode };
@@ -39,9 +39,9 @@ const rows: readonly Row[] = [
     ),
   },
   {
-    about: "Who you talk to",
-    free: names(callable.filter(({ tier }) => tier === "free")),
-    plus: names(callable),
+    about: "Who you practise with",
+    free: names(ready.filter(({ tier }) => tier === "free")),
+    plus: names(ready),
   },
   {
     about: "Each call",

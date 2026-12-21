@@ -224,9 +224,10 @@ export const cast: Record<CastId, Character> = {
     mode: "Pronunciation",
     niche: "Pronunciation",
     tier: "plus",
-    pitch: "Hears the “th” you swallowed and gets you to say it again, nicely.",
-    word: "Th-th-think",
-    invite: { line: "That “th” you swallow? We’ll make it sing.", aside: "Let me out and we start." },
+    // Promises only what a model can honestly do: train the ear, and say which word it heard (bloop-sounds.md).
+    pitch: "Ship or sheep? Plays with the words people mix up, until your ear can tell.",
+    word: "Ship-sheep",
+    invite: { line: "Ship or sheep? Bet your ear can tell.", aside: "Let me out and we start." },
     look: bloopLook,
     palette: palettes.bloop,
   },
@@ -252,9 +253,16 @@ export const lockedCast = (["sterling", "bloop", "miso"] as const).map((id) => c
 /** Their ids: locked until the visitor has Plus. */
 export const lockedIds: readonly CastId[] = lockedCast.map((character) => character.id);
 
+/** Bloop plays a sound game instead of taking calls (docs/slices/bloop-sounds.md): the Ear round, for Plus. */
+export const playsSoundGame = (id: CastId): boolean => id === "bloop";
 /** Whether a call with them can be started today; the others are shown and say they are on the way. */
 export const takesCalls = (id: CastId): id is CharacterId => characterIdSchema.safeParse(id).success;
-/** The Plus friends who answer today: what Plus can honestly be sold with. */
-export const readyPlusCast = lockedCast.filter(({ id }) => takesCalls(id));
-/** On the way: part of the cast, not callable yet. */
-export const comingCast = castIds.filter((id) => !takesCalls(id)).map((id) => cast[id]);
+/** Usable today: a call can be started, or (Bloop) his game can be played. The others say they are on the way. */
+export const isReady = (id: CastId): boolean => takesCalls(id) || playsSoundGame(id);
+/** The way to a ready friend, on a button: Bloop is played with, the others are talked to. */
+export const goLabel = (id: CastId): string =>
+  playsSoundGame(id) ? `Play with ${cast[id].name}` : `Talk to ${cast[id].name}`;
+/** The Plus friends who are ready today: what Plus can honestly be sold with. */
+export const readyPlusCast = lockedCast.filter(({ id }) => isReady(id));
+/** On the way: part of the cast, not ready yet. */
+export const comingCast = castIds.filter((id) => !isReady(id)).map((id) => cast[id]);

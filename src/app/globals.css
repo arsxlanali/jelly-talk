@@ -300,6 +300,14 @@ html:has([data-story]) {
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* In-page links ("See the plans", the landing's nav) glide to their place instead of jumping. Next keeps route
+     changes and Back instant (data-scroll-behavior on <html>); reduced motion keeps the jump. */
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
   body {
     @apply bg-world-tint font-sans text-world-ink antialiased;
   }

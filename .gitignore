@@ -48,3 +48,6 @@ next-env.d.ts
 
 # claude code (personal settings stay local)
 .claude/settings.local.json
+
+# model trials (scripts/trial-*.mjs): transcripts stay local
+/trial-output/

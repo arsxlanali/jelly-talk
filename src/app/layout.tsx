@@ -30,7 +30,11 @@ const worlds = worldCss(Object.fromEntries(castIds.map((id) => [id, cast[id].pal
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`h-full ${fredoka.variable} ${atkinson.variable}`}>
+    <html
+      lang="en"
+      data-scroll-behavior="smooth"
+      className={`h-full ${fredoka.variable} ${atkinson.variable}`}
+    >
       <head>
         <style>{worlds}</style>
       </head>

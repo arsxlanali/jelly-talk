@@ -209,7 +209,8 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   _topic_ with Pip", topics cycling) keep a call one tap away. Without a GPU the cast stands as still drawings.
 - **Page changes:** the View Transitions API between talk and result where supported, otherwise an instant swap.
 - **Loading:** skeletons shaped like the content, with a gentle shimmer; Pip "thinking" while feedback generates.
-- **`prefers-reduced-motion`:** the jelly keeps blinking and changing expression but drops breathing, wobble and bounce; no button squish, shimmer or view transitions. On the landing, characters, colours and words change in place (no travel, morph or flood) and the bar's topics hold still.
+- **In-page links scroll, never jump:** `scroll-behavior: smooth` on `html` (with `data-scroll-behavior="smooth"`, so Next keeps route changes and Back instant). Any new button that moves down the page gets it for free.
+- **`prefers-reduced-motion`:** the jelly keeps blinking and changing expression but drops breathing, wobble and bounce; no button squish, shimmer or view transitions. On the landing, characters, colours and words change in place (no travel, morph or flood) and the bar's topics hold still. In-page links jump.
 
 ## 6. States (every screen)
 
@@ -220,6 +221,11 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
 | Error       | What happened + what to do, in plain words; a retry button; never a stack trace or "Something went wrong" alone |
 | Mic denied  | Browser-specific steps to allow the mic, with an illustration of where the icon is                              |
 | Cap reached | Pip waves goodbye for today + when minutes reset + the Plus offer (a paywall entry point)                       |
+
+**Nothing jumps after a tap.** A message that answers a tap (a clip that didn't play, a hidden phrase, how an answer
+went) replaces something in a slot that keeps its height: `SameHeight` (`src/components/ui/same-height.tsx`) lays every
+version in one grid cell and shows one, or the slot has a fixed `min-h` (the Ear round's status line). Never insert a
+line that pushes what is under it down. Whole-state changes (loading → result, cap reached) may change the layout.
 
 **Result screen.** Pip's world, Pip beside the text (above it on a phone) with a mood that follows the result:
 thinking while writing, happy when ready, encouraging when the call was too short, sad on failure. The corrections
