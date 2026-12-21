@@ -192,9 +192,12 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   offers the pick.
   **Members see their own landing**: with Plus the hello and the last chapter offer everyone who takes calls, each
   button in that friend's colour, and no prices. Friends who can't take calls yet say "Coming soon", never "Unlock".
-- **`/plus` is the paywall and the pricing page.** The first screen sells to one friend's fan; below it, Free and Plus
-  stand side by side in one table, then the questions people ask about money, folded. Both only state what the code
-  does today, with numbers from `plans.ts`. They hold no buy button, so members read the same page as a reference.
+- **`/plus` is the paywall and the pricing page.** The first screen is one promise (what changes for the learner), the
+  prices and the button; its words answer the door the visitor came through (their report, more time, a friend). Below
+  it, three benefits, each **shown** with a sample from the product and labelled "Example", never an icon with a blurb.
+  Then who comes with Plus (from the cast: a card in their own colours once they take calls, a plain line until then),
+  Free next to Plus in one table, and the questions people ask, folded. Everything states only what the code does
+  today. Members see no benefits and no way to buy.
 - **The talk screen is the same select** (`/talk`, or `/talk/<name>` to open on someone): arrows, the arrow keys or
   a tap turn the ring. Until the first pick the name plate says "Tap a friend to meet them". Pip has the call
   button. Under every friend the same layout (`Offer`): a jelly card with a line in its voice (from the cast's

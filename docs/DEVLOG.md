@@ -709,3 +709,14 @@ nextjs` and redeploying fixed it.
   - On a second device, signing in after a guest call tries to link that guest to a Google account already in use, so
     from the code it should fail. The page says to sign in before the first call there.
   - Nothing stops a second free trial after cancelling.
+
+## A pricing page that sells the change (slice)
+
+- **What:** the engineer read the first pricing page and said it "just passes information": minutes and limits, not what
+  gets better for the learner. It now opens with a promise and shows three benefits with samples from the product.
+- **Pushback on ourselves:** no testimonials (we have no users yet), no "most popular" badge, and no trial timeline,
+  since the timeline that worked for others rested on a reminder email we don't send.
+- **Someone paying to read their report couldn't get to it.** The result screen sold the full report, but the page
+  after checkout only led to Sterling. It links to the reports now, and the paywall says "Your full report is ready".
+- **A new friend needs no edit to this page.** Rehearsed by making Miso callable for a minute: they moved up into a card
+  with a "Talk to Miso" button, and the build refused to pass until they had a promise of their own.
