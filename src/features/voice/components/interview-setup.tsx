@@ -328,7 +328,8 @@ function JobAdStep({
           className="resize-none rounded-sm border-2 border-world-soft bg-white px-3 py-2 text-base placeholder:text-world-muted focus-visible:border-world-ink focus-visible:outline-2 focus-visible:outline-focus"
         />
       </label>
-      <Button size="lg" type="submit">
+      {/* Its own world again: the card around it turns every button pale, and this one starts the call. */}
+      <Button data-world="sterling" size="lg" type="submit">
         {pasted ? "Start interview" : "Start without it"}
       </Button>
     </form>
