@@ -214,7 +214,7 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   while at the back). Over a friend you can pick, the pointer becomes a hand and the friend hops. The bottom bar
   offers the pick.
   **Members see their own landing**: with Plus the hello and the last chapter offer everyone who takes calls, each
-  button in that friend's colour, and no prices. Friends who can't take calls yet say "Coming soon", never "Unlock".
+  button in that friend's colour, and no prices.
 - **`/plus` is the paywall and the pricing page.** The first screen is one promise (what changes for the learner), the
   prices and the button; its words answer the door the visitor came through (their report, more time, a friend). Below
   it, three benefits, each **shown** with a sample from the product and labelled "Example", never an icon with a blurb.
@@ -250,6 +250,15 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
 - **Loading:** skeletons shaped like the content, with a gentle pulse; Pip "thinking" while feedback generates.
 - **In-page links scroll, never jump:** `scroll-behavior: smooth` on `html` (with `data-scroll-behavior="smooth"`, so Next keeps route changes and Back instant). Any new button that moves down the page gets it for free.
 - **`prefers-reduced-motion`:** the jelly keeps blinking and changing expression but drops breathing, wobble and bounce; no button squish or skeleton pulse. On the landing, characters, colours and words change in place (no travel, morph or flood) and the bar's topics hold still. In-page links jump.
+
+- **Your practice has a tab per friend** (Pip, Sterling, Bloop, Miso, in the cast's order; Pip's opens first,
+  `?with=` opens another). The page wears the open friend's world and the friend stands beside their reports, live,
+  as on a result. A switch moves the tab, the wall (a `duration-slow` colour fade) and the friend (the same pop and
+  morph as the landing's roll call) at once; the reports slide out toward where you came from and the next friend's
+  slide in a beat later (`.tab-next` / `.tab-back`, React's `<ViewTransition>`), only the reports moving while the
+  rest of the page stays live. Reduced motion keeps the fade and drops the slide. Four equal tabs in one row on a
+  phone, the dot and padlock over the name. A friend without saved reports says so in their own words (Bloop doesn't
+  keep score yet); a Plus friend on the free plan still shows past calls and leads to Plus.
 
 ## 6. States (every screen)
 

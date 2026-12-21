@@ -363,8 +363,9 @@ test("Pip can be poked, dragged and pressed with the keyboard without any consol
 test("a member plays a whole ear round with Bloop: sixteen words, an answer each time, then the score", async ({
   page,
 }) => {
-  // Each word waits until Bloop has finished talking, so a whole round takes about as long as the default limit.
-  test.slow();
+  // Sixteen words at the round's real pace: each waits for its cue and for Bloop to finish talking, and a right answer
+  // holds for a moment before the next. That is ~25-35 s by design, over the default 30 s limit.
+  test.setTimeout(60_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/api/plan", (route) => route.fulfill({ json: { plan: "plus" } }));
