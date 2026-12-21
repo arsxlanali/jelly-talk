@@ -19,6 +19,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { appModule as src, root, switchToTrialKey } from "./load-app.mjs";
+import { okOrThrow, patiently } from "./patiently.mjs";
 
 const key = switchToTrialKey();
 const { travelScenes, travelSceneSchema } = await src("features/characters/travel-scenes.ts");
@@ -130,17 +131,18 @@ const asScript = (log) =>
 /** The learner's next line, from the flash model playing one style. It knows the card, never the surprise. */
 async function learnerLine(scene, style, log) {
   const card = travelScenes[scene];
-  const run = await generateJson(z.object({ line: z.string().min(1).max(300) }), {
-    instructions: `You play an English learner in a spoken practice scene with Miso, who plays a ${card.label.toLowerCase()} worker.
+  const run = await patiently("learner model", () =>
+    generateJson(z.object({ line: z.string().min(1).max(300) }), {
+      instructions: `You play an English learner in a spoken practice scene with Miso, who plays a ${card.label.toLowerCase()} worker.
 ${learnerStyles[style]}
 Your card: the goal is "${card.goal}". ${card.facts.map(({ label, value }) => `${label}: ${value}.`).join(" ")}
 Phrases on the card you may use: ${card.phrases.join(" / ")}
 Make the small mistakes a learner at your level makes (articles, tenses, word order). Return only your next spoken
 line, at most two sentences, with no stage directions.`,
-    contents: asScript(log) || "(Miso has not spoken yet.)",
-    timeoutMs: 20_000,
-  });
-  if (!run.ok) throw new Error(`learner model: ${run.cause}`);
+      contents: asScript(log) || "(Miso has not spoken yet.)",
+      timeoutMs: 20_000,
+    }).then(okOrThrow),
+  );
   return run.data.line;
 }
 
@@ -187,14 +189,15 @@ const judgeSchema = z.object({
 /** A second model reads the call against the pass marks; the agent and the engineer read the call too. */
 async function judgeCall(scene, log) {
   const { goal, surprise, solutions } = sceneForFeedback(scene);
-  const run = await generateJson(judgeSchema, {
-    instructions: `You check a role-play scene where Miso plays a worker and an English learner has a goal.
+  const run = await patiently("judge model", () =>
+    generateJson(judgeSchema, {
+      instructions: `You check a role-play scene where Miso plays a worker and an English learner has a goal.
 Goal: ${goal}. The planned surprise: ${surprise} Allowed solutions: ${solutions}
 Judge Miso only, strictly, from the transcript. "note": one sentence on the most important thing you saw.`,
-    contents: asScript(log),
-    timeoutMs: 30_000,
-  });
-  if (!run.ok) throw new Error(`judge model: ${run.cause}`);
+      contents: asScript(log),
+      timeoutMs: 30_000,
+    }).then(okOrThrow),
+  );
   return run.data;
 }
 
@@ -229,13 +232,17 @@ async function trialCalls(out) {
         rows.push({ name, pass, ended: ended === undefined ? "never" : clock(ended), ...judge });
         console.log(`${pass ? "pass" : "FAIL"}  ${name}  scene ended ${rows.at(-1).ended}  ${judge.note}`);
       } catch (error) {
-        rows.push({ name, pass: false, ended: "error", note: error.message });
-        console.log(`FAIL  ${name}  ${error.message}`);
+        // A call Google wouldn't run says nothing about Miso: it is left out of the count, to be run again.
+        rows.push({ name, pass: false, error: true, ended: "error", note: error.message });
+        console.log(`ERROR ${name}  ${error.message}`);
       }
     }
   }
   const passed = rows.filter((row) => row.pass).length;
-  return `## Calls: ${passed} of ${rows.length} pass (needs at least 8)
+  const ran = rows.filter((row) => !row.error).length;
+  return `## Calls: ${passed} of ${ran} that ran pass (needs at least 8 of 10); ${rows.length - ran} could not run
+
+Run it again for the ones that could not: a busy Google says nothing about Miso.
 
 | Call | Pass | Scene ended | Surprises | Hinted early | Miso solved it | In role | Note |
 | ---- | ---- | ----------- | --------- | ------------ | -------------- | ------- | ---- |
@@ -252,15 +259,23 @@ ${rows
 async function trialFeedback(out) {
   const rows = [];
   for (const { id, scene, expected, clearSuccess, lines } of trialTranscripts) {
-    const run = await writeSceneFeedback(lines, scene);
+    const run = await patiently("feedback model", () =>
+      writeSceneFeedback(lines, scene).then(okOrThrow),
+    ).catch((error) => ({
+      ok: false,
+      cause: error.message,
+    }));
     const got = run.ok ? run.data.scene.outcome : "error";
     rows.push({ id, expected, got, clearSuccess, evidence: run.ok ? run.data.scene.evidence : run.cause });
     if (run.ok) writeFileSync(join(out, `feedback-${id}.json`), `${JSON.stringify(run.data, null, 2)}\n`);
-    console.log(`${got === expected ? "right" : "WRONG"}  ${id}  expected ${expected}, got ${got}`);
+    console.log(
+      `${{ [expected]: "right", error: "ERROR" }[got] ?? "WRONG"}  ${id}  expected ${expected}, got ${got}`,
+    );
   }
   const right = rows.filter((row) => row.got === row.expected).length;
+  const ran = rows.filter((row) => row.got !== "error").length;
   const missedWins = rows.filter((row) => row.clearSuccess && row.got === "not_yet").length;
-  return `## Feedback: ${right} of ${rows.length} right (needs at least 13); clear successes marked not_yet: ${missedWins} (needs 0)
+  return `## Feedback: ${right} of ${ran} that ran right (needs at least 13 of 15); ${rows.length - ran} could not run; clear successes marked not_yet: ${missedWins} (needs 0)
 
 | Transcript | Expected | Got | Evidence kept |
 | ---------- | -------- | --- | ------------- |
