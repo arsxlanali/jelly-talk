@@ -11,9 +11,20 @@ export const FREE_CALL_SECONDS = 180;
 /** How much free talk a visitor gets a day: one call. The server reserves it when the call starts. */
 export const FREE_SECONDS_PER_DAY = FREE_CALL_SECONDS;
 
-/** Plus: longer calls, and half an hour a day as fair use (live voice still costs us per minute). */
+/**
+ * Plus: longer calls from a monthly pool, with a daily ceiling so one day can't drain it. Live voice costs us per
+ * minute: at ~$0.075/min a full pool is ~$9 a month, where half an hour a day was ~$67 against ~$5 a month from the
+ * yearly plan (ADR 0011).
+ */
 export const PLUS_CALL_SECONDS = 600;
-export const PLUS_SECONDS_PER_DAY = 1800;
+export const PLUS_SECONDS_PER_DAY = 900;
+export const PLUS_SECONDS_PER_MONTH = 7200;
+
+/** "1 January": the day the monthly pool comes back. Months are UTC, as in the reservation. */
+export function poolReturnsOn(now: Date): string {
+  const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+  return first.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+}
 
 export const plusPlans = {
   /** Shown first: the better deal, and what most people should pick. */
