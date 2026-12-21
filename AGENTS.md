@@ -222,8 +222,11 @@ What the interviewer named, in order:
   server, transcription on); jelly character engine (SVG + springs; idle, listening, thinking, speaking, happy;
   mouth from audio loudness); feedback after the call (`gemini-3.8-flash`, structured JSON); result screen; paywall;
   Stripe test checkout; Sterling unlocked for real; usage caps and spend guards; PostHog funnel.
+- **Added 21 Dec 2026 (engineer approved):** playable Miso (café and hotel travel scenes, gated by a scripted trial)
+  and Bloop as a sound game (Ear and Echo rounds; the Mouth round only if Gemini passes the sound test). Google
+  (Gemini) for both. Plans: `docs/slices/miso-bloop-build.md`.
 - **Out of scope (v2, mention under "what's next"):** phoneme-level pronunciation scores (Azure Pronunciation
-  Assessment), playable Bloop and Miso, mobile app, other languages, real (non-test) payments.
+  Assessment), mobile app, other languages, real (non-test) payments.
 - **Data model (Supabase, RLS on every table):** `profiles`; `sessions` (character, started_at, seconds, transcript
   jsonb, feedback jsonb); `usage_daily` (user, date, seconds); `subscriptions` (Stripe ids, status, period_end).
   Anonymous sign-in first, linked to an email at the paywall.

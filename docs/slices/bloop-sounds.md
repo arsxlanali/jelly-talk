@@ -1,7 +1,8 @@
 # Slice: Bloop, a sound game ("which word did you hear?")
 
-Status: **proposed**, 21 December 2026. Not approved to build, and it starts with a test that may stop half of it.
-AGENTS.md "Scope agreed" lists playable Bloop as v2, so approving this plan also means changing that line.
+Status: **approved**, 21 December 2026, and added to AGENTS.md "Scope agreed". Built alongside Miso, not after it.
+The engineer chose Google for both friends: Gemini is the only judge in the sound test, and Gemini voices make the word
+clips. Azure and the open phoneme model below stay as the fallback if Gemini fails the test.
 
 ## The question that decides everything
 
@@ -27,7 +28,8 @@ A Plus learner trains their ear on two words people mix up, then finds out which
 ## Test before building
 
 1. **One hour, one person.** Record 40 words as written and 40 as the partner word (ship for sheep). Flash gets the clip
-   and both words in random order, and answers A, B or "not sure". Azure hears the same clips, since it did better on acted errors, and so does an open phoneme model on a laptop. **If neither is at least 90% right, the Mouth round is dropped.**
+   and both words in random order, and answers A, B or "not sure". **If Gemini is not at least 90% right, the Mouth round is dropped.** (Azure did better
+   on acted errors; it is the fallback to try only if Gemini fails, and would need its own decision.)
 2. **If it passes: 8 learners** with at least four first languages, and 2 fluent speakers, 48 words each, with consent.
    Three fluent listeners choose without knowing the target; where all three agree is the truth. All must hold:
    - at least 90% agreement with the listeners;

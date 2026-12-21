@@ -729,3 +729,12 @@ nextjs` and redeploying fixed it.
 - **Why:** text squashes the character it runs into and lets go when it has passed. If the stage turned Pip into the
   next friend mid-press, the letting go went to that friend, and Pip kept the squash until its next scene.
 - **Fix:** the stage remembers who is squashed by name instead of by place on stage, and lets go of exactly them.
+
+## Miso and Bloop approved, both on Google
+
+- **Decision:** the engineer approved playable Miso and Bloop, built side by side in two worktrees rather than Miso
+  first. AGENTS.md "Scope agreed" now lists them, so the plans are no longer only research.
+- **Bloop's judge is Gemini alone.** The plan compared Gemini, Azure and an open phoneme model. Keeping one vendor means
+  one key and one data agreement; Azure stays written down as the fallback if Gemini misses the 90% mark.
+- **Still gated:** Miso's trial decides whether its screens get built, and the sound test decides Bloop's Mouth round.
+  Both run on a free-tier key with invented conversations and our own voices only.

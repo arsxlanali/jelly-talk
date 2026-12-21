@@ -1,7 +1,7 @@
 # Slice: Miso, travel scenes where something goes wrong
 
-Status: **proposed**, 21 December 2026. Not approved to build. AGENTS.md "Scope agreed" lists playable Miso as v2, so
-approving this plan also means changing that line.
+Status: **approved**, 21 December 2026, and added to AGENTS.md "Scope agreed". Step 1 (the trial) still decides
+whether steps 2 to 4 are built.
 
 ## Goal
 

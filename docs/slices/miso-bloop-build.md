@@ -1,6 +1,7 @@
-# Build plan: Miso, then Bloop
+# Build plan: Miso and Bloop
 
-Status: **proposed**, 21 December 2026. What each friend does and why is in [miso-travel.md](miso-travel.md) and
+Status: **approved**, 21 December 2026. Miso and Bloop are built in parallel, each on its own branch and worktree
+(`feat/miso-travel`, `feat/bloop-sounds`), both on Google's models. What each friend does and why is in [miso-travel.md](miso-travel.md) and
 [bloop-sounds.md](bloop-sounds.md). This file is how we build them: the order, the files, the checks, and when to stop.
 
 ## Order
@@ -113,9 +114,10 @@ git-ignored folder; the agent reads them, the engineer spot-checks three.
 
 ## Bloop
 
-1. **Now, on its own small branch:** fix the two lines in `cast.ts` that promise to hear a swallowed "th". We can't.
-2. **The sound test.** The engineer records 80 single words; Gemini, Azure and an open model each say which word they
-   heard. Below 90% for all of them, the Mouth round is dropped.
+1. **First commit on `feat/bloop-sounds`:** fix the two lines in `cast.ts` that promise to hear a swallowed "th". We
+   can't.
+2. **The sound test.** The engineer records 80 single words; Gemini says which word it heard. Below 90%, the Mouth
+   round is dropped.
 3. **Ear and Echo rounds.** Honest whatever the test says. Most of the work is about 200 word clips.
 4. **Mouth round,** only if the test passes, first with our voices and then with 8 learners.
 
