@@ -34,11 +34,10 @@ test("the talk page is a character select: the arrows flip through the cast, and
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("heading", { name: "Miso" })).toBeVisible();
 
-  // A shared link opens on that friend. Someone who isn't ready yet is never sold, on Free either; Bloop's game is.
+  // A shared link opens on that friend.
   await page.goto("/talk/miso");
   await expect(page.getByRole("heading", { name: "Miso" })).toBeVisible();
-  await expect(page.getByText("Miso is still learning their lines.")).toBeVisible();
-  await expect(page.getByRole("link", { name: /Unlock/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Unlock Miso" })).toBeVisible();
   await page.goto("/talk/bloop");
   await expect(page.getByRole("link", { name: "Unlock Bloop" })).toBeVisible();
 });

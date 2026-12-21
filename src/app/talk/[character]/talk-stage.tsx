@@ -21,6 +21,7 @@ import {
 } from "@/features/characters/cast";
 import { DEFAULT_PIP_TOPIC, type PipTopic } from "@/features/characters/pip-topics";
 import { INTERVIEW_STEPS, questionReached } from "@/features/characters/interview";
+import type { TravelScene } from "@/features/characters/travel-scenes";
 import type { Mood } from "@/features/jelly/brain/expressions";
 import { moodFromLine } from "@/features/jelly/brain/mood-from-line";
 import { JellyStage, LockGlyph, PlusPadlock } from "@/features/jelly/components/jelly-stage";
@@ -38,6 +39,7 @@ import {
 } from "@/features/voice/components/call-panels";
 import { SoundIcon, SoundOffIcon } from "@/components/ui/icons";
 import { InterviewSetup, InterviewStart } from "@/features/voice/components/interview-setup";
+import { SceneGoal, SceneSetup, SceneStart } from "@/features/voice/components/scene-setup";
 import { earProgress, EarRoundPicker, EarRoundPlay } from "@/features/ear/components/ear-round";
 import { useEarRound, type EarRound } from "@/features/ear/hooks/use-ear-round";
 import { useFinishCall } from "@/features/feedback/hooks/use-finish-call";
@@ -129,7 +131,7 @@ const callBeat = (id: CastId): Beat => ({
 });
 
 /**
- * Setting up a call that needs answers first (Sterling's interview): the caller on its own wall, in its room (its
+ * Setting up a call that needs answers first (Sterling's interview, Miso's scene): the caller on its own wall, in its room (its
  * jelly furniture pops in) with its giant word behind, stepped aside to the right on wide screens and up to the top
  * on a phone, so the setup panel can come in beside it.
  */
@@ -225,8 +227,10 @@ const noneLocked: readonly CastId[] = [];
  */
 export function TalkStage({ initial }: { initial: CastId }) {
   const { picked, pick, step, explored } = usePicked(initial);
-  /** Sterling's setup is open on the stage (before his interview starts). */
+  /** The caller's setup is open on the stage (before Sterling's interview or Miso's scene starts). */
   const [settingUp, setSettingUp] = useState(false);
+  /** The scene picked for Miso: its goal stays on screen during the call. */
+  const [scene, setScene] = useState<TravelScene>();
   const plus = usePlan().plan === "plus";
   const callable = characterIdSchema.safeParse(picked);
   const caller: CharacterId = callable.success ? callable.data : "pip";
@@ -277,7 +281,7 @@ export function TalkStage({ initial }: { initial: CastId }) {
       <CallStatus status={call.status} name={name} />
       {busy ? (
         <>
-          <CallHeader name={name} clock={call.clock} progress={interviewProgress(caller, call.lines)} />
+          <CallHeader name={name} clock={call.clock} progress={callProgress(caller, call.lines, scene)} />
           <CallControls call={call} name={name} panels={panels} setPanels={setPanels} />
         </>
       ) : (
@@ -286,7 +290,7 @@ export function TalkStage({ initial }: { initial: CastId }) {
           nav={{ name, soundOn: touch.soundOn, onSound: touch.toggleSound }}
           select={{ picked, onStep: step, hint: !explored, plus }}
           friend={{ picked, plus, call, finish, ear: game.ear }}
-          setup={{ open: settingUp, set: setSettingUp }}
+          setup={{ open: settingUp, set: setSettingUp, onScene: setScene }}
         />
       )}
       <TranscriptPanel lines={call.lines} name={name} open={transcriptOpen} />
@@ -362,8 +366,12 @@ function TalkNav({ name, soundOn, onSound }: NavProps) {
   );
 }
 
-/** "Question 2 of 5" under Sterling's clock, once he has asked the first one; nothing for anyone else. */
-function interviewProgress(caller: CharacterId, lines: LiveCall["lines"]): string | undefined {
+/**
+ * What stays under the clock: "Question 2 of 5" once Sterling has asked the first one, the goal of Miso's scene, and
+ * nothing for Pip.
+ */
+function callProgress(caller: CharacterId, lines: LiveCall["lines"], scene?: TravelScene): ReactNode {
+  if (caller === "miso" && scene) return <SceneGoal scene={scene} />;
   if (caller !== "sterling") return undefined;
   const reached = questionReached(
     lines.filter((line) => line.speaker === "character").map((line) => line.text),
@@ -378,9 +386,9 @@ const LAST_SECONDS = 30;
  * In a call the top of the screen says who you are talking to and for how long, as a phone call does: the name, and
  * "Calling…" or the time left under it.
  */
-type HeaderProps = { name: string; clock: LiveCall["clock"]; progress: string | undefined };
+type HeaderProps = { name: string; clock: LiveCall["clock"]; progress: ReactNode };
 
-/** A call's header: who, the time left (in the rim colour for the last seconds), and the interview's step. */
+/** A call's header: who, the time left (in the rim colour for the last seconds), and the interview's step or the scene's goal. */
 function CallHeader({ name, clock, progress }: HeaderProps) {
   const last = clock !== undefined && clock.left <= LAST_SECONDS;
   return (
@@ -402,7 +410,7 @@ function CallHeader({ name, clock, progress }: HeaderProps) {
   );
 }
 
-type StageHeaderProps = { name: string; line: ReactNode; lineClass: string; progress: string | undefined };
+type StageHeaderProps = { name: string; line: ReactNode; lineClass: string; progress: ReactNode };
 
 /** Over a character who has the stage (a call, Bloop's round): its name, a line under it, and how far along. */
 function StageHeader({ name, line, lineClass, progress }: StageHeaderProps) {
@@ -448,27 +456,48 @@ function SoundGame({ name, round }: { name: string; round: EarRound }) {
 type BeforeCallProps = {
   select: PickerProps;
   friend: Omit<FriendProps, "onSetUp">;
-  setup: { open: boolean; set: (open: boolean) => void };
+  setup: SetupState;
 };
+
+type SetupState = { open: boolean; set: (open: boolean) => void; onScene: (scene: TravelScene) => void };
 
 /** Outside a call: the select with the picked friend's offer, or the caller's setup beside it once opened. */
 function BeforeCall({ select, friend, setup }: BeforeCallProps) {
   if (setup.open)
     return (
       <SetupBody>
-        <InterviewSetup
-          onClose={() => setup.set(false)}
-          onDone={(interview) => {
-            setup.set(false);
-            void friend.call.start({ interview });
-          }}
-        />
+        <CallerSetup picked={friend.picked} call={friend.call} setup={setup} />
       </SetupBody>
     );
   return (
     <SelectBody {...select}>
       <FriendBody {...friend} onSetUp={() => setup.set(true)} />
     </SelectBody>
+  );
+}
+
+/** The questions before a call: Miso's scenes, or Sterling's interview. The last answer starts the call. */
+function CallerSetup({ picked, call, setup }: { picked: CastId; call: LiveCall; setup: SetupState }) {
+  const close = () => setup.set(false);
+  if (picked === "miso")
+    return (
+      <SceneSetup
+        onClose={close}
+        onDone={(scene) => {
+          close();
+          setup.onScene(scene);
+          void call.start({ scene });
+        }}
+      />
+    );
+  return (
+    <InterviewSetup
+      onClose={close}
+      onDone={(interview) => {
+        close();
+        void call.start({ interview });
+      }}
+    />
   );
 }
 
@@ -574,7 +603,7 @@ type BodyProps = {
   caller: CharacterId;
   finish: ReturnType<typeof useFinishCall>;
   plus: boolean;
-  /** Opens a setup on the stage before a call that needs one (Sterling's interview). */
+  /** Opens a setup on the stage before a call that needs one (Sterling's interview, Miso's scene). */
   onSetUp: () => void;
 };
 
@@ -601,6 +630,15 @@ function CallBody({ call, caller, finish, plus, onSetUp }: BodyProps) {
         connecting={call.status === "starting"}
         onStart={(interview) => void call.start({ interview })}
         onSetUp={onSetUp}
+      />
+    );
+  if (caller === "miso")
+    return (
+      <SceneStart
+        failure={call.failure}
+        connecting={call.status === "starting"}
+        onSetUp={onSetUp}
+        onRetry={start}
       />
     );
   return (

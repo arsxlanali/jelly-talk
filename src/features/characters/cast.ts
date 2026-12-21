@@ -5,7 +5,7 @@ import { bodyColours, type PaletteSeed } from "./palette";
 /**
  * The cast: single source of truth for who the characters are. Safe for the browser: the voice prompts live in
  * src/server/services/character-prompts.ts so they never ship to the client. All four are shown; Sterling, Bloop and
- * Miso are Plus. Pip (free) and Sterling (Plus, mock interviews) take calls; Bloop and Miso are still to come.
+ * Miso are Plus. Pip (free chats), Sterling (mock interviews) and Miso (travel scenes) take calls; Bloop plays.
  */
 export const castIdSchema = z.enum(["pip", "sterling", "bloop", "miso"]);
 export type CastId = z.infer<typeof castIdSchema>;
@@ -237,11 +237,11 @@ export const cast: Record<CastId, Character> = {
     mode: "Travel",
     niche: "Travel",
     tier: "plus",
-    pitch: "Orders the coffee, misses the train and asks for directions with you.",
+    pitch: "Plays the waiter and the hotel desk, so you can rehearse the trip before you take it.",
     word: "Tickets",
     invite: {
       line: "Bags packed, tickets ready.",
-      aside: "Let me out and we’ll order that coffee together.",
+      aside: "Let me out and we’ll order lunch together.",
     },
     look: misoLook,
     palette: palettes.miso,
