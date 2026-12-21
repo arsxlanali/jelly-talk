@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { finishGoogle, isSavedAccount, startGoogle } from "./account";
+import { finishGoogle, isSavedAccount, startGoogle, switchToExisting } from "./account";
 import { sessionClient } from "./visitor";
 const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   signInWithOAuth: vi.fn(),
   exchangeCodeForSession: vi.fn(),
 }));
+vi.mock("@/server/db/subscriptions", () => ({ readSubscription: vi.fn() }));
 vi.mock("./visitor", () => ({ sessionClient: () => Promise.resolve({ auth: mocks }) }));
 const guest = { id: "original-owner", is_anonymous: true };
 const saved = { id: "original-owner", is_anonymous: false };
@@ -76,5 +77,54 @@ describe("Google first authentication", () => {
       .mockResolvedValueOnce({ data: { user: null }, error: null })
       .mockResolvedValueOnce({ data: { user: saved }, error: null });
     expect(await finishGoogle(await sessionClient(), "code", "login")).toBe(true);
+  });
+});
+
+describe("opening an account that already exists", () => {
+  const callback = "https://example.com/auth/callback";
+  const nextYear = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+  const withSubscription = (subscription: unknown) => ({
+    client: sessionClient,
+    subscription: vi.fn().mockResolvedValue(subscription),
+  });
+  const none = { ok: true, subscription: null };
+
+  it("signs the guest in instead of linking, which Google's account has already refused", async () => {
+    expect(await switchToExisting(callback, withSubscription(none))).toMatchObject({
+      ok: true,
+      mode: "switch",
+    });
+    expect(mocks.signInWithOAuth).toHaveBeenCalled();
+    expect(mocks.linkIdentity).not.toHaveBeenCalled();
+  });
+
+  it("keeps a guest who has Plus: the subscription would be lost with them", async () => {
+    const paid = { ok: true, subscription: { status: "trialing", currentPeriodEnd: nextYear } };
+    expect(await switchToExisting(callback, withSubscription(paid))).toEqual({
+      ok: false,
+      reason: "has_plus",
+    });
+    expect(mocks.signInWithOAuth).not.toHaveBeenCalled();
+  });
+
+  it("keeps the guest when their plan can't be read, in case they have Plus", async () => {
+    const down = { ok: false, reason: "database_unavailable", cause: "down" };
+    expect(await switchToExisting(callback, withSubscription(down))).toEqual({ ok: false });
+    expect(mocks.signInWithOAuth).not.toHaveBeenCalled();
+  });
+
+  it("finishes only for a guest, and only into a permanent account", async () => {
+    const other = { ...saved, id: "existing-owner" };
+    const finish = async (before: object | null, after: object) => {
+      mocks.getUser
+        .mockReset()
+        .mockResolvedValueOnce({ data: { user: before }, error: null })
+        .mockResolvedValueOnce({ data: { user: after }, error: null });
+      return finishGoogle(await sessionClient(), "code", "switch");
+    };
+    expect(await finish(guest, other)).toBe(true);
+    expect(await finish(guest, { ...guest, id: "another-guest" })).toBe(false);
+    expect(await finish(saved, other)).toBe(false);
+    expect(await finish(null, other)).toBe(false);
   });
 });

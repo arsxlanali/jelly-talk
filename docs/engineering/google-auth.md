@@ -7,7 +7,7 @@ Approved 21 December 2026: Google is the primary registration/login method. The 
 - `/practice` offers Continue with Google for guests or visitors without a session.
 - A same-origin server action chooses `linkIdentity` for the verified guest, `signInWithOAuth` for a visitor without a session, or returns an already permanent account directly to practice.
 - Supabase SSR uses PKCE. `/auth/callback` exchanges the code, verifies the account and only commits pending session cookies when the owner check succeeds. Guest linking must preserve UUID, so reports, Stripe mapping and usage remain unchanged.
-- Cancellation, expired callbacks and existing-account linking conflicts preserve the original guest cookies. The page explains the issue. No email matching or automatic account merging is performed. Existing Google accounts can be opened in another browser; a verified transactional merge is a later slice.
+- Cancellation, expired callbacks and existing-account linking conflicts preserve the original guest cookies. The page explains the issue. No email matching or automatic account merging is performed. A guest whose Google account already has its own practice is asked first ("You already have an account"), told that their guest calls stay behind, and then signed in to it (`switchToExisting`). A guest with Plus is never offered this: the subscription belongs to the guest. A verified transactional merge is a later slice.
 - Permanent accounts can sign out on the practice page. Local sign-out removes this browser's session; it does not delete reports.
 - No email-code forms, extra Google scopes, provider tokens in logs or service-role account creation.
 

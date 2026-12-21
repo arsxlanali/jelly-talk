@@ -1,20 +1,31 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { googleIntentSchema, type GoogleIntent } from "@/features/auth/schema";
 import { authEnv, supabaseEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { finishGoogle } from "@/server/services/account";
+
+/** Supabase's reason when a guest picks a Google account that already belongs to someone's saved practice. */
+const ALREADY_HAS_ACCOUNT = "identity_already_exists";
+
+/** Where they land if nobody gets signed in: the choice to open the account they already have, or a plain retry. */
+const withoutSession = (intent: GoogleIntent | undefined, params: URLSearchParams): string =>
+  intent === "link" && params.get("error_code") === ALREADY_HAS_ACCOUNT
+    ? "/practice?auth=existing"
+    : "/practice?auth=failed";
 
 /** Buffer SDK cookies so cancellation, conflict or a mismatched identity cannot replace the guest session. */
 export async function GET(request: Request) {
   const requestId = crypto.randomUUID();
   const store = await cookies();
-  const intent = store.get("google_auth_intent")?.value;
+  const pendingIntent = googleIntentSchema.safeParse(store.get("google_auth_intent")?.value);
+  const intent = pendingIntent.success ? pendingIntent.data : undefined;
   const params = new URL(request.url).searchParams;
-  let destination = "/practice?auth=failed";
+  let destination = withoutSession(intent, params);
   try {
     const origin = new URL(authEnv().APP_URL).origin;
     const code = params.get("code");
-    if ((intent === "link" || intent === "login") && code && code.length <= 4096 && !params.has("error")) {
+    if (intent && code && code.length <= 4096 && !params.has("error")) {
       const env = supabaseEnv();
       const pending: { name: string; value: string; options: CookieOptions }[] = [];
       const jar = new Map(store.getAll().map(({ name, value }) => [name, value]));

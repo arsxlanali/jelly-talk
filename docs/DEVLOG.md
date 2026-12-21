@@ -831,3 +831,16 @@ nextjs` and redeploying fixed it.
   a few seconds never helps against a daily cap, so the script now says so and stops. The clips were made on the paid key.
 - **What the judge can't tell us:** it hears the right word even when it is said very fast. Comparing lengths across the
   four voices found Algenib's "man" at 0.19 s against 0.40 to 0.84 s for the others. A fluent listener still decides.
+
+## The way back in that wasn't there
+
+- **What the engineer hit on the live site:** sign-in failed with `identity_already_exists`. Trying Pip makes a guest,
+  "Sign in" links Google to that guest, and Supabase refuses when the Google account already has a user. The page said
+  "open it in another browser": a dead end for every returning learner who tried Pip before signing in.
+- **The engineer's call: ask, then open it.** "You already have an account" says that this browser's guest calls stay
+  behind, then signs in for real. Moving the calls across was turned down for now: it needs a migration, and rules for
+  two Plus plans meeting.
+- **Pushback from the engineer:** "Use another Google account" repeated what Google's own picker does. The card now has
+  one button.
+- **A guest with Plus is never offered the switch,** because the subscription belongs to the guest. If the plan can't
+  be read, the server refuses too. Everywhere else "free" is the safe guess; here it would cost someone what they paid.

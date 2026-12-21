@@ -52,6 +52,27 @@ describe("Google callback", () => {
     expect(response.headers.get("location")).toBe("https://pip.example/practice?auth=failed");
     expect(mocks.set).not.toHaveBeenCalled();
   });
+  it("offers the account that already exists, without touching the guest's cookies", async () => {
+    const conflict =
+      "https://pip.example/auth/callback?error=server_error&error_code=identity_already_exists";
+    expect((await GET(new Request(conflict))).headers.get("location")).toBe(
+      "https://pip.example/practice?auth=existing",
+    );
+    expect(mocks.finish).not.toHaveBeenCalled();
+    expect(mocks.set).not.toHaveBeenCalled();
+    // Only a guest who was saving their practice gets the offer: anyone can type the address.
+    mocks.get.mockReturnValue(undefined);
+    expect((await GET(new Request(conflict))).headers.get("location")).toBe(
+      "https://pip.example/practice?auth=failed",
+    );
+  });
+  it("finishes a switch the guest asked for", async () => {
+    mocks.get.mockReturnValue({ value: "switch" });
+    mocks.finish.mockResolvedValue(true);
+    const response = await GET(new Request("https://pip.example/auth/callback?code=test"));
+    expect(mocks.finish).toHaveBeenCalledWith({}, "test", "switch", undefined);
+    expect(response.headers.get("location")).toBe("https://pip.example/practice");
+  });
   it("requires a pending intent and does not exchange cancelled callbacks", async () => {
     await GET(new Request("https://pip.example/auth/callback?error=access_denied"));
     expect(mocks.finish).not.toHaveBeenCalled();
