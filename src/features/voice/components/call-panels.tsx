@@ -209,8 +209,7 @@ export function CallEnded({
       <Offer
         card={
           <p role="status">
-            {name} is writing your 3 fixes…{" "}
-            <span className="text-world-muted">Only takes a few seconds.</span>
+            {name} is writing your fixes… <span className="text-world-muted">Only takes a few seconds.</span>
           </p>
         }
         action={

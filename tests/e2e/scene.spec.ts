@@ -142,6 +142,19 @@ test("a scene that nearly worked, or didn't, says so and still shows the line th
   }
 });
 
+test("a scene with nothing to fix still opens with how it ended, and never counts zero fixes", async ({
+  page,
+}) => {
+  const ended = endedAs("got_it");
+  await page.route(`**/api/sessions/${sessionId}`, (route) =>
+    route.fulfill({ json: { ...ended, feedback: { ...ended.feedback, fixes: [] } } }),
+  );
+  await page.goto(`/result/${sessionId}?with=miso`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("You got the room.");
+  await expect(page.getByRole("heading", { name: "Nothing to fix this time" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Your fixes" })).toHaveCount(0);
+});
+
 test("a scene with too little said gets advice about scenes, not about your day", async ({ page }) => {
   await page.route(`**/api/sessions/${sessionId}`, (route) =>
     route.fulfill({ json: { status: "too_short", characterId: "miso" } }),

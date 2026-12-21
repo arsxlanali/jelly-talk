@@ -136,9 +136,6 @@ type ReadyProps = {
   practice?: ReactNode;
 };
 
-const fixesTitle = (count: number) =>
-  count === 1 ? "1 thing to say better" : `${count} things to say better`;
-
 /** The rest of what the call showed, in one card: the best line, the range and the filler words. */
 function AboutTheCall({ feedback }: { feedback: SharedFeedback }) {
   return (
@@ -155,44 +152,87 @@ function AboutTheCall({ feedback }: { feedback: SharedFeedback }) {
   );
 }
 
+const fixesTitle = (count: number) =>
+  count === 0
+    ? "Nothing to fix this time"
+    : count === 1
+      ? "1 thing to say better"
+      : `${count} things to say better`;
+
+type HeaderProps = { title: string; children: ReactNode };
+
+function ReadyHeader({ title, children }: HeaderProps) {
+  return (
+    <header className="flex flex-col gap-3">
+      <h1
+        id="result-title"
+        className="font-display text-5xl leading-none font-semibold text-balance md:text-6xl"
+      >
+        {title}
+      </h1>
+      <p className="text-lg text-world-muted">{children}</p>
+    </header>
+  );
+}
+
+/** A played scene opens the page: did they get what they came for, and the moment that decided it. */
+function SceneOpening({ scene, count }: { scene: PlayedScene; count: number }) {
+  return (
+    <>
+      <ReadyHeader title={sceneTitle(scene)}>
+        You came to {travelScenes[scene.id].goal.toLowerCase()}.
+      </ReadyHeader>
+      <SceneOutcome result={scene.result} />
+      <div className="flex flex-col gap-1">
+        <h2 className="font-display text-3xl leading-tight font-semibold">{fixesTitle(count)}</h2>
+        <p className="text-lg text-world-muted">
+          {count === 0 ? "Nothing you said needed correcting." : "Say each one out loud once."}
+        </p>
+      </div>
+    </>
+  );
+}
+
+/** Any other call opens with what there is to say better. */
+function CallOpening({ name, count }: { name: string; count: number }) {
+  return (
+    <ReadyHeader title={fixesTitle(count)}>
+      {count === 0
+        ? `Nothing you said to ${name} needed correcting. Here is what the call showed.`
+        : `From your call with ${name}. Say each one out loud once.`}
+    </ReadyHeader>
+  );
+}
+
 /**
  * The moment of value: what to say better, in their own sentences. The report comes straight after the fixes, while
- * they are fresh; practice and the smaller notes follow. After a scene, how it ended comes first.
+ * they are fresh; practice and the smaller notes follow. With nothing to fix, what the call showed (their best line,
+ * their range) is the news, so it comes first. After a scene, how it ended comes before all of it.
  */
 export function ResultReady({ name, feedback, scene, unlock, practice }: ReadyProps) {
-  const fixes = fixesTitle(feedback.fixes.length);
+  const count = feedback.fixes.length;
+  const about = <AboutTheCall feedback={feedback} />;
+  const report = <Report report={feedback.report} unlock={unlock} />;
   return (
     <article aria-labelledby="result-title" className="flex flex-col gap-8">
-      <header className="flex flex-col gap-3">
-        <h1
-          id="result-title"
-          className="font-display text-5xl leading-none font-semibold text-balance md:text-6xl"
-        >
-          {scene ? sceneTitle(scene) : fixes}
-        </h1>
-        <p className="text-lg text-world-muted">
-          {scene
-            ? `You came to ${travelScenes[scene.id].goal.toLowerCase()}.`
-            : `From your call with ${name}. Say each one out loud once.`}
-        </p>
-      </header>
-      {scene && (
+      {scene ? <SceneOpening scene={scene} count={count} /> : <CallOpening name={name} count={count} />}
+      {count === 0 ? (
         <>
-          <SceneOutcome result={scene.result} />
-          <div className="flex flex-col gap-1">
-            <h2 className="font-display text-3xl leading-tight font-semibold">{fixes}</h2>
-            <p className="text-lg text-world-muted">Say each one out loud once.</p>
-          </div>
+          {about}
+          {report}
+        </>
+      ) : (
+        <>
+          <ol aria-label="Your fixes" className="flex flex-col gap-4">
+            {feedback.fixes.map((fix) => (
+              <Fix key={fix.said} {...fix} />
+            ))}
+          </ol>
+          {report}
+          {practice}
+          {about}
         </>
       )}
-      <ol aria-label="Your fixes" className="flex flex-col gap-4">
-        {feedback.fixes.map((fix) => (
-          <Fix key={fix.said} {...fix} />
-        ))}
-      </ol>
-      <Report report={feedback.report} unlock={unlock} />
-      {practice}
-      <AboutTheCall feedback={feedback} />
     </article>
   );
 }

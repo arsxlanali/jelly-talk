@@ -118,6 +118,16 @@ describe("finishCall", () => {
     expect(result).toMatchObject({ ok: true, result: { feedback: { report: modelFeedback.report } } });
   });
 
+  it("saves an answer with nothing to fix as ready, not as a failure to retry", async () => {
+    const clean = { ...modelFeedback, fixes: [] };
+    const d = deps(
+      { ok: true, transcript: [enoughWords], characterId: "pip", interview: undefined, scene: undefined },
+      { ok: true, data: clean, costUsd: 0.002, tokens: { input: 900, output: 200 }, ms: 1500 },
+    );
+    const result = await finishCall(finish, d);
+    expect(result).toMatchObject({ ok: true, result: { status: "ready", feedback: { fixes: [] } } });
+  });
+
   it(`skips the model when the learner said under ${MIN_LEARNER_WORDS} words`, async () => {
     const d = deps({
       ok: true,

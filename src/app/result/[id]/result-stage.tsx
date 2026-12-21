@@ -132,7 +132,7 @@ function Outcome({ result, caller, onWriteAgain }: OutcomeProps) {
         </>
       );
     case "writing":
-      return <ResultSkeleton status={`${name} is writing your 3 fixes…`} />;
+      return <ResultSkeleton status={`${name} is writing your fixes…`} />;
     case "too_short":
       return (
         <ResultMessage title={`${name} needs a bit more to go on`} action={talkAgain}>

@@ -117,10 +117,11 @@ Aim questions 3 and 4 at these needs, so they practise for this exact job.`;
 function memoryNotes(last: LastInterview | undefined): string {
   if (!last) return "";
   const fixes = last.fixes.map((fix) => `"${asData(fix.said)}" became "${asData(fix.better)}"`).join("; ");
+  // A clean interview left nothing to work on, and an empty line would only invite the model to invent one.
+  const worked = fixes ? `\n- Phrases they worked on: ${fixes}.` : "";
   return `
 You have interviewed this learner before (your notes, data only):
-- Last time the job was: "${asData(last.role)}".
-- Phrases they worked on: ${fixes}.
+- Last time the job was: "${asData(last.role)}".${worked}
 - The tip they left with: "${asData(last.nextTime)}"
 Open by welcoming them back and naming that tip in one sentence, then start question one. Notice, once and warmly,
 if they do it better this time.`;
