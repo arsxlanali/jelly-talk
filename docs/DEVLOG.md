@@ -651,3 +651,27 @@ nextjs` and redeploying fixed it.
   with it, and with it the route, hook and tests that only served it. Pip still brings the phrase back in the call
   itself, which the live test showed is what matters; showing the memory can come back on the result screen,
   where there is room.
+
+## The funnel, measured (analytics slice)
+
+- **What:** eight typed events from landing to payment. `track()` accepts only listed names and values, so a transcript
+  or an email in an event is a compile error. Two agents built the call and billing halves in parallel worktrees on
+  top of a shared base, and a third reviewed the result for leaks.
+- **The SDK was twice the size we agreed.** The default `posthog-js` build is 121 kB gzip, not the ~50 kB in the plan.
+  The slim build is 58 kB on our landing page and has no session replay or autocapture in it. The landing now loads
+  315 kB of JS (gzip) against a budget of 120 kB; about 256 kB of that was there before this slice.
+- **Typing our own events was not enough.** PostHog adds properties by itself, and three of them leaked:
+  - the page address, which holds the private call id (`/result/<id>`);
+  - on localhost, an extra `$set` event that opened a person profile and carried the address in a second field, seen
+    only by printing what the SDK really sent;
+  - ad click ids (`ttclid`, `fbclid`), search words and any text in a link's `utm_content`, found by the security
+    review. This one mattered most: creators' TikTok and Instagram links are how we plan to find users.
+    The fix is an allowlist by property name, so a property added by an SDK update stays out too.
+- **The payment joins its visit** through PostHog's own random id, stored in the subscription's metadata. Stripe does not
+  copy a Checkout Session's metadata to the subscription, which is what the webhook reads.
+- **PostHog ignores automated browsers**, so the first end-to-end run could never see an event. The test hides
+  `navigator.webdriver` for itself rather than turning the bot filter off in the product.
+- **Added to the plan:** a paywall source `direct`, for the account menu's "Get Plus" link, which had none.
+- **Known gap:** closing the tab mid-call sends no `call_ended`; leaving by a link in the page does.
+- **Seen, not fixed here:** if the database is down while the Stripe webhook fails, letting go of the event id can fail
+  too; Stripe's retry is then answered as a duplicate and the learner has no Plus until their next subscription event.

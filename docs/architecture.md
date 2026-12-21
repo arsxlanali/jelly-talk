@@ -179,19 +179,30 @@ deleted with the account (`on delete cascade`). Analytics never receives transcr
 - **Health:** `GET /api/health` checks the database; an external uptime ping can watch it.
 - **Product analytics (PostHog):** event names are `object_action`, snake_case:
 
-| Event                | Properties                                           | Where            |
-| -------------------- | ---------------------------------------------------- | ---------------- |
-| `landing_viewed`     | `referrer`                                           | client           |
-| `call_started`       | `character`, `is_anonymous`                          | client           |
-| `call_ended`         | `character`, `seconds`, `ended_by: user\|cap\|error` | client           |
-| `result_viewed`      | `session_id`                                         | client           |
-| `paywall_viewed`     | `source: result\|locked_character\|daily_cap`        | client           |
-| `checkout_started`   | `plan: monthly\|yearly`                              | server action    |
-| `checkout_completed` | `plan`, `trial`                                      | webhook (server) |
-| `character_unlocked` | `character`                                          | client           |
-| `daily_cap_hit`      | `tier`                                               | server           |
+| Event                | Properties                                                               | Where                                             |
+| -------------------- | ------------------------------------------------------------------------ | ------------------------------------------------- |
+| `landing_viewed`     | none (PostHog adds the referrer)                                         | client                                            |
+| `call_started`       | `character`, `is_anonymous`                                              | client, once the call is live                     |
+| `call_ended`         | `character`, `seconds`, `ended_by: user\|cap\|error`                     | client                                            |
+| `result_viewed`      | `character`, `status: ready\|too_short\|failed`                          | client                                            |
+| `paywall_viewed`     | `source: result\|locked_character\|daily_cap\|direct`                    | client, free visitors only                        |
+| `checkout_started`   | `plan: monthly\|yearly`                                                  | client                                            |
+| `checkout_completed` | `plan`, `trial`                                                          | webhook (server), once the subscription is stored |
+| `daily_cap_hit`      | `tier: free\|plus`, `reason: cap_reached\|month_cap_reached\|ip_limited` | client, from the voice route's 429                |
 
 The funnel to watch is `landing_viewed → call_started → result_viewed → paywall_viewed → checkout_completed`.
+`BrowserEvents` in `src/lib/analytics-events.ts` is the source of truth: values are fixed words, numbers and booleans,
+so free text does not compile. PostHog also reads the page's address into properties of its own, so `cleanProperties`
+in `analytics.ts` filters every event before it is sent: addresses are cut to their route (`/result/<id>` names a private
+call), and ad click ids, search words and unlisted properties are dropped. Of a link's campaign tags only `utm_source`,
+`utm_medium` and `utm_campaign` pass, as one short word each. Automatic pageviews, autocapture, person profiles and
+remote settings are off, and without `NEXT_PUBLIC_POSTHOG_KEY` nothing starts.
+
+**Joining a payment to its visit:** the paywall posts PostHog's random browser id, checkout stores it in the
+subscription's metadata (`analytics_id`), and the webhook sends `checkout_completed` under it after the row is saved. Our
+own user id never goes to PostHog. The call has a 3 s timeout and no retry, and cannot fail the webhook: a lost event
+is cheaper than a lost subscription.
+
 Session replay stays off until consent and masking are designed.
 
 **Deferred, with the trigger that would bring each one in:** Sentry (the first paying users, or errors we cannot
