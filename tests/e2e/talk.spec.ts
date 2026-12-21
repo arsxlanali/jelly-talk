@@ -303,13 +303,16 @@ test("a member plays a whole ear round with Bloop: sixteen words, an answer each
   await page.goto("/talk/bloop");
   await page.getByRole("button", { name: "Start listening" }).click();
   const words = page.getByRole("group", { name: "Which word did you hear?" });
+  const progress = page.getByRole("progressbar", { name: "Round" });
   for (let go = 1; go <= 16; go++) {
-    await expect(page.getByText(`Word ${go} of 16`)).toBeVisible();
+    await expect(progress).toHaveAttribute("aria-valuenow", String(go));
     await words.getByRole("button").first().click();
     // A right answer moves on by itself after a moment; a wrong one waits for the learner to go on.
     const next = page.getByRole("button", { name: go < 16 ? "Next word" : "See how you did" });
     const movedOn =
-      go < 16 ? page.getByText(`Word ${go + 1} of 16`) : page.getByRole("heading", { name: /^Your ear/ });
+      go < 16
+        ? progress.and(page.locator(`[aria-valuenow="${go + 1}"]`))
+        : page.getByRole("heading", { name: /^Your ear/ });
     await expect(next.or(movedOn)).toBeVisible();
     if (await next.isVisible()) await next.click();
   }
@@ -319,4 +322,55 @@ test("a member plays a whole ear round with Bloop: sixteen words, an answer each
   await expect(page.getByRole("button", { name: "Start listening" })).toBeVisible();
   expect(missing).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test("the ear round answers back: a miss goes red and marks the bar, three right in a row earn a streak", async ({
+  page,
+}) => {
+  await page.route("**/api/plan", (route) => route.fulfill({ json: { plan: "plus" } }));
+  // Which word is playing: the clip's address names it (preloading fetches the next one but never plays it).
+  await page.addInitScript(() => {
+    window.Audio = class extends window.Audio {
+      override play() {
+        document.documentElement.dataset.lastClip = this.src;
+        return super.play();
+      }
+    };
+  });
+  const playing = async () => {
+    // The word plays after a short pause; the buttons wake up once it has.
+    await expect(words.getByRole("button").first()).toBeEnabled();
+    const src = (await page.locator("html").getAttribute("data-last-clip")) ?? "";
+    return decodeURIComponent(src.split("/").pop() ?? "").replace(/\.m4a$/, "");
+  };
+  const progress = page.getByRole("progressbar", { name: "Round" });
+  const words = page.getByRole("group", { name: "Which word did you hear?" });
+
+  await page.goto("/talk/bloop");
+  await page.getByRole("button", { name: "Start listening" }).click();
+  await expect(progress).toHaveAttribute("aria-valuenow", "1");
+  // Bloop settles before the first word: nothing to answer or replay yet.
+  await expect(page.getByText("Get ready…")).toBeVisible();
+  await expect(words.getByRole("button").first()).toBeDisabled();
+
+  const first = await playing();
+  await expect(page.getByRole("button", { name: "Slower" })).toBeEnabled();
+  await words
+    .getByRole("button")
+    .filter({ hasNotText: new RegExp(`^${first}$`) })
+    .click();
+  await expect(words.locator('[data-answer="wrong"]')).toHaveCount(1);
+  await expect(words.getByRole("button", { name: `Hear “${first}”` })).toHaveAttribute(
+    "data-answer",
+    "right",
+  );
+  await expect(progress.locator(".progress-step").first()).toHaveAttribute("data-mark", "wrong");
+  await page.getByRole("button", { name: "Next word" }).click();
+
+  for (let go = 2; go <= 4; go++) {
+    await expect(progress).toHaveAttribute("aria-valuenow", String(go));
+    await words.getByRole("button", { name: await playing(), exact: true }).click();
+    if (go === 4) await expect(page.getByText("3 in a row")).toBeVisible();
+  }
+  await expect(progress.locator(".progress-step").nth(1)).toHaveAttribute("data-mark", "right");
 });
