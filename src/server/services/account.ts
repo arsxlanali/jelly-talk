@@ -55,3 +55,9 @@ export async function finishGoogle(
   if (verified.error || !permanentUser(user)) return false;
   return mode !== "link" || user.id === previous?.id;
 }
+
+/** Ends this browser session only; reports remain owned by the permanent account. */
+export async function signOutCurrentAccount(deps = { client: sessionClient }): Promise<boolean> {
+  const { error } = await (await deps.client()).auth.signOut({ scope: "local" });
+  return !error;
+}

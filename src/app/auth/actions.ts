@@ -2,11 +2,10 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import type { AccountState } from "@/features/practice/schema";
+import type { AccountState } from "@/features/auth/schema";
 import { authEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { startGoogle } from "@/server/services/account";
-import { sessionClient } from "@/server/services/visitor";
 
 export async function continueWithGoogle(_previous: AccountState): Promise<AccountState> {
   let destination: string;
@@ -35,14 +34,4 @@ export async function continueWithGoogle(_previous: AccountState): Promise<Accou
     };
   }
   redirect(destination);
-}
-
-export async function signOutAccount(_previous: AccountState): Promise<AccountState> {
-  try {
-    const { error } = await (await sessionClient()).auth.signOut({ scope: "local" });
-    if (error) return { status: "error", message: "Couldn’t sign out. Please try again." };
-  } catch {
-    return { status: "error", message: "Couldn’t sign out. Please try again." };
-  }
-  redirect("/practice");
 }

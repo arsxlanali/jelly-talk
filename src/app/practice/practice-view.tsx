@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
 import { cast } from "@/features/characters/cast";
-import { GoogleAccount, SignOut } from "@/features/practice/components/account-form";
+import { GoogleAccount } from "@/features/practice/components/account-form";
 import { usePractice } from "@/features/practice/hooks/use-practice";
 import type { PracticeEntry } from "@/features/practice/schema";
-import { continueWithGoogle, signOutAccount } from "./actions";
+import { continueWithGoogle } from "@/app/auth/actions";
 
 function PracticeCard({ entry }: { entry: PracticeEntry }) {
   const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(entry.startedAt));
@@ -61,7 +61,6 @@ export function PracticeView() {
       ) : (
         <GoogleAccount guest={history.account === "guest"} action={continueWithGoogle} />
       )}
-      {history.account === "saved" && <SignOut action={signOutAccount} />}
       {history.entries.length ? (
         <section aria-labelledby="past-calls" className="flex flex-col gap-4">
           <h2 id="past-calls" className="font-display text-2xl font-semibold">

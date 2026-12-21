@@ -7,6 +7,10 @@ Decisions with real alternatives have an ADR in [decisions/](decisions/).
 
 See [Google authentication setup and flow](engineering/google-auth.md). `/practice` reads bounded owner-scoped session summaries through `/api/practice`; full reports retain the existing entitlement checks. Permanent accounts are recognized from verified Supabase identity and are never prompted for another email. Guest Google linking preserves UUID; callback cookie writes are committed only after owner verification. Existing-account conflicts preserve the guest instead of merging automatically. A result can offer a self-guided phrase recall exercise; it does not record a pronunciation or mastery score.
 
+## Account-aware navigation
+
+The landing, pre-call and shared page headers use one account control. A layout-level client provider reads `GET /api/account` (verified identity, bounded display name only; private/no-store), refreshes on navigation/tab return, and shows separate loading/error states. The invisible pathname observer is isolated in Suspense so static page shells remain prerenderable. Guests see Sign in, permanent accounts see practice and an accessible native disclosure. Google initiation lives in `app/auth/actions.ts`. Same-origin `POST /api/account/signout` invokes the shared local-signout service; the provider aborts stale status reads, clears its display state, and returns home only after success. No user table, report lookup or AI request is involved.
+
 ## 1. System
 
 ```mermaid

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AccountControl } from "@/features/auth/components/account-control";
 
 /** The way home on screens outside the landing: the name, on a jelly pill at the top. */
 export function HomePill() {
@@ -10,12 +11,9 @@ export function HomePill() {
       <Link href="/" className="jelly-surface px-5 py-2 font-display text-xl font-semibold jelly-card">
         Jelly Talk
       </Link>
-      <Link
-        href="/practice"
-        className="jelly-surface px-5 py-2 font-display text-lg font-semibold jelly-card"
-      >
-        Your practice
-      </Link>
+      <div className="jelly-surface flex items-center rounded-full p-1 jelly-card">
+        <AccountControl />
+      </div>
     </nav>
   );
 }

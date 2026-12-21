@@ -38,17 +38,3 @@ export function GoogleAccount({ guest, action }: Props) {
     </section>
   );
 }
-
-export function SignOut({ action }: { action: Props["action"] }) {
-  const [state, submit, pending] = useActionState(action, initial);
-  return (
-    <form action={submit} className="flex flex-col items-start gap-2">
-      <button className={buttonClass({ kind: "quiet" })} disabled={pending}>
-        {pending ? "Signing out…" : "Sign out"}
-      </button>
-      <p role="status" className="text-sm text-world-muted">
-        {state.message}
-      </p>
-    </form>
-  );
-}

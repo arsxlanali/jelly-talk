@@ -18,4 +18,4 @@ export const practiceHistorySchema = z.object({
   next: historyCursorSchema.nullable(),
 });
 export type PracticeHistory = z.infer<typeof practiceHistorySchema>;
-export type AccountState = { status: "idle" | "error"; message: string };
+export type { AccountState } from "@/features/auth/schema";
