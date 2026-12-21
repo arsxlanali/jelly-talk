@@ -134,7 +134,7 @@ test("with Plus, the pricing page still answers questions but never asks for mon
   await expect(page.getByRole("link", { name: /Not now|See the plans/ })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Meet the hard question here first." })).toHaveCount(0);
   const friends = page.getByRole("region", { name: "Who comes with Plus" });
-  await expect(friends.getByRole("link")).toHaveText(["Talk to Sterling"]);
+  await expect(friends.getByRole("link")).toHaveText(["Talk to Sterling", "Play with Bloop"]);
   await expect(page.getByRole("table", { name: "Free and Plus, side by side" })).toBeVisible();
   await page.getByRole("heading", { name: "How do I cancel?" }).click();
   await expect(page.getByText(/press “Manage or cancel Plus”/)).toBeVisible();
