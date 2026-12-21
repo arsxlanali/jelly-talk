@@ -1,5 +1,6 @@
 "use client";
 
+import { choiceChipClass } from "@/components/ui/choice-chip";
 import Link from "next/link";
 import { Fragment } from "react";
 import { buttonClass } from "@/components/ui/button";
@@ -54,8 +55,7 @@ function PracticeCard({ entry }: { entry: PracticeEntry }) {
   );
 }
 
-const chipClass =
-  "choice flex min-h-11 items-center gap-2 rounded-sm border-2 border-world-soft bg-world-tint px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus";
+const chipClass = `${choiceChipClass} gap-2`;
 
 /** All calls, or one character's niche. Toggle buttons, not tabs: the list below is the same list, narrowed. */
 function NicheFilter({ shown, onShow }: { shown?: CharacterId; onShow: (niche?: CharacterId) => void }) {

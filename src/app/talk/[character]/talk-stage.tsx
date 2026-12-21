@@ -35,7 +35,7 @@ import {
   MicPrimer,
   TranscriptPanel,
 } from "@/features/voice/components/call-panels";
-import { SoundIcon, SoundOffIcon } from "@/features/voice/components/icons";
+import { SoundIcon, SoundOffIcon } from "@/components/ui/icons";
 import { InterviewSetup, InterviewStart } from "@/features/voice/components/interview-setup";
 import { useFinishCall } from "@/features/feedback/hooks/use-finish-call";
 import { useLiveCall, type Caller, type LiveCall } from "@/features/voice/hooks/use-live-call";

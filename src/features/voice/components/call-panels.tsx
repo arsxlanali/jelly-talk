@@ -1,5 +1,6 @@
 "use client";
 
+import { choiceChipClass } from "@/components/ui/choice-chip";
 import Link from "next/link";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Offer } from "@/components/ui/offer";
@@ -69,8 +70,7 @@ export function MicPrimer({ name, topics, failure, connecting, onStart }: StartP
   );
 }
 
-const chipClass =
-  "choice flex min-h-11 items-center gap-1 rounded-sm border-2 border-world-soft bg-world-tint px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus";
+const chipClass = `${choiceChipClass} gap-1`;
 
 /**
  * What to chat about with Pip: one picked already, so "Talk to Pip" stays one tap. A job interview is Sterling's

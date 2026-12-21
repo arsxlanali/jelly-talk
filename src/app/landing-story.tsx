@@ -22,7 +22,7 @@ import { useTouchAnswers } from "@/features/jelly/hooks/use-touch-answers";
 import type { Beat } from "@/features/jelly/stage/director";
 import { Button, buttonClass } from "@/components/ui/button";
 import { NamePlate } from "@/components/ui/name-plate";
-import { SoundIcon, SoundOffIcon } from "@/features/voice/components/icons";
+import { SoundIcon, SoundOffIcon } from "@/components/ui/icons";
 import { track } from "@/lib/analytics";
 import { beats, openingBeat } from "./landing-beats";
 
