@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { earClip, earPairs, earVoices, soundContrasts } from "./sound-pairs";
 
@@ -26,6 +28,8 @@ describe("the Ear round", () => {
       .flatMap((word) => earVoices.map((voice) => earClip(word, voice)));
     expect(clips).toHaveLength(192);
     expect(new Set(clips).size).toBe(192);
+    // A word without its file is a round that can't be played: list the missing ones.
+    expect(clips.filter((clip) => !existsSync(join("public", clip)))).toEqual([]);
   });
 
   it("serves a clip from a lowercase voice folder", () => {

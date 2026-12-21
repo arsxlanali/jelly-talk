@@ -294,10 +294,11 @@ test("a member plays a whole ear round with Bloop: sixteen words, an answer each
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/api/plan", (route) => route.fulfill({ json: { plan: "plus" } }));
-  // Any real clip will do: the test checks the round, not which word was said.
-  await page.route("**/audio/bloop/words/**", (route) =>
-    route.fulfill({ path: "public/audio/pip/poke-1.m4a", contentType: "audio/mp4" }),
-  );
+  // The real clips, not a stand-in: a stand-in once hid that none of them had been committed.
+  const missing: string[] = [];
+  page.on("response", (response) => {
+    if (response.url().includes("/audio/bloop/words/") && !response.ok()) missing.push(response.url());
+  });
 
   await page.goto("/talk/bloop");
   await page.getByRole("button", { name: "Start listening" }).click();
@@ -316,5 +317,6 @@ test("a member plays a whole ear round with Bloop: sixteen words, an answer each
   await expect(page.getByRole("heading", { name: /^Your ear: \d+ of 16$/ })).toBeVisible();
   await page.getByRole("button", { name: "Try another pair" }).click();
   await expect(page.getByRole("button", { name: "Start listening" })).toBeVisible();
+  expect(missing).toEqual([]);
   expect(errors).toEqual([]);
 });

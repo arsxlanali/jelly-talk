@@ -27,7 +27,6 @@ const { soundContrasts, earPairs, earVoices, earClip } = await appModule(
 
 /** Google's text-to-speech model (ai.google.dev/gemini-api/docs/generate-content/speech-generation, Dec 2026). */
 const TTS_MODEL = "gemini-3.8-flash-tts";
-const STYLE = "plain and clear, one word read from a list, at a natural pace, with no extra sounds";
 const ATTEMPTS = 3;
 const TIMEOUT_MS = 30_000;
 /** Below this level counts as silence when trimming the ends. */
@@ -41,22 +40,52 @@ const only = process.argv.find((arg) => arg.startsWith("--word="))?.split("=")[1
 const scratch = mkdtempSync(join(tmpdir(), "word-clips-"));
 const review = join(root, "trial-output", "bloop");
 
-/** The word, spoken once in one voice, as WAV (the unary default: 24 kHz mono, 16-bit). */
+/** Raw 16-bit PCM (what audio/l16 is) with the 44-byte WAV header in front, so ffmpeg and the judge can read it. */
+function wavFromPcm(pcm, rate, channels) {
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0);
+  header.writeUInt32LE(36 + pcm.length, 4);
+  header.write("WAVEfmt ", 8);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(channels, 22);
+  header.writeUInt32LE(rate, 24);
+  header.writeUInt32LE(rate * channels * 2, 28);
+  header.writeUInt16LE(channels * 2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([header, pcm]);
+}
+
+/**
+ * The word, spoken once in one voice, as WAV. Gemini's TTS models are called through the Interactions API
+ * (googleapis.github.io/js-genai, "Audio Output with the Interactions API"): generateContent on v1beta refuses
+ * speechConfig. The input is the word alone: these models take no system instruction, and a style note written into
+ * the input could be read out with the word.
+ */
 async function speak(word, voice) {
-  const response = await patiently("text-to-speech", () =>
-    gemini.models.generateContent({
-      model: TTS_MODEL,
-      contents: [{ role: "user", parts: [{ text: word, speechMetadata: { style: STYLE } }] }],
-      config: {
-        responseModalities: ["AUDIO"],
-        speechConfig: { voiceConfig: { voice } },
-        abortSignal: AbortSignal.timeout(TIMEOUT_MS),
+  const interaction = await patiently("text-to-speech", () =>
+    gemini.interactions.create(
+      {
+        // Interactions default to v1, where the TTS models aren't served yet (404 "set the API version to v1beta").
+        api_version: "v1beta",
+        model: TTS_MODEL,
+        input: word,
+        response_modalities: ["audio"],
+        generation_config: { speech_config: [{ voice }] },
       },
-    }),
+      { timeout_ms: TIMEOUT_MS },
+    ),
   );
-  const data = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-  if (!data) throw new Error("no audio in the answer");
-  return Buffer.from(data, "base64");
+  const audio = interaction.output_audio;
+  if (!audio?.data) throw new Error("no audio in the answer");
+  const bytes = Buffer.from(audio.data, "base64");
+  const mime = audio.mime_type ?? "audio/l16";
+  if (mime.startsWith("audio/wav")) return bytes;
+  if (mime.startsWith("audio/l16"))
+    return wavFromPcm(bytes, audio.sample_rate ?? 24_000, audio.channels ?? 1);
+  throw new Error(`audio came back as ${mime}, not WAV or raw PCM`);
 }
 
 /** Trims silence from both ends (reverse, trim the start, reverse back) and encodes small AAC. */

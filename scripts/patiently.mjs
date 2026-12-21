@@ -5,6 +5,8 @@
  */
 const BUSY = /\b(503|429|UNAVAILABLE|RESOURCE_EXHAUSTED|aborted)\b/;
 const TRIES = 5;
+/** A daily cap, not a busy moment: asking again only works tomorrow (or on the paid key, with --paid). */
+const DAILY_CAP = /PerDay|per day limit/i;
 
 /** Runs `ask` until it resolves, waiting between tries while Google is busy. Errors name `label`. */
 export async function patiently(label, ask) {
@@ -12,6 +14,11 @@ export async function patiently(label, ask) {
     try {
       return await ask();
     } catch (error) {
+      if (DAILY_CAP.test(error.message)) {
+        console.error(`\n${label}: today's free-tier limit is used up. Run again tomorrow, or add --paid.`);
+        console.error("Clips already made are kept and skipped next time.");
+        process.exit(1);
+      }
       if (attempt === TRIES || !BUSY.test(error.message)) throw new Error(`${label}: ${error.message}`);
       const why = error.message.match(BUSY)?.[1] ?? "busy";
       console.log(`  ${label} busy (${why}), asking again in ${2 ** attempt} s`);
