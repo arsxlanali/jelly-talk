@@ -252,6 +252,31 @@ test.describe("the speaking range on a saved result", () => {
   });
 });
 
+test("a call with nothing to fix says so, and leads with the best line instead of a made-up correction", async ({
+  page,
+}) => {
+  const feedback = {
+    fixes: [],
+    bestSentence: "I'd have been less nervous if I'd rehearsed it.",
+    spokenRange: { low: "C1", high: "C2", evidence: "I'd have been less nervous if I'd rehearsed it." },
+    fillers: [],
+    report: null,
+  };
+  await page.route(`**/api/sessions/${sessionId}`, (route) =>
+    route.fulfill({ json: { status: "ready", characterId: "pip", feedback } }),
+  );
+  await page.goto(`/result/${sessionId}?with=pip`);
+  await expect(page.getByRole("heading", { name: "Nothing to fix this time" })).toBeVisible();
+  await expect(page.getByText("Nothing you said to Pip needed correcting.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Your fixes" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Now from memory" })).toHaveCount(0);
+  await expect(page.getByText("Your best line")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Your speaking range" }).getByText("Likely C1–C2"),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Unlock the full report" })).toBeVisible();
+});
+
 test("Pip can be poked, dragged and pressed with the keyboard without any console errors", async ({
   page,
 }) => {
