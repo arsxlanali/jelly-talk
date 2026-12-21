@@ -193,6 +193,7 @@ export type Database = {
           p_ip_cap_calls: number;
           p_ip_hash: string;
           p_min_seconds: number;
+          p_month_cap_seconds?: number;
           p_usd_per_second: number;
           p_user: string;
           p_user_cap_seconds: number;
