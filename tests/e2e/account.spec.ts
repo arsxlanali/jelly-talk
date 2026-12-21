@@ -25,7 +25,10 @@ test("signed-in home shows account identity, private practice and working logout
   await expect(page.getByRole("link", { name: "Your practice", exact: true }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toHaveCount(0);
   await page.getByLabel("Account for Sana").click();
-  await expect(page.getByText("Signed in as")).toBeVisible();
+  await expect(page.getByText("Signed in with Google")).toBeVisible();
+  const panel = page.locator("details[open]");
+  await expect(panel.getByText("Free", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Get Plus" })).toHaveAttribute("href", "/plus");
   await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
   await expect(page.locator("body")).toHaveJSProperty(
     "scrollWidth",
@@ -42,6 +45,33 @@ test("signed-in home shows account identity, private practice and working logout
   await page.reload();
   await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("the header shows the learner's Google photo, and their initial when the photo won't load", async ({
+  page,
+}) => {
+  const photo = "https://lh3.googleusercontent.com/a/test-photo=s96-c";
+  await page.route("**/api/account", (route) => route.fulfill({ json: { ...signedIn, avatarUrl: photo } }));
+  await page.route("**/_next/image*", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+    }),
+  );
+  await page.goto("/");
+  const summary = page.getByLabel("Account for Sana");
+  await expect(summary.locator("img")).toHaveAttribute(
+    "src",
+    /_next\/image\?url=https%3A%2F%2Flh3\.googleusercontent\.com/,
+  );
+  await expect(summary.getByTestId("avatar-initial")).toHaveCount(0);
+
+  await page.unroute("**/_next/image*");
+  await page.route("**/_next/image*", (route) => route.fulfill({ status: 404, body: "" }));
+  await page.reload();
+  await expect(summary.getByTestId("avatar-initial")).toHaveText("S");
+  await expect(summary.locator("img")).toHaveCount(0);
 });
 
 test("a guest sees sign in without blocking the first conversation", async ({ page }) => {

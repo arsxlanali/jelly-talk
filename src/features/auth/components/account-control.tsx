@@ -1,17 +1,42 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { buttonClass } from "@/components/ui/button";
+import { usePlan } from "@/features/billing/hooks/use-plan";
 import type { AccountState } from "../schema";
+import { AccountAvatar } from "./account-avatar";
 import { useAccount } from "./account-provider";
 
 const initial: AccountState = { status: "idle", message: "" };
 
+/** The plan, asked for only once the panel opens, so the header itself never waits on billing. */
+function PlanLine() {
+  const { plan } = usePlan();
+  if (plan === "loading")
+    return (
+      <p role="status" className="text-sm text-world-muted">
+        Checking your plan…
+      </p>
+    );
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-sm bg-world-soft px-3 py-2">
+      <p className="text-sm">
+        <span className="block text-world-muted">Your plan</span>
+        <span className="font-semibold">{plan === "plus" ? "Plus" : "Free"}</span>
+      </p>
+      <Link href="/plus" className="text-sm font-semibold underline underline-offset-4">
+        {plan === "plus" ? "Manage" : "Get Plus"}
+      </Link>
+    </div>
+  );
+}
+
 /** A native disclosure: Tab reaches its actions, Escape/outside click close it without a menu keyboard trap. */
-function AccountDetails({ name }: { name: string }) {
+function AccountDetails({ name, avatarUrl }: { name: string; avatarUrl?: string }) {
   const { logout } = useAccount();
   const [state, submit, pending] = useActionState(logout, initial);
+  const [open, setOpen] = useState(false);
   const details = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const closeOutside = (event: PointerEvent) => {
@@ -31,17 +56,22 @@ function AccountDetails({ name }: { name: string }) {
     };
   }, []);
   return (
-    <details ref={details} className="relative">
+    <details ref={details} className="relative" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary
         aria-label={`Account for ${name}`}
         className={`account-summary list-none ${buttonClass({ kind: "soft", size: "icon" })}`}
       >
-        <span aria-hidden="true">{Array.from(name)[0]?.toLocaleUpperCase()}</span>
+        <AccountAvatar name={name} url={avatarUrl} size="sm" />
       </summary>
-      <div className="jelly-surface absolute top-full right-0 mt-3 flex w-64 flex-col gap-3 p-5 text-world-ink shadow-overlay jelly-card jelly-panel">
-        <p className="text-sm text-world-muted">
-          Signed in as <span className="block truncate font-semibold text-world-ink">{name}</span>
-        </p>
+      <div className="jelly-surface absolute top-full right-0 mt-3 flex w-72 flex-col gap-4 p-5 text-world-ink shadow-overlay jelly-card jelly-panel">
+        <div className="flex items-center gap-3">
+          <AccountAvatar name={name} url={avatarUrl} size="lg" />
+          <p className="min-w-0">
+            <span className="block truncate font-display text-xl font-semibold">{name}</span>
+            <span className="block text-sm text-world-muted">Signed in with Google</span>
+          </p>
+        </div>
+        {open && <PlanLine />}
         <Link
           href="/practice"
           className={buttonClass({ kind: "soft", size: "sm" })}
@@ -128,7 +158,7 @@ export function AccountControl() {
         <span className="hidden md:inline">Your practice</span>
         <span className="md:hidden">Practice</span>
       </Link>
-      <AccountDetails name={status.account.name} />
+      <AccountDetails name={status.account.name} avatarUrl={status.account.avatarUrl} />
     </div>
   );
 }
