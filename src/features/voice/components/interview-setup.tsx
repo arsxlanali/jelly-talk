@@ -53,6 +53,8 @@ const levelLabel = (interview: Interview) =>
   interviewLevels.find((level) => level.id === interview.level)?.label ?? "";
 
 type StartProps = {
+  /** What is left of the member's minutes, and what this call takes. Absent until known. */
+  minutesLine?: string;
   failure?: CallFailure;
   connecting: boolean;
   onStart: (interview: InterviewRequest) => void;
@@ -65,7 +67,7 @@ type StartProps = {
  * opens the setup (which job, how senior); after that the card remembers them, so the next interview is one tap and
  * "Change" opens the setup again.
  */
-export function InterviewStart({ failure, connecting, onStart, onSetUp }: StartProps) {
+export function InterviewStart({ minutesLine, failure, connecting, onStart, onSetUp }: StartProps) {
   const saved = useSavedInterview();
   return (
     <Offer
@@ -102,7 +104,14 @@ export function InterviewStart({ failure, connecting, onStart, onSetUp }: StartP
           {connecting ? "Calling Sterling…" : failure ? "Try again" : "Start interview"}
         </Button>
       }
-      note={`${INTERVIEW_STEPS} questions, up to ${PLUS_CALL_SECONDS / 60} minutes. Your browser will ask for the microphone.`}
+      note={
+        <>
+          {/* Its own line, as under Pip: it is the part that changes. */}
+          {minutesLine && <span className="block">{minutesLine}</span>}
+          {!minutesLine && `${INTERVIEW_STEPS} questions, up to ${PLUS_CALL_SECONDS / 60} minutes. `}
+          Your browser will ask for the microphone.
+        </>
+      }
     />
   );
 }
