@@ -801,3 +801,10 @@ nextjs` and redeploying fixed it.
   real form arrives. The bug predates this branch; Bloop's heavier page just made the window wide enough to hit.
 - **An e2e race of our own:** a right answer moves on after 900 ms, faster than Playwright's polling, so the round test
   waits for "the next word or the Next button" instead of the "Right" line.
+
+## "Try again", said the header, about nothing
+
+- On a phone the sentence "Account didn't load." was hidden for lack of room, so the header showed a bare "Try again"
+  beside the logo. It is now one round button, a person inside a reload arrow, with the same words for screen readers.
+- The account is read once more after two seconds before anything is said: most failures are a dropped network that is
+  back by then. The e2e test watches the page itself, so an error that flashed by would still fail it.
