@@ -783,3 +783,21 @@ nextjs` and redeploying fixed it.
   should never sound like Pip, Sterling or Miso. A fluent listener still checks them all on a generated review page.
 - **Silence trimmed** with ffmpeg, so a tap plays the word at once (0.5 s of word from 1.8 s of padded audio in the
   offline check).
+
+## The Ear round on its own stage, and a paywall per friend
+
+- **Pushback from the engineer: "be consistent."** The first round sat in the character select, under the stage, and
+  its result card overlapped Bloop at both widths. It now plays on its own stage, as a call does, and Bloop reacts
+  through a held mood ladder: listening, happy at a right answer, sad at a miss, and grumpy after three misses in a row,
+  **at the words, never at the learner** ("These two are sneaky.").
+- **The paywall from Bloop sold Sterling.** Benefits were written for the only ready friend. `/plus` now leads with the
+  friend whose "Unlock" brought the visitor, with a playable ship/sheep pair on Bloop's page. A text audit against
+  ELSA, Speak and RevenueCat's paywall research cut Bloop's page from 525 words in 8 sections to 374 in 6.
+- **Nothing jumps after a tap.** Swapping a hint for an error moved the card under it. `SameHeight` stacks every
+  version of a message in one grid cell, so the slot is always as tall as its tallest version (DESIGN.md §6).
+- **A tapped Monthly turned back into Yearly.** The new e2e funnel run failed 10 times out of 12: `/plus` streams in,
+  its Suspense fallback held a working plan form, and the form that replaced it started on Yearly again. The
+  visitor would have paid for the plan they didn't pick. The fallback's plans are now shown but disabled until the
+  real form arrives. The bug predates this branch; Bloop's heavier page just made the window wide enough to hit.
+- **An e2e race of our own:** a right answer moves on after 900 ms, faster than Playwright's polling, so the round test
+  waits for "the next word or the Next button" instead of the "Right" line.
