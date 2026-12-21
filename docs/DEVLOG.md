@@ -720,3 +720,12 @@ nextjs` and redeploying fixed it.
   after checkout only led to Sterling. It links to the reports now, and the paywall says "Your full report is ready".
 - **A new friend needs no edit to this page.** Rehearsed by making Miso callable for a minute: they moved up into a card
   with a "Talk to Miso" button, and the build refused to pass until they had a promise of their own.
+
+## Pip came back squashed
+
+- **What the engineer saw:** now and then Pip sat flat with shut eyes in the landing's last chapter, with nothing
+  touching it. Scrolling the real page at four speeds reproduced it at one of them; after the fix all four look like a
+  Pip that was never touched.
+- **Why:** text squashes the character it runs into and lets go when it has passed. If the stage turned Pip into the
+  next friend mid-press, the letting go went to that friend, and Pip kept the squash until its next scene.
+- **Fix:** the stage remembers who is squashed by name instead of by place on stage, and lets go of exactly them.
