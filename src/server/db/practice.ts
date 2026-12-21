@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import type { HistoryCursor } from "@/features/practice/schema";
+import type { PracticeQuery } from "@/features/practice/schema";
 import { castIdSchema } from "@/features/characters/cast";
 import { callFeedbackSchema } from "@/features/feedback/schema";
 import { serviceClient } from "./client";
@@ -13,19 +13,24 @@ const storedPracticeSchema = z.array(
     started_at: z.iso.datetime({ offset: true }),
     feedback_status: z.enum(["ready", "too_short", "failed"]),
     feedback: callFeedbackSchema.nullable(),
+    role: z.string().nullable(),
   }),
 );
 
-/** The extra row tells us whether another page exists; every query is scoped to the verified owner. */
-export async function readPractice(userId: string, cursor?: HistoryCursor) {
+/**
+ * The extra row tells us whether another page exists; every query is scoped to the verified owner. Only the
+ * interview's role is read, not its job brief. A character filter is served by sessions_user_character_started_idx.
+ */
+export async function readPractice(userId: string, { cursor, character }: PracticeQuery = {}) {
   let query = serviceClient()
     .from("sessions")
-    .select("id, character_id, started_at, feedback_status, feedback")
+    .select("id, character_id, started_at, feedback_status, feedback, role:interview->>role")
     .eq("user_id", userId)
     .in("feedback_status", ["ready", "too_short", "failed"])
     .order("started_at", { ascending: false })
     .order("id", { ascending: false })
     .limit(HISTORY_PAGE_SIZE + 1);
+  if (character) query = query.eq("character_id", character);
   if (cursor)
     query = query.or(`started_at.lt.${cursor.at},and(started_at.eq.${cursor.at},id.lt.${cursor.id})`);
   const { data, error } = await query;

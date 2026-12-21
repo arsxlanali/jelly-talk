@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Offer } from "@/components/ui/offer";
-import { PLUS_SECONDS_PER_DAY } from "@/features/billing/plans";
+import { PLUS_SECONDS_PER_DAY, PLUS_SECONDS_PER_MONTH, poolReturnsOn } from "@/features/billing/plans";
 import { pipTopics, pipTopicSchema, type PipTopic } from "@/features/characters/pip-topics";
 import type { TranscriptLine } from "../call-log";
 import type { CallFailure } from "../hooks/use-live-call";
@@ -14,6 +14,7 @@ export const failureCopy: Record<CallFailure, string> = {
   mic_unavailable: "No microphone found. Connect one, or try another browser.",
   mic_insecure: "Voice needs a secure connection. Open this page from its https:// address and try again.",
   voice_disabled: "Voice calls aren't switched on for this site yet.",
+  month_cap_reached: "That's this month's Plus minutes used.",
   cap_reached: "That's today's free call used.",
   ip_limited: "Today's free calls on this network are used up.",
   not_entitled: "This friend comes with Plus. Start the free trial to call them.",
@@ -92,27 +93,44 @@ function TopicChips({ topic, onTopic, disabled }: NonNullable<StartProps["topics
   );
 }
 
-/** The daily free call is used: no retry button that would only fail again, but the way to more time. */
-type CapProps = { name: string; failure: "cap_reached" | "ip_limited"; plus: boolean };
+type CapFailure = "month_cap_reached" | "cap_reached" | "ip_limited";
 
-export function DailyCapOffer({ name, failure, plus }: CapProps) {
-  if (plus)
-    return (
-      <Offer
-        card={
+/** Refusals that no retry would fix today: the learner's minutes, or their network's free calls, are used. */
+export const isCapFailure = (failure: CallFailure | undefined): failure is CapFailure =>
+  failure === "month_cap_reached" || failure === "cap_reached" || failure === "ip_limited";
+
+/** Plus has a daily ceiling inside a monthly pool; say which one ran out, and when it comes back. */
+function PlusCapOffer({ name, month }: { name: string; month: boolean }) {
+  return (
+    <Offer
+      card={
+        month ? (
+          <p role="alert">
+            That’s this month’s {PLUS_SECONDS_PER_MONTH / 60} minutes used.{" "}
+            <span className="text-world-muted">They come back on {poolReturnsOn(new Date())}.</span>
+          </p>
+        ) : (
           <p role="alert">
             That’s today’s {PLUS_SECONDS_PER_DAY / 60} minutes used.{" "}
             <span className="text-world-muted">{name} will be here tomorrow.</span>
           </p>
-        }
-        action={
-          <Link href="/talk" className={buttonClass({ size: "lg" })}>
-            Back to the cast
-          </Link>
-        }
-        note="Your minutes come back every day."
-      />
-    );
+        )
+      }
+      action={
+        <Link href="/talk" className={buttonClass({ size: "lg" })}>
+          Back to the cast
+        </Link>
+      }
+      note={`Plus is ${PLUS_SECONDS_PER_MONTH / 60} minutes a month, up to ${PLUS_SECONDS_PER_DAY / 60} a day.`}
+    />
+  );
+}
+
+/** The minutes are used: no retry button that would only fail again, but the way to more time (or when it returns). */
+type CapProps = { name: string; failure: CapFailure; plus: boolean };
+
+export function DailyCapOffer({ name, failure, plus }: CapProps) {
+  if (plus) return <PlusCapOffer name={name} month={failure === "month_cap_reached"} />;
   return (
     <Offer
       card={

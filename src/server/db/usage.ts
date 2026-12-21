@@ -7,12 +7,14 @@ export type ReservationLimits = {
   wantSeconds: number;
   minSeconds: number;
   userCapSeconds: number;
+  /** Seconds a month, counted from the 1st (UTC); undefined means no monthly limit. */
+  monthCapSeconds?: number;
   ipCapCalls: number;
   usdPerSecond: number;
   ceilingUsd: number;
 };
 
-const refusalSchema = z.enum(["cap_reached", "ip_limited", "spend_ceiling"]);
+const refusalSchema = z.enum(["month_cap_reached", "cap_reached", "ip_limited", "spend_ceiling"]);
 export type Refusal = z.infer<typeof refusalSchema>;
 
 const rowSchema = z.object({
@@ -27,7 +29,7 @@ export type Reservation =
   | { ok: false; reason: Refusal }
   | { ok: false; reason: "database_unavailable"; cause: string };
 
-/** Reserves a call's seconds and cost in one transaction (reserve_voice_call in the usage_guards migration). */
+/** Reserves a call's seconds and cost in one transaction (reserve_voice_call, last replaced in the plus_monthly_pool migration). */
 export async function reserveVoiceCall(
   userId: string,
   ipHash: string,
@@ -42,6 +44,7 @@ export async function reserveVoiceCall(
     p_ip_cap_calls: limits.ipCapCalls,
     p_usd_per_second: limits.usdPerSecond,
     p_ceiling_usd: limits.ceilingUsd,
+    p_month_cap_seconds: limits.monthCapSeconds,
   });
   if (result.error) return { ok: false, reason: "database_unavailable", cause: result.error.message };
   // The generated types say `reason: string`; the schema narrows it to the refusals the function can return.

@@ -164,7 +164,7 @@ export function ResultStage({ id, hint }: { id: string; hint: CastId }) {
       data-world={caller}
       className="relative flex min-h-dvh flex-col bg-world-wall text-world-ink transition-colors duration-slow"
     >
-      <JellyStage beat={resultBeat(moodOf(state), caller)} />
+      <JellyStage beat={resultBeat(moodOf(state), caller)} scrollsWithPage />
       <HomePill />
       <main className="pointer-events-none relative z-10 flex-1 px-6 pt-64 pb-16 md:px-16 md:pt-16">
         <div className="pointer-events-auto max-w-xl">

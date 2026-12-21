@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { planIdSchema } from "@/features/billing/plans";
+import { openBillingPortal } from "@/server/services/billing-portal";
 import { startCheckout } from "@/server/services/checkout";
 import { currentVisitor } from "@/server/services/visitor";
 
@@ -34,4 +35,15 @@ export async function checkout(formData: FormData) {
   });
   if (start.ok) redirect(start.url);
   redirect(start.reason === "already_plus" ? "/plus/welcome" : "/plus?error=checkout");
+}
+
+/** "Manage or cancel Plus": Stripe's billing portal for the visitor's own subscription, back to /plus afterwards. */
+export async function manageBilling() {
+  const requestId = crypto.randomUUID();
+  const visitor = await currentVisitor();
+  if (!visitor.ok) redirect("/plus?billing=failed");
+
+  const portal = await openBillingPortal({ userId: visitor.userId, origin: await originOf(), requestId });
+  if (portal.ok) redirect(portal.url);
+  redirect("/plus?billing=failed");
 }
