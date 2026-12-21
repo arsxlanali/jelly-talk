@@ -795,3 +795,14 @@ nextjs` and redeploying fixed it.
     well, so two dishes sold out and Miso contradicted itself. The surprise now names the two dishes and says only the
     first one ordered goes. And when the "just decide for me" learner asked, Miso chose; it now offers two and asks.
   - _Google:_ hotel-fixit closed with 1006; rerun.
+- **Calls half, second run: 8 of 10 pass** (needs 8), all 10 ran. Every scene now ends with "And… scene." (0:48 to
+  1:56) and the café sells out one dish, once, in all five café calls: the two fixes above worked. Two misses, read
+  in the transcripts:
+  - _hotel-short, a real slip:_ Miso said "we are fully booked for tonight", then offered the free room. The hotel
+    role now says there is one room free and never to call the hotel full. Fixed without a rerun (engineer's call:
+    the run already passes, and the line only forbids what the scene never allowed).
+  - _hotel-fixit, the judge was stricter than the product:_ offered two options twice, the "just decide for me"
+    learner refused both times, and Miso then picked the free one. The engineer ruled that right: a real
+    receptionist would, and a third "which one?" leaves a stuck learner stuck. Miso's rule now says so, and the judge
+    no longer counts it as Miso solving it; the result screen still marks the surprise "Miso helped".
+  - Miso's prompt is settled for step 1. Next: step 2, the server side (`session_scene`).
