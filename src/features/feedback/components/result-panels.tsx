@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Filler, SharedFeedback } from "../schema";
+import { speakingRange } from "../speaking-range";
 
 const card = "jelly-surface flex flex-col gap-2 p-5 jelly-card jelly-panel";
 
@@ -27,6 +28,42 @@ function Fix({ said, better, why }: SharedFeedback["fixes"][number]) {
       </p>
       <p className="text-world-muted">{why}</p>
     </li>
+  );
+}
+
+/**
+ * A cautious range for how they spoke, never a level or a score: one call can't place anyone. A call saved before the
+ * range existed shows nothing; a call too short or too unclear to judge says so instead of guessing.
+ */
+function SpeakingRange({ range }: { range: SharedFeedback["spokenRange"] }) {
+  if (range === undefined) return null;
+  const shown = speakingRange(range);
+  return (
+    <section aria-labelledby="range-title" className={card}>
+      <h2 id="range-title" className="font-display text-lg font-semibold">
+        Your speaking range
+      </h2>
+      {shown ? (
+        <>
+          <p className="font-display text-3xl leading-tight font-semibold">{shown.label}</p>
+          <p className="text-world-muted">An estimate from one short call, not a test.</p>
+          <details>
+            <summary className="w-fit cursor-pointer font-semibold underline underline-offset-4">
+              What this means
+            </summary>
+            <p className="mt-2 text-world-muted">
+              The bands run from A1 (first words) to C2 (at ease on almost anything); B1 means you can keep an
+              everyday conversation going. This one rests on how you spoke, like when you said:
+            </p>
+            <blockquote className="mt-2">“{shown.evidence}”</blockquote>
+          </details>
+        </>
+      ) : (
+        <p className="text-world-muted">
+          Not enough speaking to estimate yet. Talk a little longer next time.
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -101,6 +138,7 @@ export function ResultReady({ name, feedback, unlock, practice }: ReadyProps) {
           <blockquote className="text-xl">“{feedback.bestSentence}”</blockquote>
         </figure>
       )}
+      <SpeakingRange range={feedback.spokenRange} />
       <p className="text-lg">{fillerSentence(feedback.fillers)}</p>
       <Report report={feedback.report} unlock={unlock} />
     </article>
