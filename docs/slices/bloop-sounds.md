@@ -27,8 +27,7 @@ A Plus learner trains their ear on two words people mix up, then finds out which
 ## Test before building
 
 1. **One hour, one person.** Record 40 words as written and 40 as the partner word (ship for sheep). Flash gets the clip
-   and both words in random order, and answers A, B or "not sure". Azure hears the same clips, since it did better on acted errors
-   (it needs an Azure account). **If neither is at least 90% right, the Mouth round is dropped.**
+   and both words in random order, and answers A, B or "not sure". Azure hears the same clips, since it did better on acted errors, and so does an open phoneme model on a laptop. **If neither is at least 90% right, the Mouth round is dropped.**
 2. **If it passes: 8 learners** with at least four first languages, and 2 fluent speakers, 48 words each, with consent.
    Three fluent listeners choose without knowing the target; where all three agree is the truth. All must hold:
    - at least 90% agreement with the listeners;
@@ -37,6 +36,17 @@ A Plus learner trains their ear on two words people mix up, then finds out which
    - "not sure" on at most 15%.
 
 The pass marks are ours, and the sample is small: a measured 5% could really be 3 to 8%.
+
+**What the test costs: nothing.** The 80 clips are under 3 minutes of audio.
+
+- [Azure's free tier](https://azure.microsoft.com/en-us/pricing/details/speech/) gives 5 hours of speech to text a month,
+  and pronunciation assessment is
+  [charged as speech to text](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/how-to-pronunciation-assessment).
+  That it counts towards the free hours is implied, not stated: check it on the first run. 5 hours would also cover
+  about 450 sessions a month after launch.
+- [wav2vec2 phoneme models](https://huggingface.co/onnx-community/wav2vec2-lv-60-espeak-cv-ft-ONNX) (Apache 2.0) are free
+  for good and can run where the voice never leaves us. At 197 MB or more they are too big to download on a phone.
+- Gemini's free tier only for our own voices: people may review what is sent. The 8 learners' recordings need a paid key.
 
 ## What the learner does (about 10 minutes, no call)
 

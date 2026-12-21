@@ -45,8 +45,7 @@ Left out on purpose: doctor and pharmacy, police and visa interviews (safety), a
 
 **Step 1 decides whether steps 2 to 4 happen.**
 
-1. **Instructions and a trial, no screens.** Write the persona and the two scenes, then make about 10 real calls (about
-   $4 at the planning cost of $0.075 a minute) and run the feedback prompt on about 15 hand-written transcripts
+1. **Instructions and a trial, no screens.** Write the persona and the two scenes, then make about 10 real calls (free with a separate key on Google's free tier, which includes `gemini-live-1`; see "Free tiers" below) and run the feedback prompt on about 15 hand-written transcripts
    (success, failure, silence, off topic, rude). Passes when, in at least 8 of 10 calls:
    - the surprise comes once, and is not given away early;
    - Miso does not solve it for the learner;
@@ -92,6 +91,14 @@ documents, or give medical, immigration or legal advice.
   spend ceiling apply unchanged.
 - 5 minutes means up to 24 calls a month and 3 a day, against 12 and 1 full call at 10 minutes.
 - Starting a call still uses its full length. The card says "Uses 5 minutes" before the button.
+
+**Free tiers** (official pages, 21 December 2026). Good for our own trials, not for learners:
+
+- [Gemini free tier](https://ai.google.dev/gemini-api/docs/pricing): the same model, no charge, at most 5 calls at once.
+  Google may use the audio to improve its products and people may review it, and
+  [its terms](https://ai.google.dev/gemini-api/terms) require a paid plan for users in the EU, UK and Switzerland.
+- [Deepgram](https://deepgram.com/pricing): $200 of credit, no card, no expiry: about 2,600 minutes of its voice agent at
+  $0.075. The best back-up if Google fails us; it needs a second `VoiceProvider`, and other voices for the cast.
 
 ## Tests
 
