@@ -4,7 +4,7 @@ import { choiceChipClass } from "@/components/ui/choice-chip";
 import Link from "next/link";
 import { Fragment } from "react";
 import { buttonClass } from "@/components/ui/button";
-import { cast, type CharacterId } from "@/features/characters/cast";
+import { cast, characterIdSchema, type CharacterId } from "@/features/characters/cast";
 import { JellyPoster } from "@/features/jelly/components/jelly-poster";
 import { GoogleAccount } from "@/features/practice/components/account-form";
 import { usePractice } from "@/features/practice/hooks/use-practice";
@@ -12,7 +12,7 @@ import type { PracticeEntry } from "@/features/practice/schema";
 import { continueWithGoogle } from "@/app/auth/actions";
 
 /** The niches someone can practise today, in the order of the cast. */
-const niches: CharacterId[] = ["pip", "sterling"];
+const niches = characterIdSchema.options;
 
 /** Each call wears its character's world, so a list of interviews never reads like a list of chats. */
 function PracticeCard({ entry }: { entry: PracticeEntry }) {
@@ -88,6 +88,13 @@ function EmptyNiche({ niche }: { niche?: CharacterId }) {
       <section className="flex flex-col items-start gap-4">
         <h2 className="font-display text-2xl font-semibold">No interviews yet</h2>
         <p>Sterling runs mock job interviews for the job you’re after, then tells you what to say better.</p>
+      </section>
+    );
+  if (niche === "miso")
+    return (
+      <section className="flex flex-col items-start gap-4">
+        <h2 className="font-display text-2xl font-semibold">No travel scenes yet</h2>
+        <p>Miso plays the waiter or the hotel desk. Get what you came for, then see what to say better.</p>
       </section>
     );
   if (niche === "pip")

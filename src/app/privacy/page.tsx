@@ -59,14 +59,18 @@ export default function PrivacyPage() {
 
         <Part title="When you talk">
           <p>
-            Your voice goes from your browser to Google’s Gemini, which answers as Pip or Sterling. We don’t
-            record it. We keep the words of the call as text, and Gemini reads that text to write your fixes.
-            Both stay with your practice.
+            Your voice goes from your browser to Google’s Gemini, which answers as Pip, Sterling or Miso. We
+            don’t record it. We keep the words of the call as text, and Gemini reads that text to write your
+            fixes. Both stay with your practice.
           </p>
           <p>
             For an interview with Sterling we also keep the role, your level and a short summary of the job
             ad. Gemini gets the full ad once to write that summary. We don’t keep it; your browser does, for
             next time.
+          </p>
+          <p>
+            For a scene with Miso we also keep which scene you picked. The booking and the name on its card
+            are made up, so you never need to say your own.
           </p>
         </Part>
 

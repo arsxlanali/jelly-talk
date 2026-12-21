@@ -100,8 +100,12 @@ test("each call says its niche, and the filter narrows the list to one niche", a
   await page.getByRole("button", { name: "Everyday" }).click();
   await expect(page.getByRole("heading", { name: "No everyday chats yet" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Talk to Pip" })).toHaveAttribute("href", "/talk/pip");
+
+  await page.getByRole("button", { name: "Travel" }).click();
+  await expect(page.getByRole("heading", { name: "No travel scenes yet" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Practise with Miso" })).toHaveAttribute("href", "/talk/miso");
   // In order, once each (dev mode's double effect may repeat the first read).
-  expect([...new Set(asked)]).toEqual([null, "sterling", "pip"]);
+  expect([...new Set(asked)]).toEqual([null, "sterling", "pip", "miso"]);
   await expect(page.locator("body")).toHaveJSProperty(
     "scrollWidth",
     testInfo.project.name === "mobile" ? 375 : 1280,
