@@ -913,7 +913,7 @@ nextjs` and redeploying fixed it.
 - **What the engineer hit, twice:** pick a scene, allow the mic, and land back on the stage. "Miso is not working." He
   was: the day's 15 Plus minutes were used, and the server refused the call. A card said so, but only after the setup and
   the mic prompt, and it read as a crash. Sterling did the same on the live site after three questions.
-- **Now the page asks first.** `GET /api/voice/cap` applies the reservation's own rules to `usage_daily`, and the friend's
+- **Now the page asks first.** `GET /api/voice/minutes` applies the reservation's own rules to `usage_daily`, and the friend's
   card says the minutes are used before anything else. The reservation still decides when a call starts, so a wrong or
   missing answer costs nothing.
 - **"Tomorrow" was wrong.** Days are UTC. Just after midnight in Karachi the minutes were five hours away, not a day. The
@@ -924,6 +924,9 @@ nextjs` and redeploying fixed it.
 - **The mocks hid a missing permission.** Every test passed, then the first real page logged "permission denied for
   table usage_daily": only database functions had touched that table before. The page fell back to its old behaviour, as
   meant; a migration now lets the server read it, and nothing more.
+- **"Shouldn't there be a way to see them running out?"** The engineer's next question, and right: the card spoke only at
+  zero. A Plus member now sees "10 of today’s 15 minutes left. A call uses 10." under the call button, and is told before
+  a call that the minutes left will cut short. It says "uses", not "up to": a call is charged in full when it starts.
 
 ## Miso's screens
 

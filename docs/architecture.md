@@ -52,7 +52,7 @@ flowchart LR
    day's worst-case spend against the ceiling → mints a Gemini ephemeral token for exactly the granted seconds
    (locked to the model and system prompt) → records a `sessions` row → returns `{ token, maxSeconds, sessionId, … }`. Seconds are charged here, not at the
    end: tokens can't be revoked (ADR 0009).
-   The talk screen asks `GET /api/voice/cap` first, so used-up minutes show before a setup or the mic prompt; that
+   The talk screen asks `GET /api/voice/minutes` first, so what is left, or that it is used up, shows before a setup or the mic prompt; that
    answer is only for the page, and the reservation decides.
 3. The browser streams 16 kHz PCM to Gemini Live and plays 24 kHz audio back; transcription is on for both sides;
    the jelly's mouth follows output loudness. The client stops at `maxSeconds`; the token expiry is the server-side backstop.

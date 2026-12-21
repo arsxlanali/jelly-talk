@@ -108,13 +108,21 @@ test("with the day's minutes used, Miso says so before offering a scene; if that
   page,
 }) => {
   await asMember(page);
-  await page.route("**/api/voice/cap", (route) => route.fulfill({ json: { cap: "cap_reached" } }));
+  const answer = (cap: "cap_reached" | null, seconds: number) =>
+    page.route("**/api/voice/minutes", (route) =>
+      route.fulfill({ json: { minutes: { cap, seconds, of: "day" } } }),
+    );
+  await answer(null, 600);
+  await page.goto("/talk/miso");
+  await expect(page.getByText("10 of today’s 15 minutes left. A scene uses 5.")).toBeVisible();
+
+  await answer("cap_reached", 0);
   await page.goto("/talk/miso");
   await expect(page.getByRole("alert").filter({ hasText: "today’s 15 minutes used" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Pick a scene" })).toHaveCount(0);
 
   // The call itself still checks the minutes, so an unknown answer must not lock anyone out.
-  await page.route("**/api/voice/cap", (route) => route.fulfill({ status: 500, body: "down" }));
+  await page.route("**/api/voice/minutes", (route) => route.fulfill({ status: 500, body: "down" }));
   await page.reload();
   await expect(page.getByRole("button", { name: "Pick a scene" })).toBeVisible();
 });

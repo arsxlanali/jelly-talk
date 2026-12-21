@@ -150,7 +150,9 @@ test.describe("minutes already used up, in Karachi", () => {
   // Days are UTC, so there the minutes come back at five in the morning.
   test.use({ permissions: ["microphone"], timezoneId: "Asia/Karachi" });
   const usedUp = (page: Page) =>
-    page.route("**/api/voice/cap", (route) => route.fulfill({ json: { cap: "cap_reached" } }));
+    page.route("**/api/voice/minutes", (route) =>
+      route.fulfill({ json: { minutes: { cap: "cap_reached", seconds: 0, of: "day" } } }),
+    );
 
   test("free: says so before anyone taps, with the time the call comes back", async ({ page }) => {
     await usedUp(page);
@@ -172,10 +174,13 @@ test.describe("minutes already used up, in Karachi", () => {
     await expect(page.getByRole("button", { name: "Start interview" })).toHaveCount(0);
 
     // The tab was left open past the reset: coming back to it is enough.
-    await page.route("**/api/voice/cap", (route) => route.fulfill({ json: { cap: null } }));
+    const five = { cap: null, seconds: 300, of: "day" };
+    await page.route("**/api/voice/minutes", (route) => route.fulfill({ json: { minutes: five } }));
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await expect(page.getByRole("button", { name: "Start interview" })).toBeVisible();
     await expect(alert).toHaveCount(0);
+    // Less than an interview takes: said before it starts, not by the clock running out.
+    await expect(page.getByText("Only 5 minutes left today, so this call will be short.")).toBeVisible();
 
     await usedUp(page);
     await page.reload();

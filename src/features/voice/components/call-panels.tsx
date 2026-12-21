@@ -37,6 +37,8 @@ type StartProps = {
   name: string;
   /** Pip's topic chips: the one picked, and how to pick another. Absent for anyone else. */
   topics?: { topic: PipTopic; onTopic: (topic: PipTopic) => void };
+  /** A Plus member's minutes: what is left, and what this call takes. Absent on Free. */
+  minutesLine?: string;
   failure?: CallFailure;
   connecting: boolean;
   onStart: () => void;
@@ -47,7 +49,7 @@ type StartProps = {
  * reason (Google Meet saw +14% grants with a pre-prompt; docs/research/character-call-ux.md). No card, so the
  * character keeps the screen; a failure gets one.
  */
-export function MicPrimer({ name, topics, failure, connecting, onStart }: StartProps) {
+export function MicPrimer({ name, topics, minutesLine, failure, connecting, onStart }: StartProps) {
   const button = (
     <Button size="lg" onClick={onStart} disabled={connecting}>
       {connecting ? `Calling ${name}…` : failure ? "Try again" : `Talk to ${name}`}
@@ -69,6 +71,7 @@ export function MicPrimer({ name, topics, failure, connecting, onStart }: StartP
       }
       note={
         <>
+          {minutesLine && <span className="block">{minutesLine}</span>}
           Your browser will ask for the microphone. {name} only listens during the call.{" "}
           <PrivacyLink>How we handle your words</PrivacyLink>
         </>

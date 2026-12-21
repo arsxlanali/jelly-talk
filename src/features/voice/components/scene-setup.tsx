@@ -11,6 +11,8 @@ import { ChoiceRow, SetupPanel, StepHeader, useChoice, useSteps } from "./setup-
 const SCENE_MINUTES = MISO_CALL_SECONDS / 60;
 
 type StartProps = {
+  /** What is left of the member's minutes, and what a scene takes. Absent until known. */
+  minutesLine?: string;
   failure?: CallFailure;
   connecting: boolean;
   /** Opens the scenes on the stage: Miso steps aside and they come in. */
@@ -20,7 +22,7 @@ type StartProps = {
 };
 
 /** Miso under the stage, like every friend: a card, one button and the small print. The button opens the scenes. */
-export function SceneStart({ failure, connecting, onSetUp, onRetry }: StartProps) {
+export function SceneStart({ minutesLine, failure, connecting, onSetUp, onRetry }: StartProps) {
   return (
     <Offer
       card={
@@ -38,7 +40,13 @@ export function SceneStart({ failure, connecting, onSetUp, onRetry }: StartProps
           {connecting ? "Calling Miso…" : failure ? "Try again" : "Pick a scene"}
         </Button>
       }
-      note={`Up to ${SCENE_MINUTES} minutes. Your browser will ask for the microphone.`}
+      note={
+        <>
+          {minutesLine && <span className="block">{minutesLine}</span>}
+          {!minutesLine && `Up to ${SCENE_MINUTES} minutes. `}
+          Your browser will ask for the microphone.
+        </>
+      }
     />
   );
 }

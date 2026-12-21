@@ -9,7 +9,7 @@ export const test = base.extend({
   page: async ({ page }, run) => {
     await page.route("**/api/account", (route) => route.fulfill({ json: { status: "guest" } }));
     await page.route("**/api/plan", (route) => route.fulfill({ json: { plan: "free" } }));
-    await page.route("**/api/voice/cap", (route) => route.fulfill({ json: { cap: null } }));
+    await page.route("**/api/voice/minutes", (route) => route.fulfill({ json: { minutes: null } }));
     await page.route(`${ANALYTICS_HOST}/**`, (route) => route.fulfill({ json: { status: 1 } }));
     await run(page);
   },
