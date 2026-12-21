@@ -13,7 +13,8 @@ export async function patiently(label, ask) {
       return await ask();
     } catch (error) {
       if (attempt === TRIES || !BUSY.test(error.message)) throw new Error(`${label}: ${error.message}`);
-      console.log(`  ${label} busy, asking again in ${2 ** attempt} s`);
+      const why = error.message.match(BUSY)?.[1] ?? "busy";
+      console.log(`  ${label} busy (${why}), asking again in ${2 ** attempt} s`);
       await new Promise((resolve) => setTimeout(resolve, 2 ** attempt * 1000));
     }
   }
