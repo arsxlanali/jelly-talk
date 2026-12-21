@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { LockIcon } from "@/components/ui/icons";
 import { cast, type CastId } from "@/features/characters/cast";
 import type { Mood } from "../brain/expressions";
 import type { TouchReaction } from "../brain/jelly-brain";
@@ -278,7 +279,7 @@ function StageOverlays({ star, posters, badges, still, locked, layer, children }
           data-world={id}
           className="absolute top-0 left-0 grid size-9 place-items-center rounded-full border-2 border-white bg-world-ink text-world-card opacity-0 shadow-raised transition-opacity duration-base"
         >
-          <LockGlyph />
+          <LockIcon />
         </span>
       ))}
       {/* Above the padlocks (z 200, set per frame): the star's bubble must never sit under a badge. */}
@@ -289,28 +290,11 @@ function StageOverlays({ star, posters, badges, still, locked, layer, children }
   );
 }
 
-/** A padlock: this friend comes with Plus. */
-export function LockGlyph({ className = "size-4" }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 16 16"
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-    >
-      <rect x="3" y="7" width="10" height="7" rx="2" />
-      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 /** The padlock as a round ink badge beside a friend's name, with words for screen readers. */
 export function PlusPadlock() {
   return (
     <span className="grid size-8 place-items-center rounded-full bg-world-ink text-world-card">
-      <LockGlyph />
+      <LockIcon />
       <span className="sr-only">Locked: comes with Plus</span>
     </span>
   );

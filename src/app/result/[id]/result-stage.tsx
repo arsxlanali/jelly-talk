@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
+import { LockIcon } from "@/components/ui/icons";
 import { HomePill } from "@/components/ui/home-pill";
 import { PhrasePractice } from "@/features/practice/components/phrase-practice";
 import { TRIAL_DAYS } from "@/features/billing/plans";
 import { cast, castIdSchema, type CastId } from "@/features/characters/cast";
 import type { Mood } from "@/features/jelly/brain/expressions";
-import { JellyStage, LockGlyph } from "@/features/jelly/components/jelly-stage";
+import { JellyStage } from "@/features/jelly/components/jelly-stage";
 import type { Beat } from "@/features/jelly/stage/director";
 import { ResultMessage, ResultReady, ResultSkeleton } from "@/features/feedback/components/result-panels";
 import { useCallResult, type ResultState } from "@/features/feedback/hooks/use-call-result";
@@ -45,7 +46,7 @@ const TalkAgain = ({ caller }: { caller: CastId }) => (
 const unlock = (
   <div className="flex flex-col items-start gap-2">
     <Link href="/plus?from=result" data-world="pip" className={buttonClass({ size: "lg" })}>
-      <LockGlyph className="size-5" />
+      <LockIcon />
       Unlock the full report
     </Link>
     <p className="text-sm text-world-muted">Free for {TRIAL_DAYS} days with Plus. Cancel anytime.</p>

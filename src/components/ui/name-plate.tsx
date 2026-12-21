@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Button } from "./button";
+import { BackIcon, ChevronIcon } from "./icons";
 
 type Props = {
   name: string;
@@ -22,7 +23,7 @@ export function NamePlate({ name, detail, badge, as: Name, onStep, hint }: Props
   return (
     <div className="flex w-full max-w-md items-center justify-between gap-3">
       <Button kind="quiet" size="icon" aria-label="Previous character" onClick={() => onStep(-1)}>
-        <Arrow towards="left" />
+        <BackIcon />
       </Button>
       <div className="flex flex-col items-center text-center" aria-live="polite">
         <div className="flex items-center gap-2">
@@ -40,27 +41,8 @@ export function NamePlate({ name, detail, badge, as: Name, onStep, hint }: Props
         )}
       </div>
       <Button kind="quiet" size="icon" aria-label="Next character" onClick={() => onStep(1)}>
-        <Arrow towards="right" />
+        <ChevronIcon />
       </Button>
     </div>
-  );
-}
-
-function Arrow({ towards }: { towards: "left" | "right" }) {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 24 24"
-      className="size-6"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-    >
-      <path
-        d={towards === "left" ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }

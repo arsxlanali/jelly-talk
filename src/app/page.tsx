@@ -10,6 +10,7 @@ import {
 } from "@/features/billing/plans";
 import { cast, castIds, comingCast, isReady, readyPlusCast, type CastId } from "@/features/characters/cast";
 import { buttonClass } from "@/components/ui/button";
+import { LockIcon } from "@/components/ui/icons";
 import { SampleChat } from "@/components/ui/sample-chat";
 import { PrivacyLink } from "@/components/ui/privacy-link";
 import { ForPlan, FriendButton, LandingStory, RollCall } from "./landing-story";
@@ -105,24 +106,6 @@ function TalkButton({ children }: { children: ReactNode }) {
   );
 }
 
-function LockIcon() {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 24 24"
-      className="size-4"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.5}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="5" y="11" width="14" height="10" rx="2" />
-      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-    </svg>
-  );
-}
-
 const eyebrow = "font-display text-lg font-semibold";
 
 const pill =
@@ -138,7 +121,7 @@ function PlusScene({ id, side }: { id: Exclude<CastId, "pip">; side: "left" | "r
         <ForPlan
           free={
             <p className={pill}>
-              <LockIcon />
+              <LockIcon className="size-4" />
               With Plus
             </p>
           }

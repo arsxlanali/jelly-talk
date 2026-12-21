@@ -1,3 +1,4 @@
+import { ChevronIcon } from "@/components/ui/icons";
 import {
   formatUsd,
   PLUS_CALL_SECONDS,
@@ -39,23 +40,6 @@ const questions: readonly { ask: string; answer: string }[] = [
   },
 ];
 
-function Chevron() {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 24 24"
-      className="size-6 shrink-0 transition-transform duration-base ease-standard group-open:rotate-180 motion-reduce:transition-none"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.5}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="m6 9 6 6 6-6" />
-    </svg>
-  );
-}
-
 /** Native disclosures: they open without JavaScript and can be found with the browser's own search. */
 export function PlusQuestions() {
   return (
@@ -65,7 +49,7 @@ export function PlusQuestions() {
           <details key={ask} className="group border-t border-world-rim">
             <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 marker:hidden">
               <h3 className="font-display text-xl leading-tight font-semibold">{ask}</h3>
-              <Chevron />
+              <ChevronIcon className="size-6 rotate-90 transition-transform duration-base ease-standard group-open:-rotate-90 motion-reduce:transition-none" />
             </summary>
             <p className="max-w-xl pb-6 text-lg">{answer}</p>
           </details>
