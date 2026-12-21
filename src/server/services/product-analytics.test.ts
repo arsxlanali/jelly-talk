@@ -41,10 +41,10 @@ describe("sendCheckoutCompleted", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it("makes up a random id when the browser sent none", async () => {
+  it("sends nothing about a visitor who didn't agree to be measured", async () => {
     const { sent, fetch } = capture();
     await sendCheckoutCompleted({ ...checkout, analyticsId: undefined }, { env: env("phc_test"), fetch });
-    expect(sent[0]?.body).toMatchObject({ distinct_id: expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown });
+    expect(sent).toEqual([]);
   });
 
   it("sends nothing without a key", async () => {

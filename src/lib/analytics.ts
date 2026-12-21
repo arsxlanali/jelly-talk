@@ -56,7 +56,10 @@ export const cleanProperties: BeforeSendFn = (event) =>
     ),
   };
 
-/** Starts PostHog before the page hydrates. Without a key (local) nothing is started, stored or sent. */
+/**
+ * Starts PostHog before the page hydrates. Without a key (local) nothing is started; with one, nothing is stored or
+ * sent until the visitor says yes (ADR 0012).
+ */
 export function startAnalytics(): void {
   const key = analyticsKey();
   if (!key) return;
@@ -74,7 +77,44 @@ export function startAnalytics(): void {
     person_profiles: "never",
     internal_or_test_user_hostname: null,
     before_send: cleanProperties,
+    opt_out_capturing_by_default: true,
+    opt_out_persistence_by_default: true,
   });
+}
+
+/** What the visitor said to being measured; undefined when there is nothing to ask, because analytics is off. */
+export type Consent = "pending" | "granted" | "denied" | undefined;
+
+export function analyticsConsent(): Consent {
+  return analyticsKey() ? posthog.get_explicit_consent_status() : undefined;
+}
+
+const consentListeners = new Set<() => void>();
+
+/** Yes starts measuring; no stops it and deletes the visitor id. PostHog remembers the answer in this browser. */
+export function setAnalyticsConsent(allow: boolean): void {
+  const key = analyticsKey();
+  if (!key) return;
+  // Without `false` PostHog sends an event of its own for the yes.
+  if (allow) posthog.opt_in_capturing({ captureEventName: false });
+  else {
+    posthog.opt_out_capturing();
+    // It deletes the visitor id but leaves the tab's own id behind.
+    for (const name of Object.keys(sessionStorage)) {
+      if (name.startsWith(`ph_${key}_`)) sessionStorage.removeItem(name);
+    }
+  }
+  consentListeners.forEach((listener) => listener());
+}
+
+/** Calls back when the answer changes, here or in another tab. */
+export function onConsentChange(listener: () => void): () => void {
+  consentListeners.add(listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    consentListeners.delete(listener);
+    window.removeEventListener("storage", listener);
+  };
 }
 
 /** Records one product event. The types are the privacy rule: only the listed names and values compile. */
@@ -82,7 +122,7 @@ export function track<E extends keyof BrowserEvents>(event: E, properties: Brows
   if (analyticsKey()) posthog.capture(event, properties);
 }
 
-/** This browser's PostHog id, to hand to checkout; undefined when analytics is off. */
+/** This browser's PostHog id, to hand to checkout; undefined unless the visitor agreed to be measured. */
 export function analyticsId(): string | undefined {
-  return analyticsKey() ? posthog.get_distinct_id() : undefined;
+  return analyticsConsent() === "granted" ? posthog.get_distinct_id() : undefined;
 }
