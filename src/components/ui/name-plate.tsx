@@ -34,7 +34,7 @@ export function NamePlate({ name, detail, badge, as: Name, onStep, hint }: Props
         {hint && (
           <p
             aria-hidden={!hint.shown}
-            className={`mt-1 text-sm font-semibold text-world-muted transition-opacity duration-slow ${hint.shown ? "" : "opacity-0"}`}
+            className={`mt-1 text-sm text-world-muted transition-opacity duration-slow ${hint.shown ? "" : "opacity-0"}`}
           >
             {hint.text}
           </p>

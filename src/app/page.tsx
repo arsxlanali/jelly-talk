@@ -169,9 +169,7 @@ function HelloScene() {
             <>
               <p>{freeMinutes} minutes of real talk, then 3 fixes to your own English. No sign-up.</p>
               <TalkButton>Talk to Pip</TalkButton>
-              <p className="text-sm font-semibold text-world-muted">
-                Free, uses your microphone. Give Pip a poke first.
-              </p>
+              <p className="text-sm text-world-muted">Free, uses your microphone. Give Pip a poke first.</p>
             </>
           }
           plus={
@@ -230,7 +228,7 @@ function CastScene() {
     <Scene id="cast" world="pip" side="ends" hold="roll-call">
       <div className="flex flex-col items-center gap-2">
         <Title id="cast-title">Pip has friends.</Title>
-        <p className="text-lg font-semibold md:text-xl">Each one practises something different. Pick one.</p>
+        <p className="text-lg md:text-xl">Each one practises something different. Pick one.</p>
       </div>
       <RollCall />
     </Scene>
@@ -247,17 +245,17 @@ function PricesCard() {
       </p>
       <dl className="grid grid-cols-2 gap-3">
         <div className="rounded-sm bg-world-tint p-4">
-          <dt className="text-sm font-semibold text-world-muted">Yearly</dt>
+          <dt className="text-sm text-world-muted">Yearly</dt>
           <dd className="font-display text-2xl font-semibold">{formatUsd(plusPlans.yearly.priceUsd)}</dd>
           <dd className="text-sm text-world-muted">{yearlyPerMonth()} a month</dd>
         </div>
         <div className="rounded-sm bg-world-tint p-4">
-          <dt className="text-sm font-semibold text-world-muted">Monthly</dt>
+          <dt className="text-sm text-world-muted">Monthly</dt>
           <dd className="font-display text-2xl font-semibold">{formatUsd(plusPlans.monthly.priceUsd)}</dd>
           <dd className="text-sm text-world-muted">a month</dd>
         </div>
       </dl>
-      <p className="text-sm font-semibold text-world-muted">
+      <p className="text-sm text-world-muted">
         {TRIAL_DAYS} days free. Cancel before day {TRIAL_DAYS} and you pay nothing.{" "}
         <PrivacyLink>Privacy</PrivacyLink>
       </p>

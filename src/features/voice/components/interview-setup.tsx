@@ -210,7 +210,7 @@ function StepHeader({ step, title, detail, onBack, onClose }: HeaderProps) {
         </Button>
       )}
       <div className="flex-1">
-        <p className="text-sm font-semibold text-world-muted">Step {step} of 3</p>
+        <p className="text-sm text-world-muted">Step {step} of 3</p>
         <h2 id="interview-step-title" className="font-display text-2xl font-semibold text-balance">
           {title}
         </h2>

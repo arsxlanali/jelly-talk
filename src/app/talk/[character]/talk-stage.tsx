@@ -411,7 +411,7 @@ function StageHeader({ name, line, lineClass, progress }: StageHeaderProps) {
       <p className="font-display text-3xl font-semibold">{name}</p>
       <p className={`font-semibold transition-colors duration-slow ${lineClass}`}>{line}</p>
       {progress && (
-        <p aria-live="polite" className="mt-1 text-sm font-semibold text-world-muted">
+        <p aria-live="polite" className="mt-1 text-sm text-world-muted">
           {progress}
         </p>
       )}
