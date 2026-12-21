@@ -8,7 +8,7 @@
  *             per scene. Each call is timed from Miso's audio plus the learner's words at 150 a minute, and judged.
  *   feedback  The 15 hand-written scenes in miso-trial-transcripts.mjs, through the real scene feedback.
  *
- *   node --env-file=.env.local --conditions=react-server scripts/trial-miso.mjs [calls|feedback]
+ *   node --env-file=.env.local --conditions=react-server scripts/trial-miso.mjs [calls|feedback] [--paid]
  *
  * It runs on GEMINI_TRIAL_API_KEY only, a key from a Google project without billing (load-app.mjs): no charge, and
  * never the app's paid key. The conversations are invented, since people at Google may review free-tier traffic. (`react-server` lets the server-only modules load outside Next.)
