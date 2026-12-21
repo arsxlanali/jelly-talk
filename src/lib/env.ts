@@ -66,3 +66,20 @@ export const voiceSwitch = createEnv("voice switch", voiceSwitchSchema);
 export const supabaseEnv = createEnv("Supabase", supabaseEnvSchema);
 export const stripeEnv = createEnv("Stripe", stripeEnvSchema);
 export const guardEnv = createEnv("guard", guardEnvSchema);
+
+/** Canonical OAuth return origin; never derive authentication redirects from untrusted Host headers. */
+export const authEnvSchema = z.object({
+  APP_URL: z.url().refine((value) => {
+    const url = new URL(value);
+    return (
+      url.pathname === "/" &&
+      !url.search &&
+      !url.hash &&
+      !url.username &&
+      !url.password &&
+      (url.protocol === "https:" ||
+        (url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname)))
+    );
+  }),
+});
+export const authEnv = createEnv("authentication", authEnvSchema);

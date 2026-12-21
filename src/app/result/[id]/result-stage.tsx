@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
 import { HomePill } from "@/components/ui/home-pill";
+import { PhrasePractice } from "@/features/practice/components/phrase-practice";
 import { TRIAL_DAYS } from "@/features/billing/plans";
 import { cast, castIdSchema, type CastId } from "@/features/characters/cast";
 import type { Mood } from "@/features/jelly/brain/expressions";
@@ -58,7 +59,10 @@ function ResultBody({ state, caller, onReload, onWriteAgain }: BodyProps) {
   if (state.kind === "not_found")
     return (
       <ResultMessage title="This call isn’t here" action={<TalkAgain caller={caller} />}>
-        <p>A result opens only in the browser that made the call. Make a call to get your own.</p>
+        <p>Sign in to the account that made this call, or open it in the original browser.</p>
+        <Link href="/practice" className={buttonClass({ kind: "soft" })}>
+          Open saved practice
+        </Link>
       </ResultMessage>
     );
   if (state.kind === "error")
@@ -90,7 +94,19 @@ function Outcome({ result, caller, onWriteAgain }: OutcomeProps) {
     case "ready":
       return (
         <>
-          <ResultReady name={name} feedback={result.feedback} unlock={unlock} />
+          <ResultReady
+            name={name}
+            feedback={result.feedback}
+            unlock={unlock}
+            practice={
+              <div className="flex flex-col gap-4">
+                {result.feedback.fixes[0] && <PhrasePractice fix={result.feedback.fixes[0]} />}
+                <Link href="/practice" className={buttonClass({ kind: "soft" })}>
+                  Save and revisit your practice
+                </Link>
+              </div>
+            }
+          />
           {/* With the full report there is nothing to unlock: the next step is another call. */}
           {result.feedback.report && <div className="mt-8">{talkAgain}</div>}
         </>

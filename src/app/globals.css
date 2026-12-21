@@ -319,3 +319,8 @@ html:has([data-story]) {
     text-wrap: pretty;
   }
 }
+
+/* Account disclosure keeps a capsule summary in Safari as well as Chromium. */
+.account-summary::-webkit-details-marker {
+  display: none;
+}

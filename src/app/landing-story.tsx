@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AccountControl } from "@/features/auth/components/account-control";
 import {
   createContext,
   useCallback,
@@ -153,7 +154,7 @@ function StoryNav({ world, soundOn, onSound }: NavProps) {
   return (
     <nav aria-label="Page" data-world={world} className="fixed inset-x-0 top-4 z-30 flex justify-center px-4">
       <div className="jelly-surface flex items-center gap-1 py-1 pr-1 pl-5 jelly-card">
-        <a href="#hello" className="mr-3 font-display text-xl font-semibold">
+        <a href="#hello" className="mr-3 font-display text-xl font-semibold whitespace-nowrap">
           Jelly Talk
         </a>
         <a href="#talk" className={`hidden md:inline-flex ${buttonClass({ kind: "quiet", size: "sm" })}`}>
@@ -162,9 +163,10 @@ function StoryNav({ world, soundOn, onSound }: NavProps) {
         <a href="#cast" className={`hidden md:inline-flex ${buttonClass({ kind: "quiet", size: "sm" })}`}>
           The cast
         </a>
-        <a href="#start" className={buttonClass({ kind: "quiet", size: "sm" })}>
+        <a href="#start" className={`hidden md:inline-flex ${buttonClass({ kind: "quiet", size: "sm" })}`}>
           Plus
         </a>
+        <AccountControl />
         <Button
           kind="quiet"
           size="icon"
