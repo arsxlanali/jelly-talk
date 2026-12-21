@@ -42,6 +42,8 @@ const WORDS_PER_SECOND = 2.5;
 const GAP_SECONDS = 0.8;
 const MAX_TURNS = 60;
 const TURN_TIMEOUT_MS = 30_000;
+/** A pause between scenes, so sessions don't open back to back. */
+const BETWEEN_CALLS_MS = 5_000;
 
 const url =
   `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.${LIVE_API_VERSION}` +
@@ -72,6 +74,8 @@ function openScene(scene) {
   let waiting;
   let bytes = 0;
   let text = "";
+  /** Why Google ended the session, once it has: every later wait fails at once with it. */
+  let closed;
   const settle = (turn, error) => {
     if (!waiting) return turn && turns.push(turn);
     clearTimeout(waiting.timer);
@@ -94,11 +98,16 @@ function openScene(scene) {
           },
         }),
       );
-    socket.onerror = () => reject(new Error("socket error"));
-    socket.onclose = (event) => settle(undefined, new Error(`Live closed: ${event.code} ${event.reason}`));
+    // The error event carries no detail; the close event that follows has Google's code and reason.
+    socket.onclose = (event) => {
+      closed = new Error(`Live closed: ${event.code} ${event.reason || "(no reason given)"}`);
+      reject(closed);
+      settle(undefined, closed);
+    };
     socket.onmessage = async (event) => {
       const data = JSON.parse(typeof event.data === "string" ? event.data : await event.data.text());
       if (data.setupComplete) resolve();
+      if (data.goAway) console.log(`  Live will close soon (goAway, ${data.goAway.timeLeft} left)`);
       const content = data.serverContent;
       for (const part of content?.modelTurn?.parts ?? [])
         if (part.inlineData?.mimeType?.startsWith("audio/pcm"))
@@ -110,17 +119,22 @@ function openScene(scene) {
       text = "";
     };
   });
-  const nextTurn = () =>
-    turns.length > 0
-      ? Promise.resolve(turns.shift())
-      : new Promise((resolve, reject) => {
-          const timer = setTimeout(
-            () => settle(undefined, new Error("Miso did not answer in 30 s")),
-            TURN_TIMEOUT_MS,
-          );
-          waiting = { resolve, reject, timer };
-        });
-  return { ready, nextTurn, say: (line) => socket.send(message(line)), close: () => socket.close(1000) };
+  const nextTurn = () => {
+    if (turns.length > 0) return Promise.resolve(turns.shift());
+    if (closed) return Promise.reject(closed);
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(
+        () => settle(undefined, new Error("Miso did not answer in 30 s")),
+        TURN_TIMEOUT_MS,
+      );
+      waiting = { resolve, reject, timer };
+    });
+  };
+  const say = (line) => {
+    if (closed) throw closed;
+    socket.send(message(line));
+  };
+  return { ready, nextTurn, say, close: () => socket.close(1000) };
 }
 
 const asScript = (log) =>
@@ -160,6 +174,15 @@ function say(log, line) {
 /** One five-minute scene, timed the way a real call runs, with the app's wrap-up note at 25 seconds left. */
 async function runCall(scene, style) {
   const live = openScene(scene);
+  try {
+    return await playScene(live, scene, style);
+  } finally {
+    // A failed call must not leave its session open on Google's side.
+    live.close();
+  }
+}
+
+async function playScene(live, scene, style) {
   await live.ready;
   live.say(OPENING_NOTE);
   const log = [];
@@ -185,7 +208,6 @@ async function runCall(scene, style) {
     at += words(line) / WORDS_PER_SECOND + GAP_SECONDS;
     live.say(line);
   }
-  live.close();
   return { log, seconds: at };
 }
 
@@ -266,6 +288,7 @@ async function trialCalls(out) {
   for (const scene of travelSceneSchema.options) {
     for (const style of Object.keys(learnerStyles)) {
       const name = `${scene}-${style}`;
+      if (rows.length > 0) await new Promise((resolve) => setTimeout(resolve, BETWEEN_CALLS_MS));
       console.log(`\n${name}`);
       // A call Google wouldn't run says nothing about Miso: it is left out of the count, to be run again.
       rows.push(
