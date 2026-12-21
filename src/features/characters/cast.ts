@@ -12,7 +12,7 @@ export type CastId = z.infer<typeof castIdSchema>;
 /** Everyone, in the order they stand in a row or a character select. */
 export const castIds = castIdSchema.options;
 /** The characters a call can be started with. */
-export const characterIdSchema = z.enum(["pip", "sterling"]);
+export const characterIdSchema = z.enum(["pip", "sterling", "miso"]);
 export type CharacterId = z.infer<typeof characterIdSchema>;
 
 export type Character = {

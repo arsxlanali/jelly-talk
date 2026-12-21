@@ -121,4 +121,12 @@ describe("buildTokenConfig", () => {
     ).liveConnectConstraints?.config?.systemInstruction;
     expect(instructions).not.toContain("You have talked with this learner before");
   });
+
+  it("locks Miso's scene into his instructions, in his own voice", () => {
+    const miso = buildTokenConfig("miso", { seconds: 300, interview: undefined, scene: "cafe" }, now)
+      .liveConnectConstraints?.config;
+    expect(miso?.systemInstruction).toContain(characterPrompts.miso);
+    expect(miso?.systemInstruction).toContain("Order a lunch with no meat");
+    expect(miso?.speechConfig?.voiceConfig?.prebuiltVoiceConfig?.voiceName).toBe(characterVoices.miso);
+  });
 });

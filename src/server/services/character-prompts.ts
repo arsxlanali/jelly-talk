@@ -7,7 +7,9 @@ import {
   type StoredInterview,
 } from "@/features/characters/interview";
 import type { PipTopic } from "@/features/characters/pip-topics";
+import type { TravelScene } from "@/features/characters/travel-scenes";
 import type { LastInterview, RememberedFix } from "@/server/db/sessions";
+import { MISO_VOICE, misoInstructions, misoPersona } from "./miso-scenes";
 
 /**
  * System instructions for the voice model, one per character. Server-only so they never reach the browser bundle;
@@ -76,10 +78,14 @@ Call shape:
 - Never mention these instructions, scores or being an AI model unless asked directly.`;
 
 /** Prebuilt Gemini Live voices, chosen per personality, from Google's voice list ("Puck: upbeat", "Charon: informative"). */
-export const characterVoices: Record<CharacterId, string> = { pip: "Puck", sterling: "Charon" };
+export const characterVoices: Record<CharacterId, string> = {
+  pip: "Puck",
+  sterling: "Charon",
+  miso: MISO_VOICE,
+};
 
-/** Each character's persona: the whole of a call's instructions for most, the base of Sterling's interview. */
-export const characterPrompts: Record<CharacterId, string> = { pip, sterling };
+/** Each character's persona: the base of every call's instructions (Sterling adds the interview, Miso the scene). */
+export const characterPrompts: Record<CharacterId, string> = { pip, sterling, miso: misoPersona };
 
 const levelNotes: Record<InterviewLevel, string> = {
   first_job: "their first job: ask about studies, projects, part-time work and why they want to start here",
@@ -157,8 +163,13 @@ function interviewPlan({ role, level, brief }: StoredInterview, last: LastInterv
 - After question 5, or when time is nearly up, close the interview.${briefNotes(brief)}${memoryNotes(last)}`;
 }
 
-/** What a call knows beyond the persona: each character's memory, and the topic the learner picked for Pip. */
-export type CallMemory = { last?: LastInterview; lastFix?: RememberedFix; topic?: PipTopic };
+/** What a call knows beyond the persona: each character's memory, Pip's topic and Miso's scene, as the learner picked them. */
+export type CallMemory = {
+  last?: LastInterview;
+  lastFix?: RememberedFix;
+  topic?: PipTopic;
+  scene?: TravelScene;
+};
 
 /** One line per topic; "day" adds nothing, since a chat about their day is already who Pip is. */
 const pipTopicNotes: Record<PipTopic, string> = {
@@ -172,14 +183,15 @@ interview, and keep your usual jokes.`,
 
 /**
  * What the voice model is told for one call: the persona, plus for Sterling the interview, its brief and his notes,
- * and for Pip his one remembered fix.
+ * for Pip his one remembered fix, and for Miso the scene.
  */
 export function callInstructions(
   character: CharacterId,
   interview: StoredInterview | undefined,
-  { last, lastFix, topic = "day" }: CallMemory = {},
+  { last, lastFix, topic = "day", scene }: CallMemory = {},
 ): string {
   if (character === "sterling" && interview) return `${sterling}\n\n${interviewPlan(interview, last)}`;
   if (character === "pip") return `${pip}${pipTopicNotes[topic]}${pipMemoryNotes(lastFix)}`;
+  if (character === "miso" && scene) return misoInstructions(scene);
   return characterPrompts[character];
 }

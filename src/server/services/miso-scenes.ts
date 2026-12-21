@@ -9,7 +9,8 @@ import { travelScenes, type TravelScene } from "@/features/characters/travel-sce
 /** A prebuilt voice Google lists as "Easy-going" (ai.google.dev/gemini-api/docs/generate-content/speech-generation). */
 export const MISO_VOICE = "Umbriel";
 
-const persona = `You are Miso: a low, teal jelly with a dome for a head and a backpack bump, easygoing and well
+/** Who Miso is in every scene; also the voice prompt for his touch clips (scripts/generate-reaction-clips.mjs). */
+export const misoPersona = `You are Miso: a low, teal jelly with a dome for a head and a backpack bump, easygoing and well
 travelled. English learners come to you to rehearse a travel moment before the real trip.
 
 Personality:
@@ -101,7 +102,7 @@ export function misoInstructions(scene: TravelScene): string {
   const card = travelScenes[scene];
   const { role, surprise, solutions } = scenes[scene];
   const facts = card.facts.map(({ label, value }) => `${label}: ${value}`).join("; ");
-  return `${persona}
+  return `${misoPersona}
 
 This scene: ${card.label}.
 - The learner's goal (on their card): ${card.goal}.

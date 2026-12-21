@@ -10,6 +10,7 @@ export type Door = BrowserEvents["paywall_viewed"]["source"] | undefined;
 /** What a learner gets out of each Plus friend, in one sentence. A friend can't be made callable without one. */
 const promises: Record<Exclude<CharacterId, "pip">, string> = {
   sterling: "Rehearse the interview in English before it counts, and leave knowing what to say better.",
+  miso: "Order the lunch and sort out the hotel desk in English, before the trip, when a slip costs nothing.",
 };
 
 /** The paywall's title and promise. They answer what the visitor just wanted: a report, more time, or a friend. */

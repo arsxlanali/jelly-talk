@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import {
   FREE_CALL_SECONDS,
   FREE_SECONDS_PER_DAY,
+  MISO_CALL_SECONDS,
   PLUS_CALL_SECONDS,
   PLUS_SECONDS_PER_DAY,
   PLUS_SECONDS_PER_MONTH,
@@ -10,6 +11,7 @@ import {
 import { cast, type CharacterId } from "@/features/characters/cast";
 import type { InterviewRequest, StoredInterview } from "@/features/characters/interview";
 import type { PipTopic } from "@/features/characters/pip-topics";
+import type { TravelScene } from "@/features/characters/travel-scenes";
 import { createSession, readLastFix, readLastInterview, type LastInterview } from "@/server/db/sessions";
 import { addSpend } from "@/server/db/usage";
 import type { VoiceSessionGrant } from "@/features/voice/provider";
@@ -46,6 +48,13 @@ export const planLimits: Record<Plan, Limits> = {
   },
 };
 
+/** Friends whose calls are shorter than the plan allows: a Miso scene is built to fit five minutes. */
+const friendCallSeconds: Partial<Record<CharacterId, number>> = { miso: MISO_CALL_SECONDS };
+
+/** How long one call may run: the plan's length, or the friend's if that is shorter. */
+export const callSecondsFor = (character: CharacterId, plan: Plan): number =>
+  Math.min(planLimits[plan].callSeconds, friendCallSeconds[character] ?? Infinity);
+
 /** The visitor's address, as Vercel sets it: it overwrites any X-Forwarded-For the client sends. */
 export function clientIp(headers: Headers): string {
   return headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
@@ -66,6 +75,8 @@ type Caller = {
   interview?: InterviewRequest;
   /** Pip's topic, from the fixed list (pip-topics.ts). */
   topic?: PipTopic;
+  /** Miso's scene, from the fixed list (travel-scenes.ts); stored with the call so the feedback reads it from us. */
+  scene?: TravelScene;
   userId: string;
   plan: Plan;
   ip: string;
@@ -115,7 +126,7 @@ async function prepareInterview(
  * never gets a token. The call is recorded as a session, whose id the browser uses to ask for feedback afterwards.
  */
 export async function startVoiceCall(
-  { character, interview, topic, userId, plan, ip, requestId }: Caller,
+  { character, interview, topic, scene, userId, plan, ip, requestId }: Caller,
   deps = callDeps,
   now = new Date(),
 ): Promise<CallStart> {
@@ -127,7 +138,7 @@ export async function startVoiceCall(
   const env = guardEnv();
   const ipHash = hashIp(ip, env.IP_HASH_SALT, now);
   const reservation = await deps.reserve(userId, ipHash, {
-    wantSeconds: limits.callSeconds,
+    wantSeconds: callSecondsFor(character, plan),
     minSeconds: MIN_CALL_SECONDS,
     userCapSeconds: limits.secondsPerDay,
     monthCapSeconds: limits.secondsPerMonth,
@@ -153,7 +164,7 @@ export async function startVoiceCall(
   ]);
   const minted = await deps.mint(
     character,
-    { requestId, seconds, interview: prepared.interview, last: prepared.last, lastFix, topic },
+    { requestId, seconds, interview: prepared.interview, last: prepared.last, lastFix, topic, scene },
     now,
   );
   if (minted.ok) {
@@ -162,7 +173,7 @@ export async function startVoiceCall(
       userId,
       characterId: character,
       interview: prepared.interview,
-      scene: undefined,
+      scene,
       seconds,
       expiresAt: token.expiresAt,
     });
