@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { buttonClass } from "@/components/ui/button";
+import { AccountRetryIcon } from "@/components/ui/icons";
 import { usePlan } from "@/features/billing/hooks/use-plan";
 import type { AccountState } from "../schema";
 import { AccountAvatar } from "./account-avatar";
@@ -130,20 +131,24 @@ export function AccountControl() {
     );
   if (status.kind === "error")
     return (
-      <span className="flex items-center gap-1 sm:pl-3">
+      <span className="flex items-center gap-1 px-2 sm:pr-0 sm:pl-3">
         <span
           id="account-unavailable"
           className="sr-only text-sm whitespace-nowrap text-world-muted sm:not-sr-only"
         >
           Account didn’t load.
         </span>
+        {/* On a phone "Try again" alone doesn't say what failed, and the sentence doesn't fit: a round icon instead. */}
         <button
           type="button"
-          className={buttonClass({ kind: "quiet", size: "sm" })}
+          className={`${buttonClass({ kind: "quiet", size: "sm" })} max-sm:button-icon max-sm:px-0`}
           onClick={reload}
           aria-describedby="account-unavailable"
         >
-          Try again
+          <span className="sm:hidden">
+            <AccountRetryIcon />
+          </span>
+          <span className="sr-only sm:not-sr-only">Try again</span>
         </button>
       </span>
     );
