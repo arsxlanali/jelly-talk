@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  analyticsEnvSchema,
   guardEnvSchema,
   parseEnv,
   stripeEnvSchema,
@@ -67,5 +68,13 @@ describe("parseEnv", () => {
     expect(enabled("true")).toBe(true);
     // A typo must fail loudly at first use, not silently leave voice on or off.
     expect(() => enabled("yes")).toThrow(/VOICE_ENABLED/);
+  });
+
+  it("needs no PostHog variables, and falls back to the US host", () => {
+    const host = (value?: string) =>
+      parseEnv("analytics", analyticsEnvSchema, { NEXT_PUBLIC_POSTHOG_HOST: value }).NEXT_PUBLIC_POSTHOG_HOST;
+    expect(host(undefined)).toBe("https://us.i.posthog.com");
+    expect(host("")).toBe("https://us.i.posthog.com");
+    expect(host("https://eu.i.posthog.com")).toBe("https://eu.i.posthog.com");
   });
 });
