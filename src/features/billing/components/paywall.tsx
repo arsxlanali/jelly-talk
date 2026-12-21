@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { buttonClass } from "@/components/ui/button";
+import { PrivacyLink } from "@/components/ui/privacy-link";
 import type { CastId } from "@/features/characters/cast";
 import {
   formatUsd,
@@ -12,6 +13,7 @@ import {
   yearlyPerMonth,
   type PlanId,
 } from "@/features/billing/plans";
+import { analyticsId, track } from "@/lib/analytics";
 
 const choices: readonly { id: PlanId; title: string; price: string; detail: string }[] = [
   {
@@ -33,6 +35,15 @@ function useTrialEnd(): string | null {
     noSubscription,
     () => trialEndsOn(new Date()),
     () => null,
+  );
+}
+
+/** This browser's PostHog id, posted with the form so the payment joins this visit; empty when analytics is off. */
+function useAnalyticsId(): string {
+  return useSyncExternalStore(
+    noSubscription,
+    () => analyticsId() ?? "",
+    () => "",
   );
 }
 
@@ -69,8 +80,14 @@ type FormProps = { action: (formData: FormData) => Promise<void>; world: CastId 
 export function PlanForm({ action, world }: FormProps) {
   const [plan, setPlan] = useState<PlanId>("yearly");
   const endsOn = useTrialEnd();
+  const visitId = useAnalyticsId();
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form
+      action={action}
+      onSubmit={() => track("checkout_started", { plan })}
+      className="flex flex-col gap-4"
+    >
+      <input type="hidden" name="analytics_id" value={visitId} />
       <fieldset className="grid grid-cols-2 gap-3">
         <legend className="sr-only">Choose a plan</legend>
         {choices.map((choice) => (
@@ -93,7 +110,9 @@ export function PlanForm({ action, world }: FormProps) {
         ))}
       </fieldset>
       <Submit world={world} />
-      <p className="text-sm text-pretty text-world-muted">{afterTrial(plan, endsOn)}</p>
+      <p className="text-sm text-pretty text-world-muted">
+        {afterTrial(plan, endsOn)} <PrivacyLink>Privacy</PrivacyLink>
+      </p>
     </form>
   );
 }

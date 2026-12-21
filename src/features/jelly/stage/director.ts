@@ -128,6 +128,8 @@ export class StageDirector {
   private stir = 0;
   private pointer: Point | undefined;
   private obstacles: readonly StageRect[] = [];
+  /** The characters text is squashing. By name, not by actor: an actor can turn into someone else mid-press. */
+  private squashed: ReadonlySet<CastId> = new Set();
   private presses: number[] = [];
   private spotlight: CastId | undefined;
   /** In a call: the friends shrink back and watch, so the one you talk to has the stage. */
@@ -490,6 +492,7 @@ export class StageDirector {
    */
   private stepContacts(dt: number): void {
     this.presses = this.obstacles.map(() => 0);
+    const squashed = new Set<CastId>();
     for (const actor of this.actors) {
       const radius = actor.size.value * BODY_RADIUS;
       const centre = { x: actor.x.value, y: actor.y.value + this.bob(actor) };
@@ -498,17 +501,16 @@ export class StageDirector {
       const shove = contact ? Math.min(contact.depth * SHOVE, radius * MAX_SHOVE) : 0;
       stepSpring(actor.shoveX, contact ? contact.push.x * shove : 0, ...SHOVE_SPRING, dt);
       stepSpring(actor.shoveY, contact ? contact.push.y * shove : 0, ...SHOVE_SPRING, dt);
-      const brain = this.brains[actor.to];
+      actor.pressedAt = contact?.at;
       if (contact) {
         const depth = Math.min(1, contact.depth / Math.max(radius, 1e-3));
-        brain.pinch(1 - SQUASH * depth, Math.atan2(contact.push.y, contact.push.x));
+        this.brains[actor.to].pinch(1 - SQUASH * depth, Math.atan2(contact.push.y, contact.push.x));
         this.presses[contact.index] = Math.max(this.presses[contact.index] ?? 0, depth);
-        actor.pressedAt = contact.at;
-      } else if (actor.pressedAt) {
-        brain.pinch(undefined);
-        actor.pressedAt = undefined;
+        squashed.add(actor.to);
       }
     }
+    for (const id of this.squashed) if (!squashed.has(id)) this.brains[id].pinch(undefined);
+    this.squashed = squashed;
   }
 
   /** Eyes go to the text pressing in, else to the friend in the spotlight, else to the pointer. */

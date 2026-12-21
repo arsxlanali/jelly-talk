@@ -251,3 +251,10 @@ export const cast: Record<CastId, Character> = {
 export const lockedCast = (["sterling", "bloop", "miso"] as const).map((id) => cast[id]);
 /** Their ids: locked until the visitor has Plus. */
 export const lockedIds: readonly CastId[] = lockedCast.map((character) => character.id);
+
+/** Whether a call with them can be started today; the others are shown and say they are on the way. */
+export const takesCalls = (id: CastId): id is CharacterId => characterIdSchema.safeParse(id).success;
+/** The Plus friends who answer today: what Plus can honestly be sold with. */
+export const readyPlusCast = lockedCast.filter(({ id }) => takesCalls(id));
+/** On the way: part of the cast, not callable yet. */
+export const comingCast = castIds.filter((id) => !takesCalls(id)).map((id) => cast[id]);

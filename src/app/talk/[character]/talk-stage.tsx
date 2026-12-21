@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { AccountControl } from "@/features/auth/components/account-control";
+import { useAccount } from "@/features/auth/components/account-provider";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { NamePlate } from "@/components/ui/name-plate";
@@ -12,6 +13,7 @@ import {
   cast,
   castIds,
   characterIdSchema,
+  takesCalls,
   lockedIds,
   type CastId,
   type CharacterId,
@@ -36,7 +38,7 @@ import {
 import { SoundIcon, SoundOffIcon } from "@/features/voice/components/icons";
 import { InterviewSetup, InterviewStart } from "@/features/voice/components/interview-setup";
 import { useFinishCall } from "@/features/feedback/hooks/use-finish-call";
-import { useLiveCall, type LiveCall } from "@/features/voice/hooks/use-live-call";
+import { useLiveCall, type Caller, type LiveCall } from "@/features/voice/hooks/use-live-call";
 
 /** A mood read from the character's words fades back to neutral after this long. */
 const MOOD_SECONDS = 4;
@@ -182,6 +184,13 @@ function useArrowKeys(step: (by: number) => void, enabled: boolean) {
   }, [step, enabled]);
 }
 
+/** Who is calling, for the funnel: until the account and the plan load, a guest on Free, as most visitors are. */
+function useCaller(plus: boolean): Caller {
+  const { status } = useAccount();
+  const isAnonymous = status.kind !== "ready" || status.account.status === "guest";
+  return { isAnonymous, tier: plus ? "plus" : "free" };
+}
+
 /** Nobody locked: a Plus visitor. One array, so the stage sees the same value every render. */
 const noneLocked: readonly CastId[] = [];
 
@@ -197,7 +206,7 @@ export function TalkStage({ initial }: { initial: CastId }) {
   const plus = usePlan().plan === "plus";
   const callable = characterIdSchema.safeParse(picked);
   const caller: CharacterId = callable.success ? callable.data : "pip";
-  const call = useLiveCall(caller);
+  const call = useLiveCall(caller, useCaller(plus));
   const finish = useFinishCall(call, caller);
   const spokenMood = useSpokenMood(call.lines);
   const mood: Mood = useTimeoutSadness(call) ? "sad" : spokenMood;
@@ -464,7 +473,7 @@ function UnlockOffer({ id }: { id: CastId }) {
   );
 }
 
-/** A Plus friend who can't take calls yet: honest about it, and back to someone who can. */
+/** A friend who can't take calls yet, on any plan: honest about it, and back to someone who can. */
 function ComingSoon({ id }: { id: CastId }) {
   return (
     <Offer
@@ -485,13 +494,12 @@ function ComingSoon({ id }: { id: CastId }) {
 
 type FriendProps = Omit<BodyProps, "caller"> & { picked: CastId };
 
-/** Under the picked friend: their call if they take calls, otherwise the way to Plus, or a note that they're coming. */
+/** Under the picked friend: a note that they're coming, the way to Plus, or their call. */
 function FriendBody({ picked, plus, call, finish, onSetUp }: FriendProps) {
+  // Asked before the plan: a friend who can't take calls is never offered for sale.
+  if (!takesCalls(picked)) return <ComingSoon id={picked} />;
   if (cast[picked].tier === "plus" && !plus) return <UnlockOffer id={picked} />;
-  const callable = characterIdSchema.safeParse(picked);
-  if (callable.success)
-    return <CallBody call={call} caller={callable.data} finish={finish} plus={plus} onSetUp={onSetUp} />;
-  return <ComingSoon id={picked} />;
+  return <CallBody call={call} caller={picked} finish={finish} plus={plus} onSetUp={onSetUp} />;
 }
 
 /** Failures before the call started belong with the start button; the rest end a call. */

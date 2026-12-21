@@ -202,4 +202,27 @@ describe("StageDirector", () => {
     run(d, 3);
     expect(d.placements().find((placed) => placed.id === "miso")?.size ?? 1).toBeLessThan(before);
   });
+
+  it("lets go of a character that text was pressing when the lead turned into someone else", () => {
+    const d = director();
+    d.setViewport(16 / 9, true);
+    const pip = beat("hello");
+    d.setBeat(pip);
+    run(d, 0.5);
+    const at = d.starPlacement();
+    d.setObstacles([{ left: -6, right: (at?.x ?? 0) - 0.2, bottom: -2, top: 2 }]);
+    const pressed = run(d, 1);
+    expect(pressed.bodies[0]?.pose.deform.inverse[0]).toBeGreaterThan(1.1);
+
+    // The reader scrolls on mid-press: the next friend takes over, the text goes, and Pip comes back later.
+    d.setBeat(beat("interview", { cast: ["sterling"], world: "sterling" }));
+    run(d, 1);
+    d.setObstacles([]);
+    run(d, 2);
+    d.setBeat(pip);
+    const back = run(d, 6);
+    expect(back.bodies[0]).toMatchObject({ from: 0, to: 0 });
+    expect(back.bodies[0]?.pose.deform.inverse[0]).toBeCloseTo(1, 1);
+    expect(back.bodies[0]?.pose.blush).toBeLessThan(0.6);
+  });
 });

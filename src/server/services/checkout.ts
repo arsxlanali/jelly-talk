@@ -6,10 +6,17 @@ import { stripeClient } from "./stripe-client";
 
 export type CheckoutStart = { ok: true; url: string } | { ok: false; reason: "already_plus" | "unavailable" };
 
-type Buyer = { userId: string; plan: PlanId; origin: string; requestId: string };
+type Buyer = {
+  userId: string;
+  plan: PlanId;
+  origin: string;
+  requestId: string;
+  /** The browser's PostHog id, so the webhook can join the payment to the visit that led to it. */
+  analyticsId?: string | undefined;
+};
 
 /** Opens a Stripe Checkout page for Plus. The price comes from plans.ts, so there are no price ids to keep in sync. */
-async function createCheckoutSession({ userId, plan, origin }: Buyer): Promise<string | null> {
+async function createCheckoutSession({ userId, plan, origin, analyticsId }: Buyer): Promise<string | null> {
   const { priceUsd, interval } = plusPlans[plan];
   const session = await stripeClient().checkout.sessions.create({
     mode: "subscription",
@@ -26,7 +33,10 @@ async function createCheckoutSession({ userId, plan, origin }: Buyer): Promise<s
       },
     ],
     // The webhook reads the owner from the subscription itself, so it needs nothing from this session.
-    subscription_data: { trial_period_days: TRIAL_DAYS, metadata: { user_id: userId, plan } },
+    subscription_data: {
+      trial_period_days: TRIAL_DAYS,
+      metadata: { user_id: userId, plan, ...(analyticsId && { analytics_id: analyticsId }) },
+    },
     success_url: `${origin}/plus/welcome`,
     cancel_url: `${origin}/plus?cancelled=1`,
   });

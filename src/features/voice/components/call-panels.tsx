@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Offer } from "@/components/ui/offer";
+import { PrivacyLink } from "@/components/ui/privacy-link";
 import { PLUS_SECONDS_PER_DAY, PLUS_SECONDS_PER_MONTH, poolReturnsOn } from "@/features/billing/plans";
 import { pipTopics, pipTopicSchema, type PipTopic } from "@/features/characters/pip-topics";
 import type { TranscriptLine } from "../call-log";
@@ -58,7 +59,12 @@ export function MicPrimer({ name, topics, failure, connecting, onStart }: StartP
           button
         )
       }
-      note={`Your browser will ask for the microphone. ${name} only listens during the call.`}
+      note={
+        <>
+          Your browser will ask for the microphone. {name} only listens during the call.{" "}
+          <PrivacyLink>How we handle your words</PrivacyLink>
+        </>
+      }
     />
   );
 }

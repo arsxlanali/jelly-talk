@@ -96,8 +96,10 @@ Shared, not per character: `success #1A7A50` (corrected sentences), `danger #C24
   rim colour. Used for primary buttons and the cards. Bubbles are `card` with a `soft` rim.
 - **Buttons** are all one shape, a capsule. An icon-only button is the same capsule with equal sides, so it reads
   as a circle. Every button's shape, size (`sm` 44 px, `md` 48, `lg` 56, `icon`, `icon-lg` 64 and
-  `icon-xl` 80 for the call's round buttons), kind (`jelly` for a screen's main action, then `quiet`, `soft`, `danger`) and motion lives in `src/components/ui/button.css`;
+  `icon-xl` 80 for the call's round buttons), kind (`jelly` for a screen's main action, `pale` for equal answers to a question, then `quiet`, `soft`, `danger`) and motion lives in `src/components/ui/button.css`;
   `button.tsx` (`<Button>`, `buttonClass()` for links) only picks among them. Change buttons there, nowhere else.
+- **Switch** (`src/components/ui/switch.tsx`): a setting that takes effect at once, on a jelly card with its name and a
+  line saying what its state means. The whole card toggles it. Off is pale with the `rim` outline, on is `ink`.
 - **Jelly cards** (`jelly-card jelly-panel`): the pale material at radius `md`, holding the landing's paragraphs so
   they read on any wall. `jelly-press` lets a card give way where a character presses into it (`--press`, 0–1).
 - **The call screen is just the two of you.** When a call starts the friends, podiums and giant word leave and the
@@ -188,11 +190,20 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   (half their colour back, a hopeful face); unlocking will bring full colour. They also wear a padlock badge (hidden
   while at the back). Over a friend you can pick, the pointer becomes a hand and the friend hops. The bottom bar
   offers the pick.
+  **Members see their own landing**: with Plus the hello and the last chapter offer everyone who takes calls, each
+  button in that friend's colour, and no prices. Friends who can't take calls yet say "Coming soon", never "Unlock".
+- **`/plus` is the paywall and the pricing page.** The first screen is one promise (what changes for the learner), the
+  prices and the button; its words answer the door the visitor came through (their report, more time, a friend). Below
+  it, three benefits, each **shown** with a sample from the product and labelled "Example", never an icon with a blurb.
+  Then who comes with Plus (from the cast: a card in their own colours once they take calls, a plain line until then),
+  Free next to Plus in one table, and the questions people ask, folded. Everything states only what the code does
+  today. Members see no benefits and no way to buy.
 - **The talk screen is the same select** (`/talk`, or `/talk/<name>` to open on someone): arrows, the arrow keys or
   a tap turn the ring. Until the first pick the name plate says "Tap a friend to meet them". Pip has the call
   button. Under every friend the same layout (`Offer`): a jelly card with a line in its voice (from the cast's
   `invite`), one button, one line of small print. Pip asks for your ears, then "Talk to Pip" and the microphone
-  note; a locked friend asks to be let out, then "Unlock _name_" with a padlock and the trial. The name plate
+  note; a locked friend asks to be let out, then "Unlock _name_" with a padlock and the trial; one who can't take calls yet says so, on any plan, and
+  sends you to Pip. The name plate
   never moves between friends. In a call the friends leave (§4, the call screen).
   A pale jelly nav pill (`jelly-card`) at the top and a dark jelly bar (`jelly-ink`) at the bottom ("Practise
   _topic_ with Pip", topics cycling) keep a call one tap away. Without a GPU the cast stands as still drawings.
