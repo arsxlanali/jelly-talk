@@ -45,15 +45,15 @@ test("reopens a previous report and practises a correction without another voice
   await page.screenshot({ path: `/tmp/pip-practice-${testInfo.project.name}.png`, fullPage: true });
   await page.getByRole("link", { name: "Open report and practise" }).click();
   await expect(page.getByRole("heading", { name: "1 thing to say better" })).toBeVisible();
-  const exercise = page.getByRole("region", { name: "Make this phrase yours" });
-  await expect(exercise.getByText(fix.better, { exact: true })).toBeVisible();
+  // The practice card asks from memory: the better way is hidden until asked for, then hidden again.
+  const exercise = page.getByRole("region", { name: "Now from memory" });
   await page.screenshot({ path: `/tmp/pip-result-${testInfo.project.name}.png`, fullPage: true });
-  await exercise.getByRole("button", { name: "Hide and practise" }).click();
-  // Hidden, not removed: the slot keeps its height so the buttons stay put (SameHeight).
+  await expect(exercise.getByText(fix.said, { exact: true })).toBeVisible();
   await expect(exercise.getByText(fix.better, { exact: true })).toBeHidden();
-  await expect(exercise.getByText(/Say the improved sentence from memory/)).toBeVisible();
-  await exercise.getByRole("button", { name: "Show the phrase" }).click();
+  await exercise.getByRole("button", { name: "Show the better way" }).click();
   await expect(exercise.getByText(fix.better, { exact: true })).toBeVisible();
+  await exercise.getByRole("button", { name: "Start again" }).click();
+  await expect(exercise.getByText(fix.better, { exact: true })).toBeHidden();
   await page.getByRole("link", { name: "Save and revisit your practice" }).click();
   await expect(page).toHaveURL(/\/practice$/);
   await page.reload();

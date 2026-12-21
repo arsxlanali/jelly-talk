@@ -100,9 +100,9 @@ function Outcome({ result, caller, onWriteAgain }: OutcomeProps) {
             feedback={result.feedback}
             unlock={unlock}
             practice={
-              <div className="flex flex-col gap-4">
-                {result.feedback.fixes[0] && <PhrasePractice fix={result.feedback.fixes[0]} />}
-                <Link href="/practice" className={buttonClass({ kind: "soft" })}>
+              <div className="flex flex-col items-start gap-4 *:first:self-stretch">
+                <PhrasePractice fixes={result.feedback.fixes} />
+                <Link href="/practice" className={buttonClass({ kind: "pale" })}>
                   Save and revisit your practice
                 </Link>
               </div>
