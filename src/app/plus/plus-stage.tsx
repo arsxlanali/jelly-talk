@@ -120,7 +120,11 @@ export function PlusStage({ notice, friend, door, benefits, children }: Props) {
               className="jelly-surface flex scroll-mt-6 flex-col gap-4 p-5 jelly-card jelly-panel"
             >
               {shown && <PaywallNotice>{notices[shown]}</PaywallNotice>}
-              {plus ? <AlreadyPlus friend={friend} /> : <PlanForm action={checkout} world={friend} />}
+              {plus ? (
+                <AlreadyPlus friend={friend} />
+              ) : (
+                <PlanForm action={checkout} world={friend} waiting={!children} />
+              )}
             </section>
             <Link
               href="/talk/pip"
