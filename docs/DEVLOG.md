@@ -2,6 +2,8 @@
 
 Problems, dead ends and fixes as they happened. Newest last. These feed the README and the video.
 
+Research pack: [product/README.md](product/README.md) indexes the 21 December product evolution proposal.
+
 ## 2026-12-19: Foundation
 
 - **Pushback on scope.** The setup prompt asked for ~17 docs plus OpenTelemetry, Grafana, queues, staging and
@@ -504,3 +506,37 @@ nextjs` and redeploying fixed it.
   without the brief instead of failing. Memory is one lookup of the last finished Sterling call (role, fixes, tip),
   backed by a new `(user_id, character_id, started_at)` index. The feedback also aims "next time" at the ad's
   requirements.
+
+## 2026-12-21: Product evolution research (documentation only)
+
+- Audited the existing character worlds, renderer, voice/feedback, billing, identity and guard layers before proposing expansion. Wrote nine linked research/planning documents; retained existing scope and application behavior.
+- Public evidence challenged two assumptions: Verbi advertises browser practice, and competitors already advertise character memory and mixed-skill learning. Proposed differentiation is a grounded correction followed by delayed reuse, pending learner validation.
+- Recomputed the financial model: the annual plan's recognized revenue cannot cover heavy use of its live allowance under the conservative cost assumption. Proposed bounded-usage experiments, without changing the approved test offer.
+- Kept pricing/assessment recommendations provisional; authenticated competitor walkthroughs, learner interviews and live provider benchmarks remain unperformed. Updated agent guidance to preserve those approval boundaries.
+- Verification: local documentation links resolved; scale-model totals recomputed; npm run check passed (types, lint, formatting, 30 test files / 191 tests). No product/UI changes, so no new app/browser run was needed for this documentation slice.
+- **Second pass, run as parallel agents:** five research agents (Verbi, big speaking apps, learning science, pricing and growth, characters and animation) ran at once; two more stopped at the usage limit and were not resumed because the pack already covered them. They corrected our reference claim: Verbi teaches nine languages but not English, has one mascot, and gates all speaking behind a 28-step onboarding and a hard paywall. They also found that Duolingo is folding Video Call into Super. The engineer then chose to let the research change the remaining build: a monthly Plus pool first (ADR 0011), then Pip remembering a fix, an optional topic chip and a speaking-range estimate.
+
+## 2026-12-21: Saved practice, then Google first
+
+- The engineer challenged the email form: a signed-in learner should not have to provide another email. Replaced the email-code implementation with Google OAuth, using identity linking for guests and ordinary OAuth for returning users. A permanent account sees its practice directly.
+- Kept guest UUID/report ownership on linking. Callback session cookies are buffered until server verification succeeds; failed/cancelled/conflicting sign-in leaves the guest in place. No automatic email-based merges. Documented external Google/Supabase configuration and its unverified status.
+- Added owner-scoped cursor-paginated report history and a self-guided hide/recall/reveal exercise using the first stored correction. No new model requests or unvalidated learning score. Cursor preserves database timestamp microseconds.
+- Verification exposed a tooling issue: Turbopack could not bind its compilation port in this environment, and webpack alone left Tailwind directives unprocessed. Added the official matching Tailwind PostCSS plugin (one dev dependency) for the webpack fallback; screenshots then showed the real styled UI and the original landing tests passed. Installation reported existing ESLint peer-range warnings and zero vulnerabilities. Next still reports missing Atkinson font override metrics; the build succeeds.
+- Final verification: npm run check passed (types, lint, formatting, 35 test files / 209 unit tests); webpack production build passed; all 40 Playwright desktop/mobile tests passed. Inspected practice at 375×812 and result at 1280×800. Google consent/live account recovery remains unverified pending provider configuration; no deploy or remote database changes.
+
+## 2026-12-21: CLI authentication configuration
+
+- The engineer asked why setup was left manual. Found cached authenticated Supabase/Vercel CLIs despite neither executable being on PATH. Configured production APP_URL and Supabase site URL, explicit callback allowlist and manual identity linking using those sessions.
+- A minimal config diff unexpectedly included CLI defaults that would disable anonymous sign-in and change MFA/email/pool settings. Did not apply it. Pulled the current remote snapshot into a private temporary workspace, edited only the three intended properties, reviewed the exact diff, then pushed it. Read-back diff showed no remaining changes.
+- Confirmed no Google provider/client ID is configured. Google explicitly requires Cloud Console for creating/modifying web OAuth clients; that external client/consent step and secret registration are still required. No fake client ID was applied, no deployment performed, and no secret values were printed.
+
+- **Google client completed:** after the engineer created and downloaded the web client, configured its credentials through the authenticated Supabase CLI. Secret passed only through a child-process environment, not repository files/output. Verified expected callback, kept nonce validation enabled, applied four Google-only properties and confirmed zero remaining differences. Live deployment/interactive login remains outstanding.
+
+## 2026-12-21: Account-aware landing navigation
+
+- The engineer noticed that the home page gave no indication of being signed in. Added shared guest/permanent account navigation, Google sign-in, first-name/initial disclosure, saved practice and local logout across landing/pre-call/shared headers. Active-call controls remain focused on the call.
+- The account endpoint uses verified Supabase identity and returns no email, avatar URL, token or report. Outages show retry rather than pretending the user is signed out. Logout rejects missing/cross-site origins and aborts pending account reads before clearing UI.
+- Next rejected a server-action re-export: removed the obsolete practice actions file and imported the shared action directly. A root usePathname also blocked cached-route prerendering: isolated an invisible route observer beneath Suspense; explicitly marked the account endpoint request-time before its error handler.
+- Browser tests initially matched Next’s retained off-screen header during navigation; scoped the assertion to the active page navigation. Screenshot review caught a wrapped mobile logo: kept the brand on one line and shortened the visible mobile practice link while retaining its accessible name.
+
+- Final slice verification: npm run check passed (37 files / 216 unit tests); webpack production build passed with landing still static and account endpoints dynamic; 48 desktop/mobile Playwright tests passed. Inspected account-dropdown screenshots at 375×812 and 1280×800. Browser account states/logout are mocked; live Google consent itself was not repeated. No deployment or remote schema change.

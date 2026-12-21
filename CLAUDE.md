@@ -87,5 +87,11 @@ docs and DEVLOG updated · committed.
 
 ## Docs
 
+Research and proposed product evolution: `docs/product/README.md` links the evidence, learning design, UX,
+engineering, economics and roadmap. These are proposals, not changes to `AGENTS.md` Scope agreed. Preserve the
+approved first-minute guest journey, original character identity, built-in monetization and bounded AI spending.
+Do not implement a research recommendation until its bounded slice is approved. Distinguish observed behavior,
+vendor claims, user anecdotes and hypotheses; never market an unvalidated CEFR or pronunciation score.
+
 `DESIGN.md` (design system and motion) · `docs/architecture.md` (system, data model, security, observability,
 performance, deployment) · `docs/implementation-plan.md` (roadmap) · `docs/decisions/` (ADRs) · `docs/DEVLOG.md`.
