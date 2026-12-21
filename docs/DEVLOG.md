@@ -750,3 +750,12 @@ nextjs` and redeploying fixed it.
 - **Seen, not fixed here:** the advanced learner's one "fix" rewrote a correct "Hi Pip, nice to meet you". The
   prompt already says never to fix correct English; when there is nothing to fix, the schema still demands at least
   one fix. Worth a follow-up: allow zero fixes and say so on the result.
+
+## Miso and Bloop approved, both on Google
+
+- **Decision:** the engineer approved playable Miso and Bloop, built side by side in two worktrees rather than Miso
+  first. AGENTS.md "Scope agreed" now lists them, so the plans are no longer only research.
+- **Bloop's judge is Gemini alone.** The plan compared Gemini, Azure and an open phoneme model. Keeping one vendor means
+  one key and one data agreement; Azure stays written down as the fallback if Gemini misses the 90% mark.
+- **Still gated:** Miso's trial decides whether its screens get built, and the sound test decides Bloop's Mouth round.
+  Both run on a free-tier key with invented conversations and our own voices only.
