@@ -55,7 +55,7 @@
 
 /*
  * Kinds. `jelly` is the glossy material in the world's colour (pair it with `jelly-surface`): the main action of a
- * screen. The rest are flat: `quiet` (nav links, icon buttons), `soft` (toggles; dark when pressed), `danger` (ending a call).
+ * screen. `pale` is the same material in the card's colour: equal answers to a question. The rest are flat: `quiet` (nav links, icon buttons), `soft` (toggles; dark when pressed), `danger` (ending a call).
  */
 @utility button-quiet {
   @media (hover: hover) {

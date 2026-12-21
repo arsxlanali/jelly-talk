@@ -13,7 +13,9 @@ import {
   type RefObject,
 } from "react";
 import { usePlan } from "@/features/billing/hooks/use-plan";
-import { cast, castIds, lockedIds, type CastId } from "@/features/characters/cast";
+import { ConsentBar } from "@/features/consent/components/consent-bar";
+import { useConsent } from "@/features/consent/hooks/use-consent";
+import { cast, castIds, lockedIds, takesCalls, type CastId } from "@/features/characters/cast";
 import { JellyStage, PlusPadlock } from "@/features/jelly/components/jelly-stage";
 import { SpeechBubble } from "@/features/jelly/components/speech-bubble";
 import { useTouchAnswers } from "@/features/jelly/hooks/use-touch-answers";
@@ -21,6 +23,7 @@ import type { Beat } from "@/features/jelly/stage/director";
 import { Button, buttonClass } from "@/components/ui/button";
 import { NamePlate } from "@/components/ui/name-plate";
 import { SoundIcon, SoundOffIcon } from "@/features/voice/components/icons";
+import { track } from "@/lib/analytics";
 import { beats, openingBeat } from "./landing-beats";
 
 /** What Pip's bar offers to talk about, one after another. */
@@ -112,6 +115,7 @@ const SpotlightContext = createContext<{
 export function RollCall() {
   const { lit, choose, plus } = useContext(SpotlightContext);
   const shown = cast[lit ?? "pip"];
+  const comesWith = shown.tier === "free" ? "Free" : takesCalls(shown.id) ? "Plus" : "Coming soon";
   const step = (by: number) => {
     const next = castIds[(castIds.indexOf(shown.id) + by + castIds.length) % castIds.length];
     if (next) choose(next);
@@ -124,12 +128,32 @@ export function RollCall() {
         onStep={step}
         detail={
           <>
-            {shown.mode} · <span className="font-semibold">{shown.tier === "free" ? "Free" : "Plus"}</span>
+            {shown.mode} · <span className="font-semibold">{comesWith}</span>
           </>
         }
         badge={shown.tier === "plus" && !plus && <PlusPadlock />}
       />
     </div>
+  );
+}
+
+/** Shows a member something else than a visitor. The plan arrives after the page, so it starts on `free`. */
+export function ForPlan({ free, plus }: { free: ReactNode; plus: ReactNode }) {
+  return useContext(SpotlightContext).plus ? plus : free;
+}
+
+/** What you can do with a Plus friend who takes calls: talk to them, or see how to unlock them. */
+export function FriendButton({ id }: { id: CastId }) {
+  const { plus } = useContext(SpotlightContext);
+  const { name } = cast[id];
+  return (
+    <Link
+      href={plus ? `/talk/${id}` : `/plus?from=locked&friend=${id}`}
+      data-world={id}
+      className={`w-fit ${buttonClass({ size: "lg" })}`}
+    >
+      {plus ? `Talk to ${name}` : `Unlock ${name}`}
+    </Link>
   );
 }
 
@@ -163,9 +187,9 @@ function StoryNav({ world, soundOn, onSound }: NavProps) {
         <a href="#cast" className={`hidden md:inline-flex ${buttonClass({ kind: "quiet", size: "sm" })}`}>
           The cast
         </a>
-        <a href="#start" className={`hidden md:inline-flex ${buttonClass({ kind: "quiet", size: "sm" })}`}>
-          Plus
-        </a>
+        <Link href="/plus" className={`hidden md:inline-flex ${buttonClass({ kind: "quiet", size: "sm" })}`}>
+          Pricing
+        </Link>
         <AccountControl />
         <Button
           kind="quiet"
@@ -183,9 +207,9 @@ function StoryNav({ world, soundOn, onSound }: NavProps) {
 
 /**
  * The dark jelly bar at the bottom, always one tap from the talk screen: Pip offers a topic; a Plus character says
- * what it practises and opens the talk screen on itself.
+ * what it practises and opens the talk screen on itself, to call them if the visitor can.
  */
-function StoryBar({ lead: leadId }: { lead: CastId }) {
+function StoryBar({ lead: leadId, plus }: { lead: CastId; plus: boolean }) {
   const lead = cast[leadId];
   const free = lead.tier === "free";
   const topic = usePipTopic(free);
@@ -201,7 +225,7 @@ function StoryBar({ lead: leadId }: { lead: CastId }) {
           <span className="hidden sm:inline">with {lead.name}</span>
         </p>
         <Link href={free ? "/talk" : `/talk/${lead.id}`} data-world={lead.id} className={buttonClass()}>
-          {free ? "Talk" : "Meet"}
+          {free || (plus && takesCalls(lead.id)) ? "Talk" : "Meet"}
         </Link>
       </div>
     </div>
@@ -217,6 +241,11 @@ export function LandingStory({ children }: { children: ReactNode }) {
   const { beat, spotlight, choose } = useRollCall(useActiveScene(story));
   const touch = useTouchAnswers({ character: "pip", inCall: false, sendNote: noCall });
   const plus = usePlan().plan === "plus";
+  const consent = useConsent();
+  // Counted at the yes, not at the load: before it nothing may be sent.
+  useEffect(() => {
+    if (consent === "granted") track("landing_viewed", {});
+  }, [consent]);
   return (
     <div
       ref={story}
@@ -242,7 +271,12 @@ export function LandingStory({ children }: { children: ReactNode }) {
         {/* Click-through like each chapter: only the text takes touches, so the cast behind can be poked. */}
         <main className="pointer-events-none relative z-10">{children}</main>
       </SpotlightContext>
-      <StoryBar lead={spotlight ?? beat.cast[0] ?? "pip"} />
+      {/* The question borrows the bar's place, so on a phone it never covers a chapter's own button. */}
+      {consent === "pending" ? (
+        <ConsentBar world={beat.world} />
+      ) : (
+        <StoryBar lead={spotlight ?? beat.cast[0] ?? "pip"} plus={plus} />
+      )}
     </div>
   );
 }

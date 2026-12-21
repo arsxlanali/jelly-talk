@@ -5,11 +5,14 @@ import { z } from "zod";
 import type { CharacterId } from "@/features/characters/cast";
 import type { InterviewRequest } from "@/features/characters/interview";
 import type { PipTopic } from "@/features/characters/pip-topics";
+import { track } from "@/lib/analytics";
 import { logger } from "@/lib/logger";
 import { startMicCapture, type MicCapture } from "../audio/capture";
 import { PcmPlayer } from "../audio/player";
 import { appendTranscript, percentile, type TranscriptLine } from "../call-log";
+import { CallReport, type EndedBy } from "../call-report";
 import { CaptionTrack, type Caption } from "../captions";
+import { isCapFailure } from "../components/call-panels";
 import { geminiLiveProvider } from "../gemini/gemini-live";
 import {
   voiceSessionGrantSchema,
@@ -51,6 +54,7 @@ const MIC_LEVEL_TTL_MS = 120;
 type Call = {
   context: AudioContext;
   player: PcmPlayer;
+  report: CallReport;
   mic?: MicCapture;
   connection?: VoiceConnection;
   timer?: ReturnType<typeof setInterval>;
@@ -71,7 +75,7 @@ type Call = {
   captionOpen: boolean;
 };
 
-function createCall(): Call {
+function createCall(character: CharacterId): Call {
   // Created inside the click handler: iOS Safari only lets audio start from a user gesture.
   const context = new AudioContext();
   const call: Call = {
@@ -81,6 +85,7 @@ function createCall(): Call {
       call.latenciesMs.push(Math.round(performance.now() - call.lastSpeechAt));
       call.lastSpeechAt = undefined;
     }),
+    report: new CallReport(character),
     startedAt: performance.now(),
     latenciesMs: [],
     totalTokens: 0,
@@ -217,7 +222,7 @@ async function openCall(
 }
 
 /** The countdown: seconds left out of the call length the server granted. The cap lives on the server, not here. */
-function useCallTimer(finish: (call: Call, outcome: Outcome) => void) {
+function useCallTimer(finish: (call: Call, outcome: Outcome, by: EndedBy) => void) {
   const [clock, setClock] = useState<{ left: number; total: number }>();
   const startTimer = useCallback(
     (call: Call, maxSeconds: number) => {
@@ -227,7 +232,7 @@ function useCallTimer(finish: (call: Call, outcome: Outcome) => void) {
         const left = Math.max(0, Math.ceil(maxSeconds - (performance.now() - call.startedAt) / 1000));
         setClock({ left, total: maxSeconds });
         askToWrapUp(call, left);
-        if (left === 0) finish(call, "ended");
+        if (left === 0) finish(call, "ended", "cap");
       }, 250);
     },
     [finish],
@@ -235,11 +240,41 @@ function useCallTimer(finish: (call: Call, outcome: Outcome) => void) {
   return { clock, setClock, startTimer };
 }
 
+/** Who is calling, for the product events only: the server decides what they may do. */
+export type Caller = { isAnonymous: boolean; tier: "free" | "plus" };
+
+/** The caller as they are now: their account and plan can finish loading while a call connects. */
+function useLatest(caller: Caller): RefObject<Caller> {
+  const latest = useRef(caller);
+  useEffect(() => {
+    latest.current = caller;
+  });
+  return latest;
+}
+
+/** Leaving the page mid-call hangs up. */
+function useHangUpOnLeave(callRef: RefObject<Call | undefined>): void {
+  useEffect(
+    () => () => {
+      const call = callRef.current;
+      callRef.current = undefined;
+      if (!call) return;
+      teardown(call);
+      call.report.ended("user");
+    },
+    [callRef],
+  );
+}
+
 /**
  * One voice call with a character: idle → starting → live → ended | failed. The time cap is enforced here and by
  * the token's own expiry on the provider side.
  */
-export function useLiveCall(character: CharacterId, provider: VoiceProvider = geminiLiveProvider) {
+export function useLiveCall(
+  character: CharacterId,
+  caller: Caller,
+  provider: VoiceProvider = geminiLiveProvider,
+) {
   const [status, setStatus] = useState<CallStatus>("idle");
   const [failure, setFailure] = useState<CallFailure>();
   const [lines, setLines] = useState<TranscriptLine[]>([]);
@@ -248,13 +283,15 @@ export function useLiveCall(character: CharacterId, provider: VoiceProvider = ge
   const callRef = useRef<Call>(undefined);
   /** The last call's setup: calling again repeats the same interview, or the same topic with Pip. */
   const setupRef = useRef<CallSetup>({});
+  const callerRef = useLatest(caller);
 
-  const finish = useCallback((call: Call, outcome: Outcome) => {
+  const finish = useCallback((call: Call, outcome: Outcome, by: EndedBy) => {
     // Late events from an older call (its socket closing after End) must not end the current one.
     if (callRef.current !== call) return;
     callRef.current = undefined;
     teardown(call);
     logCallEnd(call, outcome);
+    call.report.ended(by);
     setFailure(outcome === "ended" ? undefined : outcome);
     setStatus(outcome === "ended" ? "ended" : "failed");
   }, []);
@@ -276,7 +313,8 @@ export function useLiveCall(character: CharacterId, provider: VoiceProvider = ge
         case "closing_soon":
           return logger.warn("voice_call_closing_soon", { secondsLeft: event.secondsLeft });
         case "closed":
-          return finish(call, event.reason);
+          // Even a clean close was neither the learner's doing nor our time cap.
+          return finish(call, event.reason, "error");
         case "turn_complete":
           return closeTurn(call, false);
       }
@@ -290,7 +328,7 @@ export function useLiveCall(character: CharacterId, provider: VoiceProvider = ge
     async (setup: CallSetup = setupRef.current) => {
       if (callRef.current) return;
       setupRef.current = setup;
-      const call = createCall();
+      const call = createCall(character);
       callRef.current = call;
       setStatus("starting");
       setFailure(undefined);
@@ -300,28 +338,25 @@ export function useLiveCall(character: CharacterId, provider: VoiceProvider = ge
       const opened = await openCall(call, { character, setup, provider }, (event) =>
         handleEvent(call, event),
       );
-      if (typeof opened === "string") return finish(call, opened);
+      if (typeof opened === "string") {
+        if (isCapFailure(opened)) track("daily_cap_hit", { tier: callerRef.current.tier, reason: opened });
+        return finish(call, opened, "error");
+      }
       // The user may have pressed End while we were connecting.
       if (callRef.current !== call) return teardown(call);
       setSessionId(opened.sessionId);
       startTimer(call, opened.maxSeconds);
+      call.report.started(callerRef.current.isAnonymous);
       setStatus("live");
     },
-    [character, provider, finish, handleEvent, startTimer, setClock],
+    [character, provider, callerRef, finish, handleEvent, startTimer, setClock],
   );
 
   const end = useCallback(() => {
-    if (callRef.current) finish(callRef.current, "ended");
+    if (callRef.current) finish(callRef.current, "ended", "user");
   }, [finish]);
 
-  useEffect(
-    () => () => {
-      const call = callRef.current;
-      callRef.current = undefined;
-      if (call) teardown(call);
-    },
-    [],
-  );
+  useHangUpOnLeave(callRef);
   const levels = useCallLevels(callRef);
   const controls = useInCallControls(callRef);
   return { status, failure, lines, clock, sessionId, start, end, ...levels, ...controls };

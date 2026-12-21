@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { POSTHOG_HOST } from "./analytics-events";
 
 /**
  * Server environment, split by concern and validated on first use of each group.
@@ -61,11 +62,33 @@ export const guardEnvSchema = z.object({
   IP_HASH_SALT: z.string().min(16),
 });
 
+/**
+ * PostHog, for the one event the server sends (checkout_completed). Optional: no key means no analytics. The browser
+ * reads the same two names in analytics.ts, because Next inlines them there.
+ */
+export const analyticsEnvSchema = z.object({
+  NEXT_PUBLIC_POSTHOG_KEY: z.string().optional(),
+  // Copied from .env.example without a value it is "", which means the default too.
+  NEXT_PUBLIC_POSTHOG_HOST: z
+    .union([z.literal("").transform(() => POSTHOG_HOST), z.url()])
+    .default(POSTHOG_HOST),
+});
+
+/**
+ * Where people write to have their data deleted, shown on /privacy. Not in the code, because the repository is
+ * shared and an address in it can't be taken back.
+ */
+export const contactEnvSchema = z.object({
+  CONTACT_EMAIL: z.union([z.literal("").transform(() => undefined), z.email()]).optional(),
+});
+
 export const voiceEnv = createEnv("voice", voiceEnvSchema);
 export const voiceSwitch = createEnv("voice switch", voiceSwitchSchema);
 export const supabaseEnv = createEnv("Supabase", supabaseEnvSchema);
 export const stripeEnv = createEnv("Stripe", stripeEnvSchema);
 export const guardEnv = createEnv("guard", guardEnvSchema);
+export const analyticsEnv = createEnv("analytics", analyticsEnvSchema);
+export const contactEnv = createEnv("contact", contactEnvSchema);
 
 /** Canonical OAuth return origin; never derive authentication redirects from untrusted Host headers. */
 export const authEnvSchema = z.object({

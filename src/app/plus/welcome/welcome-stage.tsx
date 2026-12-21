@@ -49,6 +49,10 @@ export function WelcomeStage() {
               <Link href="/talk/sterling" className={buttonClass({ size: "lg" })}>
                 Talk to {name}
               </Link>
+              {/* Whoever paid to read their report gets to it from here: it opens with the plan. */}
+              <Link href="/practice" className="font-semibold underline underline-offset-4">
+                Read your full reports
+              </Link>
             </Message>
           ) : gaveUp ? (
             <Message title="Almost there">
