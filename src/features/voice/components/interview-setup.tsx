@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Offer } from "@/components/ui/offer";
 import { PLUS_CALL_SECONDS } from "@/features/billing/plans";
@@ -17,7 +17,7 @@ import {
 } from "@/features/characters/interview";
 import type { CallFailure } from "../hooks/use-live-call";
 import { failureCopy } from "./call-panels";
-import { BackIcon, ChevronIcon, CloseIcon } from "@/components/ui/icons";
+import { ChoiceRow, SetupPanel, StepHeader, useChoice, useSteps } from "./setup-panel";
 
 /** The last interview set up in this browser, so practising for the same job again is one tap. */
 const SAVED_KEY = "jelly-talk:interview";
@@ -121,33 +121,15 @@ export function InterviewSetup({
   onDone: (interview: InterviewRequest) => void;
   onClose: () => void;
 }) {
-  const [{ step, back }, setView] = useState<{ step: Step; back: boolean }>({
-    step: { at: "job" },
-    back: false,
-  });
+  const { step, back, go, goBack } = useSteps<Step>({ at: "job" });
   const done = (interview: InterviewRequest) => {
     saveInterview(interview);
     onDone(interview);
   };
   return (
-    <section
-      aria-labelledby="interview-step-title"
-      onKeyDown={(event) => {
-        if (event.key === "Escape") onClose();
-      }}
-      className="jelly-surface flex w-full max-w-md slide-in-left flex-col gap-5 px-5 pt-5 pb-6 jelly-card jelly-panel"
-    >
-      {/* Keyed by the step, so each one slides in: from the right going forward, from the left going back. */}
-      <div key={step.at} className={`flex flex-col gap-5 ${back ? "step-back" : "step-forward"}`}>
-        <StepView
-          step={step}
-          go={(next) => setView({ step: next, back: false })}
-          goBack={(to) => setView({ step: to, back: true })}
-          done={done}
-          onClose={onClose}
-        />
-      </div>
-    </section>
+    <SetupPanel stepKey={step.at} back={back} onClose={onClose}>
+      <StepView step={step} go={go} goBack={goBack} done={done} onClose={onClose} />
+    </SetupPanel>
   );
 }
 
@@ -193,73 +175,7 @@ function StepView({ step, go, goBack, done, onClose }: StepViewProps) {
   }
 }
 
-type HeaderProps = {
-  step: 1 | 2 | 3;
-  title: string;
-  detail?: string;
-  onBack?: () => void;
-  onClose: () => void;
-};
-
-function StepHeader({ step, title, detail, onBack, onClose }: HeaderProps) {
-  return (
-    <header className="flex items-start gap-2">
-      {onBack && (
-        <Button kind="quiet" size="icon" aria-label="Back" onClick={onBack}>
-          <BackIcon />
-        </Button>
-      )}
-      <div className="flex-1">
-        <p className="text-sm font-semibold text-world-muted">Step {step} of 3</p>
-        <h2 id="interview-step-title" className="font-display text-2xl font-semibold text-balance">
-          {title}
-        </h2>
-        {detail && <p className="text-world-muted">{detail}</p>}
-      </div>
-      <Button kind="quiet" size="icon" aria-label="Close" onClick={onClose}>
-        <CloseIcon />
-      </Button>
-    </header>
-  );
-}
-
-/** Long enough to see the row fill and its chevron step forward, short enough not to feel like waiting. */
-const CHOSEN_MS = 220;
-
-/**
- * A list where tapping a row marks it chosen, then acts a beat later, so the answer visibly lands before the next
- * step replaces it. Only the first tap counts.
- */
-function useChoice() {
-  const [chosen, setChosen] = useState<string>();
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const choose = (key: string, then: () => void) => {
-    if (chosen !== undefined) return;
-    setChosen(key);
-    timer.current = setTimeout(then, CHOSEN_MS);
-  };
-  return { chosen, choose };
-}
-
-const rowClass =
-  "group choice flex min-h-14 w-full items-center justify-between gap-3 rounded-sm border-2 border-world-soft bg-world-tint px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-focus";
-
-type RowProps = { chosen: boolean; onClick: () => void; title: string; hint?: string };
-
-function Row({ chosen, onClick, title, hint }: RowProps) {
-  return (
-    <li>
-      <button type="button" onClick={onClick} data-chosen={chosen || undefined} className={rowClass}>
-        <span className="flex flex-col">
-          <span className="text-lg font-semibold">{title}</span>
-          {hint && <span className="text-sm text-world-muted group-data-chosen:text-world-card">{hint}</span>}
-        </span>
-        <ChevronIcon />
-      </button>
-    </li>
-  );
-}
+const STEPS = 3;
 
 function JobStep({
   onPick,
@@ -273,17 +189,17 @@ function JobStep({
   const { chosen, choose } = useChoice();
   return (
     <>
-      <StepHeader step={1} title="Which job is the interview for?" onClose={onClose} />
+      <StepHeader step={1} of={STEPS} title="Which job is the interview for?" onClose={onClose} />
       <ul className="flex flex-col gap-2">
         {roleSuggestions.map((role) => (
-          <Row
+          <ChoiceRow
             key={role}
             title={role}
             chosen={chosen === role}
             onClick={() => choose(role, () => onPick(role))}
           />
         ))}
-        <Row
+        <ChoiceRow
           title="Something else"
           hint="Type your job title"
           chosen={chosen === "other"}
@@ -313,7 +229,7 @@ function OtherJobStep({
         if (parsed.success) onNext(parsed.data);
       }}
     >
-      <StepHeader step={1} title="What’s the job called?" onBack={onBack} onClose={onClose} />
+      <StepHeader step={1} of={STEPS} title="What’s the job called?" onBack={onBack} onClose={onClose} />
       <label className="flex flex-col gap-2">
         <span className="sr-only">Job title</span>
         <input
@@ -348,10 +264,17 @@ function LevelStep({
   const { chosen, choose } = useChoice();
   return (
     <>
-      <StepHeader step={2} title="How senior is the job?" detail={role} onBack={onBack} onClose={onClose} />
+      <StepHeader
+        step={2}
+        of={STEPS}
+        title="How senior is the job?"
+        detail={role}
+        onBack={onBack}
+        onClose={onClose}
+      />
       <ul className="flex flex-col gap-2">
         {interviewLevels.map((level) => (
-          <Row
+          <ChoiceRow
             key={level.id}
             title={level.label}
             hint={level.hint}
@@ -388,6 +311,7 @@ function JobAdStep({
     >
       <StepHeader
         step={3}
+        of={STEPS}
         title="Got the job ad?"
         detail="Paste it and Sterling asks about this exact job. Optional."
         onBack={onBack}

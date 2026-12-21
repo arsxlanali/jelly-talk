@@ -55,7 +55,7 @@ test.describe("Sterling on Plus, with the voice service mocked", () => {
     await page.goto("/talk/sterling");
     // Start interview opens the setup on the stage: Sterling steps aside and the questions come in, one at a time.
     await page.getByRole("button", { name: "Start interview" }).click();
-    const setup = page.locator("section[aria-labelledby=interview-step-title]");
+    const setup = page.locator("section[aria-labelledby=setup-step-title]");
     await expect(page.getByRole("button", { name: "Previous character" })).toHaveCount(0);
     await expect(setup.getByRole("heading", { name: "Which job is the interview for?" })).toBeVisible();
     await setup.getByRole("button", { name: /^Something else/ }).click();
