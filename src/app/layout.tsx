@@ -16,7 +16,7 @@ const atkinson = Atkinson_Hyperlegible_Next({
 });
 
 export const metadata: Metadata = {
-  title: "Talk with Pip: speaking practice that feels like a chat",
+  title: "Jelly Talk: speaking practice that feels like a chat",
   description:
     "Practise speaking English out loud with Pip. Talk for 3 minutes, then see 3 things to fix in your own sentences.",
 };
