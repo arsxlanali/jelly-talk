@@ -65,7 +65,7 @@ export function bodyColours(seed: PaletteSeed) {
     base: body,
     deep: mix(body, BLACK, 0.3),
     ink,
-    blush: mix(body, "#ff5f6d", 0.5),
+    blush: mix(body, "#ff4f6d", 0.8),
     mouth: mix(ink, "#7a2020", 0.4),
   };
 }

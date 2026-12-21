@@ -7,7 +7,7 @@ export function SampleChat({ label, lines }: { label: string; lines: readonly Li
       {lines.map(({ from, text }) => (
         <li
           key={text}
-          className={`w-fit max-w-xs rounded-md px-4 py-2 font-semibold ${from === "learner" ? "self-end bg-world-ink text-world-card" : "bg-world-soft"}`}
+          className={`w-fit max-w-xs rounded-md px-4 py-2 ${from === "learner" ? "self-end bg-world-ink text-world-card" : "bg-world-soft"}`}
         >
           {text}
         </li>

@@ -4,6 +4,9 @@ import { speakingRange } from "../speaking-range";
 
 const card = "jelly-surface flex flex-col gap-2 p-5 jelly-card jelly-panel";
 
+/** One of the short notes that share the last card. */
+const part = "flex flex-col gap-2 py-5 first:pt-0 last:pb-0";
+
 const times = (count: number) => (count === 1 ? "once" : count === 2 ? "twice" : `${count} times`);
 
 /** "You said “um” 3 times and “you know” twice." Read like Pip saying it, not a chart. */
@@ -39,7 +42,7 @@ function SpeakingRange({ range }: { range: SharedFeedback["spokenRange"] }) {
   if (range === undefined) return null;
   const shown = speakingRange(range);
   return (
-    <section aria-labelledby="range-title" className={card}>
+    <section aria-labelledby="range-title" className={part}>
       <h2 id="range-title" className="font-display text-lg font-semibold">
         Your speaking range
       </h2>
@@ -75,36 +78,48 @@ const reportParts = [
 ] as const;
 
 /**
- * The full report. Locked (no report: a free visitor), it shows what it holds with its text left out, and the way to
- * Plus; the report itself never reached the browser.
+ * The locked report: its real headings with the text left out, two by two so the way to Plus stays close to the fixes.
+ * The report itself never reached the browser.
  */
+function LockedReport({ unlock }: { unlock: ReactNode }) {
+  return (
+    <>
+      <p>How you came across, and the one thing to practise in your next call.</p>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
+        {reportParts.map(({ key, title }) => (
+          <div key={key} className="flex flex-col gap-2">
+            <dt className="font-semibold">{title}</dt>
+            <dd className="flex flex-col gap-2">
+              <span className="sr-only">Part of Plus</span>
+              <span aria-hidden className="h-2 w-full rounded-full bg-world-soft" />
+              <span aria-hidden className="h-2 w-2/3 rounded-full bg-world-soft" />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {unlock}
+    </>
+  );
+}
+
+/** The full report, or without one (a free visitor) what it holds and the way to Plus. */
 function Report({ report, unlock }: { report: SharedFeedback["report"]; unlock: ReactNode }) {
   return (
     <section aria-labelledby="report-title" className={`${card} gap-4`}>
       <h2 id="report-title" className="font-display text-2xl font-semibold">
         Your full report
       </h2>
-      <dl className="flex flex-col gap-3">
-        {reportParts.map(({ key, title }) => (
-          <div key={key} className="flex flex-col gap-1">
-            <dt className="font-semibold">{title}</dt>
-            {report ? (
+      {report ? (
+        <dl className="flex flex-col gap-3">
+          {reportParts.map(({ key, title }) => (
+            <div key={key} className="flex flex-col gap-1">
+              <dt className="font-semibold">{title}</dt>
               <dd>{report[key]}</dd>
-            ) : (
-              <dd className="flex flex-col gap-1.5 pt-1">
-                <span className="sr-only">Part of Plus</span>
-                <span aria-hidden className="h-2.5 w-full rounded-full bg-world-soft" />
-                <span aria-hidden className="h-2.5 w-2/3 rounded-full bg-world-soft" />
-              </dd>
-            )}
-          </div>
-        ))}
-      </dl>
-      {!report && (
-        <div className="flex flex-col items-start gap-3 pt-2">
-          <p>How you came across, and the one thing to practise in your next call. Part of Plus.</p>
-          {unlock}
-        </div>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <LockedReport unlock={unlock} />
       )}
     </section>
   );
@@ -112,7 +127,26 @@ function Report({ report, unlock }: { report: SharedFeedback["report"]; unlock: 
 
 type ReadyProps = { name: string; feedback: SharedFeedback; unlock: ReactNode; practice?: ReactNode };
 
-/** The moment of value: what to say better, in their own sentences. */
+/** The rest of what the call showed, in one card: the best line, the range and the filler words. */
+function AboutTheCall({ feedback }: { feedback: SharedFeedback }) {
+  return (
+    <div className="jelly-surface flex flex-col divide-y-2 divide-world-soft p-5 jelly-card jelly-panel">
+      {feedback.bestSentence && (
+        <figure className={part}>
+          <figcaption className="font-display text-lg font-semibold">Your best line</figcaption>
+          <blockquote className="text-xl">“{feedback.bestSentence}”</blockquote>
+        </figure>
+      )}
+      <SpeakingRange range={feedback.spokenRange} />
+      <p className={part}>{fillerSentence(feedback.fillers)}</p>
+    </div>
+  );
+}
+
+/**
+ * The moment of value: what to say better, in their own sentences. The report comes straight after the fixes, while
+ * they are fresh; practice and the smaller notes follow.
+ */
 export function ResultReady({ name, feedback, unlock, practice }: ReadyProps) {
   const count = feedback.fixes.length;
   return (
@@ -131,16 +165,9 @@ export function ResultReady({ name, feedback, unlock, practice }: ReadyProps) {
           <Fix key={fix.said} {...fix} />
         ))}
       </ol>
-      {practice}
-      {feedback.bestSentence && (
-        <figure className={card}>
-          <figcaption className="font-display text-lg font-semibold">Your best line</figcaption>
-          <blockquote className="text-xl">“{feedback.bestSentence}”</blockquote>
-        </figure>
-      )}
-      <SpeakingRange range={feedback.spokenRange} />
-      <p className="text-lg">{fillerSentence(feedback.fillers)}</p>
       <Report report={feedback.report} unlock={unlock} />
+      {practice}
+      <AboutTheCall feedback={feedback} />
     </article>
   );
 }

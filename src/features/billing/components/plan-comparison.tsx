@@ -66,7 +66,7 @@ const rows: readonly Row[] = [
 ];
 
 function Aside({ children }: { children: ReactNode }) {
-  return <span className="mt-1 block text-sm font-normal text-world-muted">{children}</span>;
+  return <span className="mt-1 block text-sm text-world-muted">{children}</span>;
 }
 
 const cell = "border-t-2 border-world-soft px-3 py-4 align-top md:px-5";
@@ -97,12 +97,12 @@ export function PlanComparison() {
               <tr key={about} className="group">
                 <th
                   scope="row"
-                  className="border-t-2 border-world-soft py-4 pr-2 align-top text-sm font-semibold text-world-muted md:text-base"
+                  className="border-t-2 border-world-soft py-4 pr-2 align-top text-sm font-normal text-world-muted md:text-base"
                 >
                   {about}
                 </th>
                 <td className={cell}>{free}</td>
-                <td className={`${cell} bg-world-tint font-semibold group-last:rounded-b-md`}>{plus}</td>
+                <td className={`${cell} bg-world-tint group-last:rounded-b-md`}>{plus}</td>
               </tr>
             ))}
           </tbody>

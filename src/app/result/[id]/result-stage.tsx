@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
+import { LockIcon } from "@/components/ui/icons";
 import { HomePill } from "@/components/ui/home-pill";
 import { PhrasePractice } from "@/features/practice/components/phrase-practice";
 import { TRIAL_DAYS } from "@/features/billing/plans";
 import { cast, castIdSchema, type CastId } from "@/features/characters/cast";
 import type { Mood } from "@/features/jelly/brain/expressions";
-import { JellyStage, LockGlyph } from "@/features/jelly/components/jelly-stage";
+import { JellyStage } from "@/features/jelly/components/jelly-stage";
 import type { Beat } from "@/features/jelly/stage/director";
 import { ResultMessage, ResultReady, ResultSkeleton } from "@/features/feedback/components/result-panels";
 import { useCallResult, type ResultState } from "@/features/feedback/hooks/use-call-result";
@@ -43,9 +44,13 @@ const TalkAgain = ({ caller }: { caller: CastId }) => (
 
 /** The paywall's first door: the full report is part of Plus. Only a free visitor sees it, after a call with Pip. */
 const unlock = (
-  <div className="flex flex-col items-start gap-2">
-    <Link href="/plus?from=result" data-world="pip" className={buttonClass({ size: "lg" })}>
-      <LockGlyph className="size-5" />
+  <div className="flex flex-col items-start gap-2 pt-2">
+    <Link
+      href="/plus?from=result"
+      data-world="pip"
+      className={`w-full sm:w-fit ${buttonClass({ size: "lg" })}`}
+    >
+      <LockIcon />
       Unlock the full report
     </Link>
     <p className="text-sm text-world-muted">Free for {TRIAL_DAYS} days with Plus. Cancel anytime.</p>
@@ -99,9 +104,9 @@ function Outcome({ result, caller, onWriteAgain }: OutcomeProps) {
             feedback={result.feedback}
             unlock={unlock}
             practice={
-              <div className="flex flex-col gap-4">
-                {result.feedback.fixes[0] && <PhrasePractice fix={result.feedback.fixes[0]} />}
-                <Link href="/practice" className={buttonClass({ kind: "soft" })}>
+              <div className="flex flex-col items-start gap-4 *:first:self-stretch">
+                <PhrasePractice fixes={result.feedback.fixes} />
+                <Link href="/practice" className={buttonClass({ kind: "pale" })}>
                   Save and revisit your practice
                 </Link>
               </div>

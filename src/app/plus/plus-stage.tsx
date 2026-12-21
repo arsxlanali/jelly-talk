@@ -126,10 +126,7 @@ export function PlusStage({ notice, friend, door, benefits, children }: Props) {
                 <PlanForm action={checkout} friend={friend} waiting={!children} />
               )}
             </section>
-            <Link
-              href="/talk/pip"
-              className="w-fit font-semibold text-world-muted underline underline-offset-4"
-            >
+            <Link href="/talk/pip" className="w-fit text-world-muted underline underline-offset-4">
               {plus ? "Talk to Pip instead" : "Not now, back to Pip"}
             </Link>
           </div>

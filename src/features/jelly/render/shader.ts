@@ -73,7 +73,7 @@ out vec4 outColor;
 //  15 brows: raise, slant, sly; middle x      16 ears: left base, right base, left tip, right tip
 //  17 ear shape: root x, y, length, radius    18 face: eye spacing, eye y, eye half-width, eye half-height
 //  19 eye depth, mouth y, mouth half-width; middle y
-//  20 jelly colour   21 ink   22 cheeks   23 inside of the mouth; .w the lips' shape (−1 round, +1 wide)
+//  20 jelly colour; .w how milky   21 ink   22 cheeks   23 inside of the mouth; .w the lips' shape (−1 round, +1 wide)
 
 uniform vec2 uResolution;
 uniform vec2 uLens;                    // half the view height at z = 0, camera distance
@@ -508,6 +508,8 @@ float brow(int i, vec2 uv, float side, float pixel) {
 }
 
 // Paint on the jelly's skin: cheeks, brows and the mouth (a smile arc that opens into an oval, or a D when laughing).
+// The colour comes back already multiplied by its alpha: laying it on with mix() counted alpha twice, which turned the
+// soft cheeks into brown smudges.
 vec4 paint(int i, vec3 q, vec3 bodyNormal, float pixel) {
   vec4 face = B(i, 18), extra = B(i, 19), expr = B(i, 14);
   vec3 ink = B(i, 21).rgb;
@@ -518,7 +520,7 @@ vec4 paint(int i, vec3 q, vec3 bodyNormal, float pixel) {
     float side = k == 0 ? -1.0 : 1.0;
     vec2 cheek = vec2(side * (face.x + face.z * 1.6), face.y - face.w * 1.3);
     float blush = 1.0 - smoothstep(0.0, face.z * 1.5, length((uv - cheek) / vec2(1.3, 1.0)));
-    col = mix(col, vec4(B(i, 22).rgb, 1.0), blush * expr.z * 0.55);
+    col = mix(col, vec4(B(i, 22).rgb, 1.0), blush * expr.z * 0.8);
   }
   for (int k = 0; k < 2; k++) col = mix(col, vec4(ink, 1.0), brow(i, uv, k == 0 ? -1.0 : 1.0, pixel));
   vec2 m = uv - vec2(0.0, extra.y);
@@ -547,7 +549,7 @@ vec4 paint(int i, vec3 q, vec3 bodyNormal, float pixel) {
   float teeth = smoothstep(-pixel, pixel, inMouth.y - ovalSize.y * (0.7 - 0.25 * wide));
   inside = mix(inside, vec3(1.0, 0.97, 0.93), teeth * smoothstep(0.12, 0.3, open) * (1.0 - 0.7 * round));
   col = mix(col, vec4(mix(ink, inside, openness), 1.0), cover);
-  return vec4(col.rgb, col.a * facing);
+  return col * facing;
 }
 
 // The jelly's colour at a point: each body's, weighted by nearness, so where two melt together the colours blend.
@@ -615,10 +617,10 @@ vec3 shadeJelly(int i, vec3 p, vec3 rd, float pixel, bool drop) {
   // Thin parts (ears, feet, edges) would let almost all light through and go pale; real jelly keeps its colour
   // there, so every path counts as at least a little thick.
   vec3 transmitted = behind(exitPoint, outward) * exp(-absorption * max(inside.x, 0.4 * size));
-  // Milkiness: light scattered inside, lit from above, so the body keeps its colour from every angle. Enough of it
-  // (with the cast's densities) that a body reads as solid jelly, not as a tinted window onto its own wall.
+  // Milkiness (per character): light scattered inside, lit from above, so the body keeps its colour from every angle.
+  // Enough of it, with the cast's densities, that a body reads as solid jelly, not as a tinted window onto its wall.
   float lit = clamp(dot(n, normalize(vec3(-0.4, 0.9, 0.5))) * 0.5 + 0.5, 0.0, 1.0);
-  vec3 jelly = mix(transmitted, base * (0.55 + 0.6 * lit), 0.3);
+  vec3 jelly = mix(transmitted, base * (0.55 + 0.6 * lit), B(i, 20).w);
   vec3 q = toBody(i, p);
   // Light gathers in the bottom of a jelly and glows there, brighter and more saturated than the top.
   float pool = 1.0 - smoothstep(0.0, 0.6, q.y - B(i, 4).w);
@@ -628,7 +630,7 @@ vec3 shadeJelly(int i, vec3 p, vec3 rd, float pixel, bool drop) {
   if (!drop) {
     vec3 bodyNormal = vec3(dot(B(i, 1).xyz, n), dot(B(i, 2).xyz, n), dot(B(i, 3).xyz, n));
     vec4 skin = paint(i, q, bodyNormal, pixel / size);
-    jelly = mix(jelly, skin.rgb, skin.a);
+    jelly = jelly * (1.0 - skin.a) + skin.rgb;
   }
   jelly = mix(jelly, studio(reflect(rd, n)), fresnel);
   return jelly + glints(rd, n);
