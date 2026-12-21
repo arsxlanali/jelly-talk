@@ -66,6 +66,10 @@ const eslintConfig = defineConfig([
     "test-results/**",
     // The Vercel CLI's local link and pulled env: not source, and may hold secrets.
     ".vercel/**",
+    // Other agent sessions' full checkouts (git worktrees): linting them here ran ESLint out of memory.
+    ".claude/worktrees/**",
+    // The browser tool's scratch scripts and screenshots, ignored by git.
+    ".playwright-mcp/**",
   ]),
 ]);
 
