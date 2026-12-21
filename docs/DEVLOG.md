@@ -651,3 +651,12 @@ nextjs` and redeploying fixed it.
   with it, and with it the route, hook and tests that only served it. Pip still brings the phrase back in the call
   itself, which the live test showed is what matters; showing the memory can come back on the result screen,
   where there is room.
+
+## Pip came back squashed
+
+- **What the engineer saw:** now and then Pip sat flat with shut eyes in the landing's last chapter, with nothing
+  touching it. Scrolling the real page at four speeds reproduced it at one of them; after the fix all four look like a
+  Pip that was never touched.
+- **Why:** text squashes the character it runs into and lets go when it has passed. If the stage turned Pip into the
+  next friend mid-press, the letting go went to that friend, and Pip kept the squash until its next scene.
+- **Fix:** the stage remembers who is squashed by name instead of by place on stage, and lets go of exactly them.
