@@ -874,3 +874,6 @@ nextjs` and redeploying fixed it.
 - **"Back to the cast" led nowhere** once the card showed on the cast screen. Plus members now go to Bloop, whose rounds
   need no call minutes.
 - **`daily_cap_hit` moved to the card.** It was sent when a call was refused, and those refusals are now rare.
+- **The mocks hid a missing permission.** Every test passed, then the first real page logged `permission denied for table
+  usage_daily`: only database functions had touched that table before. The page fell back to its old behaviour, as meant;
+  a migration now lets the server read it, and nothing more.
