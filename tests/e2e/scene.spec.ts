@@ -104,6 +104,21 @@ test.describe("Miso on Plus, with the voice service mocked", () => {
   });
 });
 
+test("with the day's minutes used, Miso says so before offering a scene; if that can't be checked, he still plays", async ({
+  page,
+}) => {
+  await asMember(page);
+  await page.route("**/api/voice/cap", (route) => route.fulfill({ json: { cap: "cap_reached" } }));
+  await page.goto("/talk/miso");
+  await expect(page.getByRole("alert").filter({ hasText: "today’s 15 minutes used" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pick a scene" })).toHaveCount(0);
+
+  // The call itself still checks the minutes, so an unknown answer must not lock anyone out.
+  await page.route("**/api/voice/cap", (route) => route.fulfill({ status: 500, body: "down" }));
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Pick a scene" })).toBeVisible();
+});
+
 test("a scene that nearly worked, or didn't, says so and still shows the line that works", async ({
   page,
 }) => {
