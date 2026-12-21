@@ -47,7 +47,7 @@ describe("Furniture", () => {
   });
 
   it("fits every room in the shader's furniture slots, on a desktop and a phone", () => {
-    for (const room of ["pip", "sterling"] as const)
+    for (const room of ["pip", "sterling", "bloop"] as const)
       for (const layout of [desk, { wide: false, aspect: 0.46, calm: true }]) {
         const furniture = new Furniture();
         furniture.setRoom(room);
@@ -59,7 +59,7 @@ describe("Furniture", () => {
 
   it("has no room for a friend who cannot be called yet", () => {
     const furniture = new Furniture();
-    furniture.setRoom("bloop");
+    furniture.setRoom("miso");
     expect(run(furniture, 1)).toEqual([]);
   });
 });

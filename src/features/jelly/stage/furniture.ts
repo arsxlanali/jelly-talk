@@ -45,6 +45,7 @@ const LAYOUT_ASPECT = 1.6;
 type Trim = { metal: string };
 const pipTrim: Trim = { metal: "#f2875f" };
 const sterlingTrim: Trim = { metal: "#5f5eb3" };
+const bloopTrim: Trim = { metal: "#8fbf3a" };
 
 /**
  * Pip's place: a jelly shelf with jars on the left, a glowing globe lamp hanging on the right, and a plant in a
@@ -194,10 +195,34 @@ const sterlingRoom: { wide: readonly Prop[]; narrow: readonly Prop[] } = {
   ],
 };
 
-/** Pip and Sterling take calls, so they have rooms; Bloop and Miso get theirs when they can be called. */
+/**
+ * Bloop's listening corner for the Ear round: a jelly speaker on the left where Pip has a shelf and Sterling a table,
+ * with the same hanging lamp and plant as theirs. Pale tints of his lime, so Bloop stays the strongest colour.
+ */
+const bloopRoom: { wide: readonly Prop[]; narrow: readonly Prop[] } = {
+  wide: [
+    {
+      shape: "box",
+      at: [-3.7, -0.55, -1.6],
+      size: [0.55, 0.85, 0.4, 0.2],
+      colour: "#d4ee9e",
+      piece: 0,
+      blend: 0.06,
+    },
+    // The two cones face the room, sunk a little into the cabinet's front.
+    { shape: "sphere", at: [-3.7, -0.1, -1.25], size: [0.2], colour: "#a8d64a", piece: 0, blend: 0.06 },
+    { shape: "sphere", at: [-3.7, -0.85, -1.25], size: [0.3], colour: "#a8d64a", piece: 0, blend: 0.06 },
+    ...lamp([3.5, 1.4, -1.4], 1, 1, bloopTrim),
+    ...plant([3.9, -1.3, -1.8], 2, 1, bloopTrim),
+  ],
+  narrow: [...lamp([1.15, 2.05, -1.6], 1, 0.7, bloopTrim), ...plant([-1.12, -1.3, -1.6], 2, 0.5, bloopTrim)],
+};
+
+/** Pip and Sterling take calls and Bloop plays the Ear round, so they have rooms; Miso gets one when he can be called. */
 const rooms: Partial<Record<CastId, { wide: readonly Prop[]; narrow: readonly Prop[] }>> = {
   pip: pipRoom,
   sterling: sterlingRoom,
+  bloop: bloopRoom,
 };
 
 /** Pops in with a jelly overshoot, and out again before another room comes in. */
