@@ -30,6 +30,7 @@ export function toResult(row: SessionRow, fullReport: boolean): CallResult {
         ? {
             status: "ready",
             characterId,
+            ...(row.scene && { scene: row.scene }),
             feedback: { ...row.feedback, report: fullReport ? row.feedback.report : null },
           }
         : { status: "failed", characterId, canRetry: false };

@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
+import { travelScenes } from "@/features/characters/travel-scenes";
 import type { Filler, SharedFeedback } from "../schema";
 import { speakingRange } from "../speaking-range";
+import { SceneOutcome, sceneTitle, type PlayedScene } from "./scene-result";
 
 const card = "jelly-surface flex flex-col gap-2 p-5 jelly-card jelly-panel";
 
@@ -110,11 +112,21 @@ function Report({ report, unlock }: { report: SharedFeedback["report"]; unlock: 
   );
 }
 
-type ReadyProps = { name: string; feedback: SharedFeedback; unlock: ReactNode; practice?: ReactNode };
+type ReadyProps = {
+  name: string;
+  feedback: SharedFeedback;
+  /** A Miso call: the scene comes first, then the fixes. */
+  scene?: PlayedScene;
+  unlock: ReactNode;
+  practice?: ReactNode;
+};
 
-/** The moment of value: what to say better, in their own sentences. */
-export function ResultReady({ name, feedback, unlock, practice }: ReadyProps) {
-  const count = feedback.fixes.length;
+const fixesTitle = (count: number) =>
+  count === 1 ? "1 thing to say better" : `${count} things to say better`;
+
+/** The moment of value: what to say better, in their own sentences. After a scene, first how the scene ended. */
+export function ResultReady({ name, feedback, scene, unlock, practice }: ReadyProps) {
+  const fixes = fixesTitle(feedback.fixes.length);
   return (
     <article aria-labelledby="result-title" className="flex flex-col gap-8">
       <header className="flex flex-col gap-3">
@@ -122,10 +134,23 @@ export function ResultReady({ name, feedback, unlock, practice }: ReadyProps) {
           id="result-title"
           className="font-display text-5xl leading-none font-semibold text-balance md:text-6xl"
         >
-          {count === 1 ? "1 thing to say better" : `${count} things to say better`}
+          {scene ? sceneTitle(scene) : fixes}
         </h1>
-        <p className="text-lg text-world-muted">From your call with {name}. Say each one out loud once.</p>
+        <p className="text-lg text-world-muted">
+          {scene
+            ? `You came to ${travelScenes[scene.id].goal.toLowerCase()}.`
+            : `From your call with ${name}. Say each one out loud once.`}
+        </p>
       </header>
+      {scene && (
+        <>
+          <SceneOutcome result={scene.result} />
+          <div className="flex flex-col gap-1">
+            <h2 className="font-display text-3xl leading-tight font-semibold">{fixes}</h2>
+            <p className="text-lg text-world-muted">Say each one out loud once.</p>
+          </div>
+        </>
+      )}
       <ol aria-label="Your fixes" className="flex flex-col gap-4">
         {feedback.fixes.map((fix) => (
           <Fix key={fix.said} {...fix} />

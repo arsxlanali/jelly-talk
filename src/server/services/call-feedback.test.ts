@@ -48,6 +48,7 @@ function deps(
     feedback_status: "writing",
     feedback_attempts: 1,
     feedback: null,
+    scene: claim.ok ? (claim.scene ?? null) : null,
   };
   return {
     claim: vi.fn(() => Promise.resolve(claim)),
@@ -173,7 +174,8 @@ describe("finishCall", () => {
     expect(d.addSpend).toHaveBeenCalledWith(0.003);
     expect(result).toMatchObject({
       ok: true,
-      result: { status: "ready", feedback: { scene: sceneFeedback.scene } },
+      // Which scene it was comes too: the result's title depends on it.
+      result: { status: "ready", scene: "hotel", feedback: { scene: sceneFeedback.scene } },
     });
   });
 

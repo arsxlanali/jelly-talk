@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { travelSceneSchema } from "@/features/characters/travel-scenes";
 
 /**
  * What the feedback model returns for one call, and what the result screen shows. The model is asked for exactly this
@@ -97,7 +98,13 @@ export type SharedFeedback = z.infer<typeof sharedFeedbackSchema>;
 
 /** What GET /api/sessions/[id] and POST /api/sessions/[id]/finish return. */
 export const callResultSchema = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("ready"), characterId: z.string(), feedback: sharedFeedbackSchema }),
+  z.object({
+    status: z.literal("ready"),
+    characterId: z.string(),
+    /** Which scene a Miso call played, as stored when it started; absent for everyone else. */
+    scene: travelSceneSchema.optional(),
+    feedback: sharedFeedbackSchema,
+  }),
   /** The learner said too little to find real fixes: no model call was made. */
   z.object({ status: z.literal("too_short"), characterId: z.string() }),
   z.object({ status: z.literal("writing"), characterId: z.string() }),

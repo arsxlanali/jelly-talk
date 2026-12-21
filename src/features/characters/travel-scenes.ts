@@ -13,6 +13,8 @@ export type TravelSceneCard = {
   label: string;
   /** What the learner came for, as the card's title. */
   goal: string;
+  /** The result's title when they got it. */
+  won: string;
   /** Invented facts the learner can use, so nobody reads out a real booking or passport number. */
   facts: readonly { label: string; value: string }[];
   /** Three phrases that help in this scene. */
@@ -23,6 +25,7 @@ export const travelScenes: Record<TravelScene, TravelSceneCard> = {
   cafe: {
     label: "Café",
     goal: "Order a lunch with no meat",
+    won: "You got your lunch.",
     facts: [
       { label: "You eat", value: "No meat, fish is fine" },
       { label: "You have", value: "About 15 euros" },
@@ -32,6 +35,7 @@ export const travelScenes: Record<TravelScene, TravelSceneCard> = {
   hotel: {
     label: "Hotel",
     goal: "Get your room key tonight",
+    won: "You got the room.",
     facts: [
       { label: "You booked", value: "2 nights, from today" },
       { label: "Name", value: "Rivera" },

@@ -106,6 +106,8 @@ const rowSchema = z.object({
   feedback_status: z.enum(["waiting", "writing", "ready", "too_short", "failed"]),
   feedback_attempts: z.number().int(),
   feedback: callFeedbackSchema.nullable(),
+  /** Miso's scene; null for every other character. */
+  scene: travelSceneSchema.nullable(),
 });
 export type SessionRow = z.infer<typeof rowSchema>;
 
@@ -116,7 +118,7 @@ export async function readSession(
 ): Promise<{ ok: true; row: SessionRow | undefined } | DbFailure> {
   const { data, error } = await serviceClient()
     .from("sessions")
-    .select("character_id, feedback_status, feedback_attempts, feedback")
+    .select("character_id, feedback_status, feedback_attempts, feedback, scene")
     .eq("id", sessionId)
     .eq("user_id", userId)
     .maybeSingle();
