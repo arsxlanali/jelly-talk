@@ -759,3 +759,15 @@ nextjs` and redeploying fixed it.
   one key and one data agreement; Azure stays written down as the fallback if Gemini misses the 90% mark.
 - **Still gated:** Miso's trial decides whether its screens get built, and the sound test decides Bloop's Mouth round.
   Both run on a free-tier key with invented conversations and our own voices only.
+
+## Miso's trial, before any screen
+
+- **What:** `scripts/trial-miso.mjs` runs ten five-minute scenes against the real Live model with Miso's real
+  instructions, and the 15 hand-written scenes in `scripts/miso-trial-transcripts.mjs` through the real scene feedback.
+  It imports the app's modules instead of copying prompts, so the trial tests what would ship.
+- **The learner is a text model typing lines,** in five styles (clear, one-word, stuck, wanders, "just fix it"). Typed
+  lines can't show how Miso copes with accents or noise: that is what the engineer's three spoken calls are for.
+- **Time is measured, not guessed:** Miso's audio length plus the learner's words at 150 a minute, with the app's own
+  wrap-up note sent at 25 seconds left. The note moved from the call hook to `provider.ts` so both share one copy.
+- **Keys:** the trial reads `.env.trial` (a free-tier key only), so the app's paid key in `.env.local` is never used
+  for invented conversations.
