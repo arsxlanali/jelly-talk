@@ -759,3 +759,15 @@ nextjs` and redeploying fixed it.
   one key and one data agreement; Azure stays written down as the fallback if Gemini misses the 90% mark.
 - **Still gated:** Miso's trial decides whether its screens get built, and the sound test decides Bloop's Mouth round.
   Both run on a free-tier key with invented conversations and our own voices only.
+
+## Bloop's sound test, before any game
+
+- **What:** `scripts/sound-test-bloop.mjs` records 80 words from the Mac's microphone (ffmpeg, already installed, so no
+  new dependency and no test page in the app), then asks Gemini which word of each pair it heard.
+- **Words:** four contrasts (ship/sheep, light/right, berry/very, bed/bad), ten pairs each, in
+  `src/features/characters/sound-pairs.ts` so the game reuses them. Words with two pronunciations ("read", "live",
+  "row") are out: a clip has to mean one word.
+- **The judge can't guess its way through:** it never knows which word was meant, and each clip is asked twice with the
+  two words swapped. Only an answer both runs agree on counts; anything else is "not sure", which is not a pass.
+- **Recorded in a shuffled order**, so the speaker never reads "ship, sheep" side by side and exaggerates the
+  difference.
