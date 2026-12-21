@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useFormStatus } from "react-dom";
 import { buttonClass } from "@/components/ui/button";
 import { HomePill } from "@/components/ui/home-pill";
 import { PaywallNotice, PlanForm } from "@/features/billing/components/paywall";
@@ -9,7 +10,7 @@ import { PLUS_CALL_SECONDS, PLUS_SECONDS_PER_DAY } from "@/features/billing/plan
 import { cast, type CastId } from "@/features/characters/cast";
 import { JellyStage } from "@/features/jelly/components/jelly-stage";
 import type { Beat } from "@/features/jelly/stage/director";
-import { checkout } from "./actions";
+import { checkout, manageBilling } from "./actions";
 
 /** The friend the visitor came for, on their own wall: beside the offer on wide screens, above it on a phone. */
 const plusBeat = (friend: CastId): Beat => ({
@@ -25,6 +26,7 @@ const plusBeat = (friend: CastId): Beat => ({
 const notices = {
   cancelled: "Checkout closed. Nothing was charged.",
   error: "Checkout didn’t open. Try again in a moment.",
+  billing: "Couldn’t open billing. Try again in a moment.",
 } as const;
 
 const { sterling } = cast;
@@ -53,7 +55,20 @@ function AlreadyPlus() {
       <Link href="/talk/sterling" data-world="sterling" className={buttonClass({ size: "lg" })}>
         Talk to {sterling.name}
       </Link>
+      <form action={manageBilling}>
+        <ManageButton />
+      </form>
     </div>
+  );
+}
+
+/** Opens Stripe's portal: cancel, change card, see invoices. Quiet, so it never competes with the call. */
+function ManageButton() {
+  const { pending } = useFormStatus();
+  return (
+    <button type="submit" disabled={pending} className={buttonClass({ kind: "quiet", size: "md" })}>
+      {pending ? "Opening billing…" : "Manage or cancel Plus"}
+    </button>
   );
 }
 

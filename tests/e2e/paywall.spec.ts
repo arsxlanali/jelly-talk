@@ -35,6 +35,16 @@ test("a locked friend leads to the paywall, where yearly is picked first and the
   expect(errors).toEqual([]);
 });
 
+test("with Plus, the paywall offers to manage or cancel it, and says so when billing won't open", async ({
+  page,
+}) => {
+  await plusPlan(page);
+  await page.goto("/plus?billing=failed");
+  await expect(page.getByRole("status")).toHaveText("Couldn’t open billing. Try again in a moment.");
+  await expect(page.getByRole("button", { name: "Manage or cancel Plus" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Start 7 days free" })).toHaveCount(0);
+});
+
 test("coming back from Stripe without paying says nothing was charged", async ({ page }) => {
   await page.goto("/plus?cancelled=1");
   await expect(page.getByRole("status")).toHaveText("Checkout closed. Nothing was charged.");

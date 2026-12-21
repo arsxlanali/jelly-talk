@@ -504,3 +504,18 @@ nextjs` and redeploying fixed it.
   without the brief instead of failing. Memory is one lookup of the last finished Sterling call (role, fixes, tip),
   backed by a new `(user_id, character_id, started_at)` index. The feedback also aims "next time" at the ad's
   requirements.
+
+## 2026-12-21: Trial terms that are true (slice 2)
+
+- **What we promised but didn't do:** the paywall and landing promised "a reminder before the trial ends" and
+  "cancel anytime". Stripe sends no trial reminder in a sandbox, and for a trial of 7 days or less sends it at signup,
+  not before the charge ([Stripe](https://docs.stripe.com/billing/subscriptions/trials/manage-trial-compliance)).
+  The app had no way to cancel at all. Billing distrust was the most common complaint about competitors.
+- **Now:** the small print gives the date of the first charge ("Free until 28 December") and how to pay nothing;
+  "Manage or cancel Plus" opens Stripe's billing portal for the visitor's own customer, read on the server.
+- **Prerendering vs a date:** `/plus` is partly prerendered, so a date worked out on the server would be the build's
+  and would clash with the browser's on hydration. The date is read with `useSyncExternalStore`, whose server
+  snapshot says "for 7 days".
+- **Outside the code:** Stripe refuses portal sessions until its settings are saved once in the Dashboard.
+- **Found in the screenshots, not fixed here:** on a phone, Sterling's fixed stage covers the paywall's heading once
+  the page scrolls. Its own slice next.
