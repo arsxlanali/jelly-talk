@@ -43,9 +43,11 @@ Left out on purpose: doctor and pharmacy, police and visa interviews (safety), a
 
 ## Build order
 
+Files, pass marks, commits and stop rules: [miso-bloop-build.md](miso-bloop-build.md).
+
 **Step 1 decides whether steps 2 to 4 happen.**
 
-1. **Instructions and a trial, no screens.** Write the persona and the two scenes, then make about 10 real calls (free with a separate key on Google's free tier, which includes `gemini-live-1`; see "Free tiers" below) and run the feedback prompt on about 15 hand-written transcripts
+1. **Instructions and a trial, no screens.** Write the persona and the two scenes, then make about 10 real calls (free on Google's free tier, which includes `gemini-live-1`; see "Free tiers" below) and run the feedback prompt on about 15 hand-written transcripts
    (success, failure, silence, off topic, rude). Passes when, in at least 8 of 10 calls:
    - the surprise comes once, and is not given away early;
    - Miso does not solve it for the learner;
