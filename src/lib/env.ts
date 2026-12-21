@@ -74,12 +74,21 @@ export const analyticsEnvSchema = z.object({
     .default(POSTHOG_HOST),
 });
 
+/**
+ * Where people write to have their data deleted, shown on /privacy. Not in the code, because the repository is
+ * shared and an address in it can't be taken back.
+ */
+export const contactEnvSchema = z.object({
+  CONTACT_EMAIL: z.union([z.literal("").transform(() => undefined), z.email()]).optional(),
+});
+
 export const voiceEnv = createEnv("voice", voiceEnvSchema);
 export const voiceSwitch = createEnv("voice switch", voiceSwitchSchema);
 export const supabaseEnv = createEnv("Supabase", supabaseEnvSchema);
 export const stripeEnv = createEnv("Stripe", stripeEnvSchema);
 export const guardEnv = createEnv("guard", guardEnvSchema);
 export const analyticsEnv = createEnv("analytics", analyticsEnvSchema);
+export const contactEnv = createEnv("contact", contactEnvSchema);
 
 /** Canonical OAuth return origin; never derive authentication redirects from untrusted Host headers. */
 export const authEnvSchema = z.object({

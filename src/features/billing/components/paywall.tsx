@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { buttonClass } from "@/components/ui/button";
+import { PrivacyLink } from "@/components/ui/privacy-link";
 import type { CastId } from "@/features/characters/cast";
 import {
   formatUsd,
@@ -109,7 +110,9 @@ export function PlanForm({ action, world }: FormProps) {
         ))}
       </fieldset>
       <Submit world={world} />
-      <p className="text-sm text-pretty text-world-muted">{afterTrial(plan, endsOn)}</p>
+      <p className="text-sm text-pretty text-world-muted">
+        {afterTrial(plan, endsOn)} <PrivacyLink>Privacy</PrivacyLink>
+      </p>
     </form>
   );
 }
