@@ -772,3 +772,12 @@ nextjs` and redeploying fixed it.
 - **Keys:** the trial runs on `GEMINI_TRIAL_API_KEY` (a free-tier key, beside the paid one in `.env.local`). The app's
   modules read `GEMINI_API_KEY`, so `scripts/load-app.mjs` swaps the trial key in for the script's own process: the
   paid key is never used for invented conversations.
+- **First run: Google, not Miso, failed.** The free tier answered every request with 503 "high demand", and the report
+  counted that against Miso. The scripts now wait and ask again (2, 4, 8, 16 s), report a run Google refused as an
+  error to rerun rather than a failure, and take `--paid` when the engineer chooses to pay; the engineer did.
+- **Feedback half passed: 14 of 15** (needs 13), and no clear success was marked `not_yet`. Every kept quote was the
+  learner's real line at the moment that decided it; where none existed the quote came back empty, not invented.
+- **The miss is a rule question, kept on purpose.** A learner who only picked from Miso's offered options ("first")
+  got "You got the room." with the surprise marked "Miso helped". A code rule (helped means partly) would also
+  downgrade a learner who demanded the fix and let Miso name it. The engineer kept the model's call: the room was got,
+  and "Miso helped" on the result carries the nuance. No instruction rewrite spent.
