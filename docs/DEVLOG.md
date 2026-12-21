@@ -860,3 +860,20 @@ nextjs` and redeploying fixed it.
   one button.
 - **A guest with Plus is never offered the switch,** because the subscription belongs to the guest. If the plan can't
   be read, the server refuses too. Everywhere else "free" is the safe guess; here it would cost someone what they paid.
+
+## Nothing to fix is a result (slice)
+
+- **What:** a learner with correct English got a made-up "fix" (the C1–C2 voice in the speaking-range test had
+  "Hi Pip, nice to meet you" rewritten). The schema demanded at least one fix, so the model had to invent one. Fixes
+  may now be empty; the prompt says an empty list is right when nothing is wrong, and the result says "Nothing to fix
+  this time" and leads with the best line and the speaking range. The locked report stays where it was.
+- **Rejected for now:** "level-ups" (more natural ways to say correct lines). More value for advanced learners, but
+  it is exactly the gap the model used to dress a correct line up as a mistake.
+- **Found while planning:** two places assumed a ready call always has a fix. Practice history said "This call's
+  feedback couldn't be written" for a clean call, and Sterling's memory would have told the model "Phrases they
+  worked on: ." with nothing in it, an invitation to invent some. Both handle it now.
+- **Tooling:** `npm run check` ran ESLint out of memory: it was linting every other session's full checkout under
+  `.claude/worktrees/`. ESLint and Prettier skip those now, and ESLint skips the browser tool's scratch folder.
+- **Not verified:** the live check against real Gemini (does it really return `[]` for a fluent speaker?) and the
+  Playwright suite. In this session's sandbox the app can't read `.env.local` and Chromium can't launch. The result
+  screen was checked by hand in the browser tool against a server with placeholder settings, at 375 and 1280.

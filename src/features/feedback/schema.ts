@@ -40,7 +40,8 @@ export const spokenRangeSchema = z.object({
 export type SpokenRange = z.infer<typeof spokenRangeSchema>;
 
 export const modelFeedbackSchema = z.object({
-  fixes: z.array(fixSchema).min(1).max(3),
+  /** Empty when the learner's English had nothing real to fix: a made-up correction would teach them a wrong rule. */
+  fixes: z.array(fixSchema).max(3),
   /** The best thing they said, verbatim, or null if nothing stood out. */
   bestSentence: z.string().max(300).nullable(),
   /** Null when the call gave too little to go on. */
