@@ -16,6 +16,7 @@ import {
   type CastId,
   type CharacterId,
 } from "@/features/characters/cast";
+import { DEFAULT_PIP_TOPIC, type PipTopic } from "@/features/characters/pip-topics";
 import { INTERVIEW_STEPS, questionReached } from "@/features/characters/interview";
 import type { Mood } from "@/features/jelly/brain/expressions";
 import { moodFromLine } from "@/features/jelly/brain/mood-from-line";
@@ -35,7 +36,6 @@ import {
 import { SoundIcon, SoundOffIcon } from "@/features/voice/components/icons";
 import { InterviewSetup, InterviewStart } from "@/features/voice/components/interview-setup";
 import { useFinishCall } from "@/features/feedback/hooks/use-finish-call";
-import { useCallMemory } from "@/features/voice/hooks/use-call-memory";
 import { useLiveCall, type LiveCall } from "@/features/voice/hooks/use-live-call";
 
 /** A mood read from the character's words fades back to neutral after this long. */
@@ -389,7 +389,7 @@ function BeforeCall({ select, friend, setup }: BeforeCallProps) {
           onClose={() => setup.set(false)}
           onDone={(interview) => {
             setup.set(false);
-            void friend.call.start(interview);
+            void friend.call.start({ interview });
           }}
         />
       </SetupBody>
@@ -509,9 +509,8 @@ type BodyProps = {
 
 /** What sits under the character outside a call: the ask before it, the handoff to the result screen after it. */
 function CallBody({ call, caller, finish, plus, onSetUp }: BodyProps) {
-  const { name, invite } = cast[caller];
-  // Asked for every caller; the server answers null for anyone but Pip, so the screen holds no memory rules itself.
-  const remembered = useCallMemory(caller);
+  const { name } = cast[caller];
+  const [topic, setTopic] = useState<PipTopic>(DEFAULT_PIP_TOPIC);
   const start = () => void call.start();
   if (isCapFailure(call.failure)) return <DailyCapOffer name={name} failure={call.failure} plus={plus} />;
   if (call.status === "ended" || (call.status === "failed" && !isStartFailure(call.failure)))
@@ -529,18 +528,17 @@ function CallBody({ call, caller, finish, plus, onSetUp }: BodyProps) {
       <InterviewStart
         failure={call.failure}
         connecting={call.status === "starting"}
-        onStart={(interview) => void call.start(interview)}
+        onStart={(interview) => void call.start({ interview })}
         onSetUp={onSetUp}
       />
     );
   return (
     <MicPrimer
       name={name}
-      invite={invite}
-      remembered={remembered}
+      topics={caller === "pip" ? { topic, onTopic: setTopic } : undefined}
       failure={call.failure}
       connecting={call.status === "starting"}
-      onStart={start}
+      onStart={() => void call.start(caller === "pip" ? { topic } : {})}
     />
   );
 }

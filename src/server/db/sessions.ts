@@ -121,8 +121,7 @@ const rememberedFixSchema = z.object({ fix: fixSchema.pick({ said: true, better:
 /**
  * The top fix from the learner's newest call with this character that got its feedback, or undefined if there is none
  * (or it can't be read: memory is a nicety, so a failure here never stops a call). Reads only that one fix, not the
- * report, and is served by sessions_user_character_started_idx. The talk screen's "remembers" line and the
- * character's instructions both come from here, so they always agree.
+ * report, and is served by sessions_user_character_started_idx.
  */
 export async function readLastFix(
   userId: string,

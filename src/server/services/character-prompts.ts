@@ -6,6 +6,7 @@ import {
   type JobBrief,
   type StoredInterview,
 } from "@/features/characters/interview";
+import type { PipTopic } from "@/features/characters/pip-topics";
 import type { LastInterview, RememberedFix } from "@/server/db/sessions";
 
 /**
@@ -156,8 +157,18 @@ function interviewPlan({ role, level, brief }: StoredInterview, last: LastInterv
 - After question 5, or when time is nearly up, close the interview.${briefNotes(brief)}${memoryNotes(last)}`;
 }
 
-/** What each character remembers of the learner's last call with them; either may be missing. */
-export type CallMemory = { last?: LastInterview; lastFix?: RememberedFix };
+/** What a call knows beyond the persona: each character's memory, and the topic the learner picked for Pip. */
+export type CallMemory = { last?: LastInterview; lastFix?: RememberedFix; topic?: PipTopic };
+
+/** One line per topic; "day" adds nothing, since a chat about their day is already who Pip is. */
+const pipTopicNotes: Record<PipTopic, string> = {
+  day: "",
+  work: `
+
+Today's topic (the learner picked it): small talk at work. Chat as a friendly colleague would by the coffee machine:
+their weekend, a meeting that ran long, lunch, a new project, plans after work. Keep it casual, never a job
+interview, and keep your usual jokes.`,
+};
 
 /**
  * What the voice model is told for one call: the persona, plus for Sterling the interview, its brief and his notes,
@@ -166,9 +177,9 @@ export type CallMemory = { last?: LastInterview; lastFix?: RememberedFix };
 export function callInstructions(
   character: CharacterId,
   interview: StoredInterview | undefined,
-  { last, lastFix }: CallMemory = {},
+  { last, lastFix, topic = "day" }: CallMemory = {},
 ): string {
   if (character === "sterling" && interview) return `${sterling}\n\n${interviewPlan(interview, last)}`;
-  if (character === "pip") return `${pip}${pipMemoryNotes(lastFix)}`;
+  if (character === "pip") return `${pip}${pipTopicNotes[topic]}${pipMemoryNotes(lastFix)}`;
   return characterPrompts[character];
 }
