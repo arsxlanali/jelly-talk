@@ -1,17 +1,14 @@
 import Link from "next/link";
 import { AccountControl } from "@/features/auth/components/account-control";
 
-/** The way home on screens outside the landing: the name, on a jelly pill at the top. */
+/** The way home on screens outside the landing: the same jelly pill as the landing's nav, with the name and account. */
 export function HomePill() {
   return (
-    <nav
-      aria-label="Page"
-      className="relative z-30 flex flex-wrap items-center justify-center gap-3 px-4 pt-4"
-    >
-      <Link href="/" className="jelly-surface px-5 py-2 font-display text-xl font-semibold jelly-card">
-        Jelly Talk
-      </Link>
-      <div className="jelly-surface flex items-center rounded-full p-1 jelly-card">
+    <nav aria-label="Page" className="relative z-30 flex justify-center px-4 pt-4">
+      <div className="jelly-surface flex items-center gap-1 py-1 pr-1 pl-5 jelly-card">
+        <Link href="/" className="mr-3 font-display text-xl font-semibold whitespace-nowrap">
+          Jelly Talk
+        </Link>
         <AccountControl />
       </div>
     </nav>
