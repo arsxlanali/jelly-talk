@@ -190,6 +190,8 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   (half their colour back, a hopeful face); unlocking will bring full colour. They also wear a padlock badge (hidden
   while at the back). Over a friend you can pick, the pointer becomes a hand and the friend hops. The bottom bar
   offers the pick.
+  **Members see their own landing**: with Plus the hello and the last chapter offer everyone who takes calls, each
+  button in that friend's colour, and no prices. Friends who can't take calls yet say "Coming soon", never "Unlock".
 - **The talk screen is the same select** (`/talk`, or `/talk/<name>` to open on someone): arrows, the arrow keys or
   a tap turn the ring. Until the first pick the name plate says "Tap a friend to meet them". Pip has the call
   button. Under every friend the same layout (`Offer`): a jelly card with a line in its voice (from the cast's
