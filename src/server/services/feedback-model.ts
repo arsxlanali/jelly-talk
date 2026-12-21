@@ -1,8 +1,16 @@
 import "server-only";
 import type { InterviewLevel, StoredInterview } from "@/features/characters/interview";
-import { modelFeedbackSchema, type ModelFeedback } from "@/features/feedback/schema";
+import type { TravelScene } from "@/features/characters/travel-scenes";
+import {
+  modelFeedbackSchema,
+  sceneFeedbackSchema,
+  type ModelFeedback,
+  type SceneFeedback,
+  type SceneResult,
+} from "@/features/feedback/schema";
 import type { TranscriptLine } from "@/features/voice/call-log";
 import { FLASH_MODEL, generateJson, type FlashRun } from "./flash-model";
+import { sceneForFeedback } from "./miso-scenes";
 
 /** The feedback model: the scope's flash model (flash-model.ts). */
 export const FEEDBACK_MODEL = FLASH_MODEL;
@@ -70,4 +78,69 @@ export async function writeFeedback(
     contents: transcriptText(lines, character),
     timeoutMs: FEEDBACK_TIMEOUT_MS,
   });
+}
+
+/**
+ * A travel scene is judged first by whether the learner got what they came for (docs/slices/miso-travel.md). The model
+ * knows the surprise here: the call is over, and this text never reaches the browser.
+ */
+export function sceneNotes(scene: TravelScene): string {
+  const { goal, surprise, solutions } = sceneForFeedback(scene);
+  return `This call was a travel scene with Miso, who played a role. The learner's goal: ${goal}.
+What went wrong on purpose: ${surprise}
+What would have solved it: ${solutions}
+
+Also return "scene":
+- "outcome": "got_it" if the learner reached the goal (any workable way counts, even with simple or broken English),
+  "partly" if they got close or Miso had to do most of the work, "not_yet" if they did not. When unsure, "partly".
+- "evidence": the learner's exact words, quoted from the transcript, that decided the outcome. Null if none.
+- "surprise": "handled" if they dealt with it themselves, "helped" if Miso had to hint or offer choices first,
+  "missed" if it was never dealt with.
+- "counterLine": the moment that mattered most. "heard": what Miso said; "said": the learner's exact reply, or null
+  if they said nothing useful; "better": a natural line that would have worked there, at their level.
+- "tryNext": one concrete change for the replay, in one sentence.
+Speech-to-text never decides the outcome: judge what the learner managed to do, not how cleanly it was transcribed.`;
+}
+
+/** Letters and digits only, so punctuation and capitals from speech-to-text never decide whether a quote is real. */
+const plain = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/** Whether the learner really said this: it appears, word for word, in their own lines. */
+export function learnerSaid(quote: string, lines: readonly TranscriptLine[]): boolean {
+  const words = plain(quote);
+  if (words === "") return false;
+  const spoken = ` ${lines
+    .filter((line) => line.speaker === "user")
+    .map((line) => plain(line.text))
+    .join(" ")} `;
+  return spoken.includes(` ${words} `);
+}
+
+/** Drops quotes the learner never said, and never lets a success stand without one. */
+export function checkSceneQuotes(result: SceneResult, lines: readonly TranscriptLine[]): SceneResult {
+  const evidence = result.evidence !== null && learnerSaid(result.evidence, lines) ? result.evidence : null;
+  const said = result.counterLine.said;
+  return {
+    ...result,
+    outcome: result.outcome === "got_it" && evidence === null ? "partly" : result.outcome,
+    evidence,
+    counterLine: { ...result.counterLine, said: said !== null && learnerSaid(said, lines) ? said : null },
+  };
+}
+
+/** A scene call's feedback: the usual fixes and report, plus how the scene ended, with its quotes checked. */
+export async function writeSceneFeedback(
+  lines: readonly TranscriptLine[],
+  scene: TravelScene,
+): Promise<FlashRun<SceneFeedback>> {
+  const run = await generateJson(sceneFeedbackSchema, {
+    instructions: `${INSTRUCTIONS}\n\n${sceneNotes(scene)}`,
+    contents: transcriptText(lines, "Miso"),
+    timeoutMs: FEEDBACK_TIMEOUT_MS,
+  });
+  return run.ok ? { ...run, data: { ...run.data, scene: checkSceneQuotes(run.data.scene, lines) } } : run;
 }

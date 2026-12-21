@@ -49,6 +49,32 @@ export const modelFeedbackSchema = z.object({
 });
 export type ModelFeedback = z.infer<typeof modelFeedbackSchema>;
 
+/**
+ * How a travel scene with Miso ended (docs/slices/miso-travel.md). Quotes are checked against the transcript in code
+ * and set to null when they aren't there; an unproven success is marked `partly`, never `got_it`.
+ */
+export const sceneOutcomes = ["got_it", "partly", "not_yet"] as const;
+export const sceneResultSchema = z.object({
+  outcome: z.enum(sceneOutcomes),
+  /** The learner's exact words that decided the outcome, or null if no line shows it. */
+  evidence: z.string().min(1).max(300).nullable(),
+  /** Whether the learner dealt with the surprise themselves, with Miso's help, or not at all. */
+  surprise: z.enum(["handled", "helped", "missed"]),
+  /** The moment that mattered: what Miso said, what the learner said back (null if nothing), and a line that works. */
+  counterLine: z.object({
+    heard: z.string().min(1).max(300),
+    said: z.string().min(1).max(300).nullable(),
+    better: z.string().min(1).max(300),
+  }),
+  /** One change to try in the replay. */
+  tryNext: z.string().min(1).max(200),
+});
+export type SceneResult = z.infer<typeof sceneResultSchema>;
+
+/** A scene call gets the usual feedback plus how the scene ended. */
+export const sceneFeedbackSchema = modelFeedbackSchema.extend({ scene: sceneResultSchema });
+export type SceneFeedback = z.infer<typeof sceneFeedbackSchema>;
+
 /** Filler words are counted in code, not by the model: exact, free, and testable. */
 export const fillerSchema = z.object({ word: z.string(), count: z.number().int().positive() });
 export type Filler = z.infer<typeof fillerSchema>;
