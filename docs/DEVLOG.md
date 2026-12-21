@@ -988,8 +988,8 @@ nextjs` and redeploying fixed it.
   unlike Pip's Puck, Sterling's Charon or the four voices that read the words), a short game-show-sidekick persona
   and his 31 lines in the existing clip script (`--only=bloop`), which already checks each take's transcript. His
   clips play through Web Audio into the same meter the call's voice uses (`src/lib/voice-meter.ts`, pulled out of the
-  call player), so his mouth moves the same way. Until the clips are recorded `earClipsRecorded` stays false and he
-  stays silent.
+  call player), so his mouth moves the same way. He stayed silent behind a switch until
+  the clips were recorded.
 - **Caught with a stand-in clip:** the first version guessed how long he talks from the letters in a line, so the
   first word came 0.2 s after his voice stopped instead of the usual 0.6 s. The word now waits from the moment he
   really falls quiet, checked again when it is due: measured 0.60–0.66 s after him at start, after a tip and after a
@@ -1043,3 +1043,12 @@ nextjs` and redeploying fixed it.
 - **Two icon links compete.** Next's `app/icon.png` added its own, so the icon moved to `public/favicon.ico`: what a browser
   asks for when a page names none.
 - **Checked in Chrome itself:** its debugging port says which icon each tab shows, and it was right at every step.
+
+## Sterling, Miso and Bloop get their voices
+
+- **What:** the last 53 clips are recorded (Sterling 11, Miso 11, Bloop's round 31), so the switches that kept those
+  characters silent are gone. A test now lists any written line without its file.
+- **A bug only a real voice could show:** answering before the word had ended left it playing under Bloop's reply, up to
+  0.7 s in 9 of 16 goes of a rushed round. An answer now stops the word. Measured again over two whole rounds: none.
+- **Stopping a clip while it loads looks like a failure** to the browser, so a very quick answer could have shown "Try
+  again". A clip that was cut off on purpose no longer counts as failed.

@@ -1,7 +1,7 @@
 import type { TouchReaction } from "@/features/jelly/brain/jelly-brain";
 import type { CharacterId } from "./cast";
 
-/** One thing a character says back to a touch: shown in a speech bubble, and spoken from `clip` when it exists. */
+/** One thing a character says back to a touch: shown in a speech bubble, and spoken from `clip`. */
 export type ReactionLine = { text: string; clip: string };
 
 /**
@@ -81,13 +81,6 @@ export const reactionLines: Record<CharacterId, Record<TouchReaction, readonly R
     ],
   },
 };
-
-/**
- * Whose clips are in public/audio. A character without them answers a touch with the bubble only, so the page never
- * asks for audio that isn't there. Sterling's and Miso's are written (above) but not recorded yet: run the clip
- * script, then set theirs to true.
- */
-export const clipsRecorded: Record<CharacterId, boolean> = { pip: true, sterling: false, miso: false };
 
 /**
  * In a call the live model answers a touch in its own voice. These notes tell it what just happened; it decides

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CharacterId } from "@/features/characters/cast";
-import { clipsRecorded, reactionLines, touchNotes, type ReactionLine } from "@/features/characters/reactions";
+import { reactionLines, touchNotes, type ReactionLine } from "@/features/characters/reactions";
 import { logger } from "@/lib/logger";
 import type { TouchReaction } from "../brain/jelly-brain";
 
@@ -49,12 +49,12 @@ export function useTouchAnswers({ character, inCall, sendNote }: Options) {
   const speak = useCallback(
     (line: ReactionLine) => {
       audio.current?.pause();
-      if (!soundOn || !clipsRecorded[character]) return;
+      if (!soundOn) return;
       const clip = new Audio(line.clip);
       audio.current = clip;
       clip.play().catch((error: unknown) => logger.debug("reaction_clip_unplayed", { error }));
     },
-    [soundOn, character],
+    [soundOn],
   );
 
   const onReaction = useCallback(

@@ -1,6 +1,6 @@
 import type { SoundContrast } from "./sound-pairs";
 
-/** One thing Bloop says in the Ear round: shown in his speech bubble, and spoken from `clip` once it is recorded. */
+/** One thing Bloop says in the Ear round: shown in his speech bubble, and spoken from `clip`. */
 export type EarLine = { text: string; clip: string };
 
 const line = (key: string, text: string): EarLine => ({ text, clip: `/audio/bloop/ear/${key}.m4a` });
@@ -68,9 +68,3 @@ export const earLines = {
     rough: line("result-rough", "Rough round, but now your ear knows what to listen for. Again?"),
   },
 };
-
-/**
- * Whether Bloop's clips are in public/audio/bloop/ear. Until they are recorded he says his lines in the bubble only,
- * so the page never asks for audio that isn't there.
- */
-export const earClipsRecorded = false;

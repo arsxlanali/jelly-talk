@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { earClipsRecorded } from "@/features/characters/ear-lines";
 import { logger } from "@/lib/logger";
 import { VoiceMeter } from "@/lib/voice-meter";
 import { earAudio } from "../answer-feedback";
@@ -77,7 +76,7 @@ function useSpeaker() {
 }
 
 /**
- * Bloop's voice in the Ear round: what he says shows in his speech bubble and, once his clips are recorded, is
+ * Bloop's voice in the Ear round: what he says shows in his speech bubble and is
  * spoken in his own voice, with his mouth following it (`voiceLevel`, `voiceTone`). `quietFor` says how long
  * he has been silent (negative while he talks), so the next word never talks over him; `forget` starts a new round's memory, so he doesn't repeat himself.
  */
@@ -113,7 +112,7 @@ export function useBloopVoice() {
       const id = current.current;
       setSaying({ lines, id: performance.now() });
       hide.current = setTimeout(() => setSaying(undefined), ms + LINGER_MS);
-      const voice = earClipsRecorded ? speaker.get() : undefined;
+      const voice = speaker.get();
       if (!voice) return;
       talkingUntil.current = performance.now() + ms;
       // Until a clip starts, its length is guessed from its words; once it plays, its real length counts.
