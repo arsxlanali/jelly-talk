@@ -47,6 +47,17 @@ function propertiesOf(sent: Sent[], name: string, keys: readonly string[]) {
   return Object.fromEntries(keys.map((key) => [key, found[0]?.properties[key]]));
 }
 
+/** What PostHog keeps in this browser. Next to a "no" only the answer itself may stay. */
+const storedNames = (page: Page) =>
+  page.evaluate(() =>
+    [
+      ...Object.keys(localStorage),
+      ...Object.keys(sessionStorage),
+      ...document.cookie.split("; ").map((cookie) => cookie.split("=")[0] ?? ""),
+    ].filter((name) => /^(__)?ph_/.test(name)),
+  );
+const answers = (names: string[]) => names.every((name) => name.startsWith("__ph_opt_in_out_"));
+
 const namesOf = (sent: Sent[]) => sent.map(({ event }) => event);
 
 test("the whole funnel is measured, and nothing said in the call leaves with it", async ({ page }) => {
@@ -74,6 +85,7 @@ test("the whole funnel is measured, and nothing said in the call leaves with it"
   // As from a creator's link, with what the platform and a careless sender add to it.
   await page.goto("/?utm_source=tiktok&utm_content=jane%40example.com&ttclid=CLICK123");
   await expect(page.locator("canvas[data-stage]")).not.toHaveAttribute("data-stage", "starting");
+  await page.getByRole("button", { name: "Allow" }).click();
   await page.getByRole("link", { name: "Talk to Pip" }).first().click();
   await page.getByRole("button", { name: "Talk to Pip" }).click();
   await expect(page.getByText("notepad", { exact: true })).toBeVisible();
@@ -135,6 +147,8 @@ test("a used-up free call is counted, with the paywall it leads to", async ({ pa
   await page.route("**/api/voice/session", (route) =>
     route.fulfill({ status: 429, json: { error: "cap_reached" } }),
   );
+  await page.goto("/privacy");
+  await page.getByRole("button", { name: "Allow" }).click();
   await page.goto("/talk/pip");
   await page.getByRole("button", { name: "Talk to Pip" }).click();
   await page.getByRole("link", { name: "See Plus" }).click();
@@ -145,4 +159,54 @@ test("a used-up free call is counted, with the paywall it leads to", async ({ pa
     reason: "cap_reached",
   });
   expect(propertiesOf(sent, "paywall_viewed", ["source"])).toEqual({ source: "daily_cap" });
+});
+
+test("nothing is stored or sent before an answer, or after a no", async ({ page }) => {
+  const sent = await listen(page);
+  await page.goto("/");
+  const question = page.getByRole("region", { name: "May we count your visit?" });
+  await expect(question).toBeVisible();
+  // The question waits politely: Pip's own button stays in reach.
+  await page.getByRole("link", { name: "Talk to Pip" }).first().click({ trial: true });
+  expect(await storedNames(page)).toEqual([]);
+
+  await question.getByRole("button", { name: "No thanks" }).click();
+  await expect(question).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Talk", exact: true })).toBeVisible();
+  await expect(question).toBeHidden();
+
+  // The rest of the way to the paywall, where checkout must not get an id either.
+  await page.goto("/plus?from=result");
+  const plans = page.getByRole("region", { name: "Plans" });
+  // The trial's date comes from the browser, so once it shows the form has its final values.
+  await expect(plans.getByText("Free until")).toBeVisible();
+  await expect(plans.locator('input[name="analytics_id"]')).toHaveValue("");
+  expect(answers(await storedNames(page))).toBe(true);
+  // Leaving the page flushes whatever PostHog was still holding back.
+  await page.goto("/privacy");
+  await expect(page.getByRole("button", { name: "No thanks" })).toHaveAttribute("aria-pressed", "true");
+  expect(sent).toEqual([]);
+});
+
+test("a yes can be taken back on the privacy page, and the visitor id goes with it", async ({ page }) => {
+  const sent = await listen(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Allow" }).click();
+  await expect.poll(() => namesOf(sent), { timeout: 10_000 }).toEqual(["landing_viewed"]);
+  expect(answers(await storedNames(page))).toBe(false);
+
+  await page.goto("/plus");
+  await page.getByRole("link", { name: "Privacy" }).click();
+  await expect(page.getByRole("button", { name: "Allow" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "No thanks" }).click();
+  await expect(page.getByRole("button", { name: "No thanks" })).toHaveAttribute("aria-pressed", "true");
+  expect(answers(await storedNames(page))).toBe(true);
+
+  const before = namesOf(sent).length;
+  await page.goto("/plus");
+  await expect(page.getByRole("button", { name: "Start 7 days free" })).toBeVisible();
+  await page.goto("/privacy");
+  await expect(page.getByRole("button", { name: "No thanks" })).toHaveAttribute("aria-pressed", "true");
+  expect(namesOf(sent)).toHaveLength(before);
 });
