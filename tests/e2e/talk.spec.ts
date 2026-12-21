@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import type { Page } from "@playwright/test";
 import { mockCall, sessionId, type CallRecord } from "./mock-call";
 
 test("the talk page for Pip loads, and an unknown character shows the not-found page", async ({ page }) => {
@@ -150,6 +151,7 @@ test.describe("a call, with the voice service mocked", () => {
     feedback: {
       fixes: [{ said: "I go to the market", better: "I went to the market", why: "It already happened." }],
       bestSentence: null,
+      spokenRange: { low: "B1", high: "A2", evidence: "I go to the market with my sister" },
       fillers: [{ word: "um", count: 2 }],
       report: null,
     },
@@ -209,8 +211,44 @@ test.describe("a call, with the voice service mocked", () => {
       page.getByRole("list", { name: "Your fixes" }).getByText("I went to the market"),
     ).toBeVisible();
     await expect(page.getByText("You said “um” twice.")).toBeVisible();
+    // The range is free, in order, and shows the line it rests on only when asked.
+    const range = page.getByRole("region", { name: "Your speaking range" });
+    await expect(range.getByText("Likely A2–B1")).toBeVisible();
+    await expect(range.getByText(/with my sister/)).toBeHidden();
+    await range.getByText("What this means").click();
+    await expect(range.getByText("“I go to the market with my sister”")).toBeVisible();
     await expect(page.getByRole("link", { name: "Unlock the full report" })).toBeVisible();
     expect(errors).toEqual([]);
+  });
+});
+
+test.describe("the speaking range on a saved result", () => {
+  const feedback = {
+    fixes: [{ said: "I go to the market", better: "I went to the market", why: "It already happened." }],
+    bestSentence: null,
+    fillers: [],
+    report: null,
+  };
+  const open = async (page: Page, extra: object) => {
+    await page.route(`**/api/sessions/${sessionId}`, (route) =>
+      route.fulfill({ json: { status: "ready", characterId: "pip", feedback: { ...feedback, ...extra } } }),
+    );
+    await page.goto(`/result/${sessionId}?with=pip`);
+    await expect(page.getByRole("heading", { name: "1 thing to say better" })).toBeVisible();
+  };
+
+  test("says so when the call was too short to judge, instead of guessing", async ({ page }) => {
+    await open(page, { spokenRange: null });
+    await expect(
+      page
+        .getByRole("region", { name: "Your speaking range" })
+        .getByText(/Not enough speaking to estimate yet/),
+    ).toBeVisible();
+  });
+
+  test("shows nothing for a call saved before the range existed", async ({ page }) => {
+    await open(page, {});
+    await expect(page.getByRole("region", { name: "Your speaking range" })).toHaveCount(0);
   });
 });
 

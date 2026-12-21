@@ -730,6 +730,27 @@ nextjs` and redeploying fixed it.
   next friend mid-press, the letting go went to that friend, and Pip kept the squash until its next scene.
 - **Fix:** the stage remembers who is squashed by name instead of by place on stage, and lets go of exactly them.
 
+## A speaking range on the result, not a level (slice 5)
+
+- **What:** the feedback model now also returns a CEFR range for spoken interaction (`low`, `high`, and the
+  learner's own line that shows it), or null when the call gives too little to judge. The result screen shows it to
+  everyone as "Likely A2–B1 · An estimate from one short call, not a test", with the quoted line behind "What this
+  means". The engineer chose to keep it free: it adds to the first-call moment of value, and Plus still pays for
+  the full report, the cast and the minutes. Per the research pack, it is a range, never a score or a certificate,
+  and it never reaches a share card or analytics.
+- **Problem:** the obvious schema (`low ≤ high` as a zod `.refine`) can't be expressed in the JSON Schema sent to
+  Gemini, and a failed parse would throw away the fixes with it. The model schema stays plain; `speakingRange()`
+  orders the bands and drops a range wider than two neighbouring bands as "couldn't tell". Calls saved before this
+  have no field and show no card.
+- **Caught in review:** the first card put the quote mid-sentence, so a quoted line ending in a full stop read
+  `…mum.”.`. The quote now ends the disclosure on its own line.
+- **Live test** (local Supabase, real Gemini, two voices made with `say`): a learner with "I have many meeting",
+  "He like football" got A1–A2, quoting "After work I go to the shop and I buy some food…"; one using "I'd have been
+  less nervous if I'd rehearsed it" got C1–C2, quoting that line. Both quotes were verbatim.
+- **Seen, not fixed here:** the advanced learner's one "fix" rewrote a correct "Hi Pip, nice to meet you". The
+  prompt already says never to fix correct English; when there is nothing to fix, the schema still demands at least
+  one fix. Worth a follow-up: allow zero fixes and say so on the result.
+
 ## Miso and Bloop approved, both on Google
 
 - **Decision:** the engineer approved playable Miso and Bloop, built side by side in two worktrees rather than Miso

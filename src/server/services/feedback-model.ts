@@ -21,6 +21,11 @@ grammar, word choice, word order, or phrasing a fluent speaker wouldn't use. For
 Give fewer than 3 only if there aren't 3 real problems. Never invent a mistake, and never "fix" something correct.
 
 "bestSentence": the learner's strongest full sentence, quoted exactly: correct English, no filler words, and ideally the most ambitious one. Null if no sentence is both correct and complete.
+"spokenRange": a cautious CEFR range for spoken interaction only, judged from the learner's lines in this call:
+how connected their answers are, the range of tenses and words they reach for, and how often a slip gets in the way of
+the meaning. "low" and "high" are neighbouring bands or the same band. "evidence" is the learner's one line, quoted
+exactly, that best shows it. Judge only what they did here, not what they might know; when unsure between two bands,
+give both. Null if they said too little, or too little of their own, to judge.
 "report": two or three sentences each on fluency, grammar and vocabulary, then "nextTime": one concrete thing to
 practise in the next call. Speak to the learner as "you".
 
