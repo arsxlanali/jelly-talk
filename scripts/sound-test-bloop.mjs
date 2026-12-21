@@ -9,17 +9,17 @@
  *            never told which one was meant. A word counts as heard only when both runs agree; otherwise "not sure".
  *
  *   node --conditions=react-server scripts/sound-test-bloop.mjs record [--mic=0] [--redo=word]
- *   node --env-file=.env.trial --conditions=react-server scripts/sound-test-bloop.mjs judge
+ *   node --env-file=.env.local --conditions=react-server scripts/sound-test-bloop.mjs judge
  *
  * Say each word plainly, as in a sentence, without stretching the sound. Your own voice only: on the free tier people
- * at Google may review what is sent (.env.trial holds a free-tier GEMINI_API_KEY). The clips and results stay in
+ * at Google may review what is sent, and the judge uses GEMINI_TRIAL_API_KEY only (load-app.mjs). The clips and results stay in
  * git-ignored trial-output/bloop/. `ffmpeg -f avfoundation -list_devices true -i ""` lists microphones.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { appModule, root } from "./load-app.mjs";
+import { appModule, root, switchToTrialKey } from "./load-app.mjs";
 import { createJudge } from "./which-word.mjs";
 
 const { soundContrasts } = await appModule("features/characters/sound-pairs.ts");
@@ -92,10 +92,7 @@ function summaryRow(label, results) {
 }
 
 async function judge() {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key)
-    throw new Error("Set GEMINI_API_KEY first: a free-tier key in .env.trial, with --env-file=.env.trial.");
-  const judgeWord = createJudge(key);
+  const judgeWord = createJudge(switchToTrialKey());
   const words = wordList();
   const missing = words.filter(({ word }) => !existsSync(clipPath(word)));
   if (missing.length > 0)

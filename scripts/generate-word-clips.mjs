@@ -7,7 +7,7 @@
  * the app never generates speech at runtime) and a page to listen to them all: trial-output/bloop/review.html, for the
  * fluent listener's check. Skips clips that exist; pass --force to redo them, or --word=sheep for one word.
  *
- *   node --env-file=.env.trial --conditions=react-server scripts/generate-word-clips.mjs
+ *   node --env-file=.env.local --conditions=react-server scripts/generate-word-clips.mjs
  *
  * The free tier is enough: the words are public, nothing personal is sent. If a daily limit stops it, run it again
  * the next day and it carries on. Conversion and trimming use ffmpeg.
@@ -17,7 +17,7 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { GoogleGenAI } from "@google/genai";
-import { appModule, root } from "./load-app.mjs";
+import { appModule, root, switchToTrialKey } from "./load-app.mjs";
 import { createJudge } from "./which-word.mjs";
 
 const { soundContrasts, earPairs, earVoices, earClip } = await appModule(
@@ -32,11 +32,7 @@ const TIMEOUT_MS = 30_000;
 /** Below this level counts as silence when trimming the ends. */
 const SILENCE = "-45dB";
 
-const key = process.env.GEMINI_API_KEY;
-if (!key) {
-  console.error("Set GEMINI_API_KEY first: a free-tier key in .env.trial, with --env-file=.env.trial.");
-  process.exit(1);
-}
+const key = switchToTrialKey();
 const gemini = new GoogleGenAI({ apiKey: key });
 const judgeWord = createJudge(key);
 const force = process.argv.includes("--force");
