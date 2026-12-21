@@ -2,6 +2,8 @@
 
 Problems, dead ends and fixes as they happened. Newest last. These feed the README and the video.
 
+Research pack: [product/README.md](product/README.md) indexes the 21 December product evolution proposal.
+
 ## 2026-12-19: Foundation
 
 - **Pushback on scope.** The setup prompt asked for ~17 docs plus OpenTelemetry, Grafana, queues, staging and
@@ -504,3 +506,12 @@ nextjs` and redeploying fixed it.
   without the brief instead of failing. Memory is one lookup of the last finished Sterling call (role, fixes, tip),
   backed by a new `(user_id, character_id, started_at)` index. The feedback also aims "next time" at the ad's
   requirements.
+
+## 2026-12-21: Product evolution research (documentation only)
+
+- Audited the existing character worlds, renderer, voice/feedback, billing, identity and guard layers before proposing expansion. Wrote nine linked research/planning documents; retained existing scope and application behavior.
+- Public evidence challenged two assumptions: Verbi advertises browser practice, and competitors already advertise character memory and mixed-skill learning. Proposed differentiation is a grounded correction followed by delayed reuse, pending learner validation.
+- Recomputed the financial model: the annual plan's recognized revenue cannot cover heavy use of its live allowance under the conservative cost assumption. Proposed bounded-usage experiments, without changing the approved test offer.
+- Kept pricing/assessment recommendations provisional; authenticated competitor walkthroughs, learner interviews and live provider benchmarks remain unperformed. Updated agent guidance to preserve those approval boundaries.
+- Verification: local documentation links resolved; scale-model totals recomputed; npm run check passed (types, lint, formatting, 30 test files / 191 tests). No product/UI changes, so no new app/browser run was needed for this documentation slice.
+- **Second pass, run as parallel agents:** five research agents (Verbi, big speaking apps, learning science, pricing and growth, characters and animation) ran at once; two more stopped at the usage limit and were not resumed because the pack already covered them. They corrected our reference claim: Verbi teaches nine languages but not English, has one mascot, and gates all speaking behind a 28-step onboarding and a hard paywall. They also found that Duolingo is folding Video Call into Super. The engineer then chose to let the research change the remaining build: a monthly Plus pool first (ADR 0011), then Pip remembering a fix, an optional topic chip and a speaking-range estimate.

@@ -1,0 +1,70 @@
+# Monetization, unit economics and distribution
+
+Proposal, USD unless noted. Test plans: $12.99/month or $59.99/year with 7-day trial and 3 free live min/day. **Decided after this model (21 Dec 2026):** Plus moves from 30 live min/day to a pool of 120 min/month, up to 15/day (ADR 0011, branch `fix/plus-monthly-pool`); the stress table below still shows the old allowance, to explain why.
+
+Benchmarks for context ([RevenueCat State of Subscription Apps 2026, Education](https://www.revenuecat.com/state-of-subscription-apps-2026-education)): 3.1% download→paid within 35 days on iOS; median prices $9.99/month and $44.99/year; half of trials run 5–9 days; Education favours annual plans. Across categories, AI apps show ~41% higher first-year realised LTV but monthly AI plans retain ~36% worse over 12 months ([2026 benchmarks](https://www.revenuecat.com/blog/growth/subscription-app-trends-benchmarks-2026.md)). These are mobile, mostly hard-paywall figures; our soft paywall after a free call is not comparable until measured. All usage/conversion assumptions are illustrative; prices below were retrieved 21 December 2026. This is a planning model, not a provider invoice or forecast.
+
+## Verified input prices and assumptions
+
+| Component                | Retrieved public price / caveat                                                                                                                                                    | Model treatment                                                                                                                        |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Gemini Live 1            | [Google](https://aistudio.google.com/docs/pricing): audio $3/M input ($.005/input audio min), $12/M output ($.018/output audio min); text $.75/$4.50/M; context/cache affect bills | Use measured aggregate billable tokens; $.075 per wall minute conservative **assumption**, not list rate                               |
+| Gemini 3.8 Flash         | Same source: $.75/$3.75 per M input/output through 31 Dec; $1.50/$7.50 starting 1 Jan 2027                                                                                         | Model at future standard: 2,000 input + 500 output = $.00675/call; output includes thinking                                            |
+| OpenAI alternative       | [API pricing](https://developers.openai.com/api/docs/pricing): realtime-2.1-mini audio $10/$20/M input/output, cached $.30/M; text $.60/$2.40/M                                    | Not converted to wall minute without measured modality tokens; GPT-Live $0.05 active/min plus other applicable usage is a separate API |
+| STT/TTS                  | Native voice path includes audio processing; separate chained services cost extra                                                                                                  | No double-counting STT/TTS in native baseline; chain forecast requires quote/measurement                                               |
+| Supabase                 | [Pro](https://supabase.com/pricing) from $25/month, 100K MAU included, then $.00325/MAU; disk/egress/compute additional                                                            | Floor $25; add MAU overage to scale scenario                                                                                           |
+| Vercel                   | [Pricing](https://vercel.com/pricing), usage/seat dependent                                                                                                                        | $20/month hosting allowance **assumed**, verify target region/plan at launch                                                           |
+| PostHog                  | [Pricing](https://posthog.com/pricing): 1M analytics events/month free                                                                                                             | Budget within combined operations allowance; beyond free volume requires actual tier calculation                                       |
+| Stripe                   | [Retrieved pricing](https://stripe.com/au/pricing): AU domestic 1.65% + A$.30; Billing .7% subscription volume                                                                     | Different merchant region! Model conservatively assumes **4% of revenue** all-in blended fee, not a verified applicable quote          |
+| Content, monitoring, CDN | No external image generation needed: procedural characters and existing clips                                                                                                      | $.10/DAU/month planning allowance for non-live generation, delivery, logging; not vendor tariff                                        |
+
+Total Google-derived pricing description is limited to the relevant models; reference the live page for other modalities/tier terms. At production launch verify model availability, paid data terms, rates, merchant eligibility, tax and billing region. Never use promotional rates to promise permanent voice allowances.
+
+## Single-session economics
+
+A three-minute native call at $.075/min plus one standard-rate feedback generation costs `3*.075+.00675 = $.23175`. Text-only ten-turn conversation example at 10K cumulative input and 2K output tokens costs `.015+.015 = $.030` using Flash standard, **if** those are actual cumulative tokens. A reusable lesson script with 2K input/1K output is $.0105 before audio/editorial work. 1,000 plays of a cached script amortize that generation to $.0000105/play, but synthesis, delivery and editorial costs remain.
+
+For a chain, calculate `audio_input_minutes * STT_rate + cumulative_text_input/output_tokens * model_rates + generated_audio_minutes * TTS_rate + feedback`. Compare end-to-end cost and latency using measured conversational duty cycles; do not add separate STT/TTS charges to a native voice price or assume both parties speak for every wall minute. For cached two-voice dialogues, one script generation plus two voices' clips is paid once per content version, not per playback. Do not generate images per learner.
+
+## Scale model: stress-test the current offer
+
+Assumptions: month = 30 days; MAU = 4 × DAU; paid subscribers = 5% of MAU, hence P = .2 × DAU; active paid users = 20% of DAU; free active users = 80%. Each free DAU uses the full 3 min/day; paid DAU uses 8 min/day (e.g. 80% use 5 min and 20% use 20 min). Each DAU generates one feedback/day. Paid mix is 70% annual / 30% monthly. Recognized monthly ARPPU = `.7*(59.99/12)+.3*12.99 = $7.39642`. Trial costs, churn, support labor, taxes, refunds, ad spend and salaries are excluded from table and considered below. This exclusion makes results optimistic.
+
+Per DAU/month: voice minutes = `30*(.8*3+.2*8)=120`; voice COGS = $9; feedback = $.2025; operations/content allowance = $.10. Hosting allowance $20 + Supabase floor $25; Supabase MAU overage = `max(0,4D-100000)*.00325`; payment fees = 4% revenue. Contribution = revenue minus all modeled costs. Recognized revenue, not annual checkout cash, is used to avoid hiding liabilities.
+
+| DAU     | MAU     | Paid subscribers | Voice minutes/mo | Revenue/mo  | Modeled costs/mo | Contribution/mo | Margin  |
+| ------- | ------- | ---------------- | ---------------- | ----------- | ---------------- | --------------- | ------- |
+| 100     | 400     | 20               | 12,000           | $147.93     | $981.17          | -$833.24        | -563.3% |
+| 1,000   | 4,000   | 200              | 120,000          | $1,479.28   | $9,406.67        | -$7,927.39      | -535.9% |
+| 10,000  | 40,000  | 2,000            | 1,200,000        | $14,792.83  | $93,661.71       | -$78,868.88     | -533.2% |
+| 100,000 | 400,000 | 20,000           | 12,000,000       | $147,928.33 | $937,187.13      | -$789,258.80    | -533.5% |
+
+This is a stress scenario, not expected usage. It demonstrates that growth cannot solve negative unit contribution. Even with optimistic $.023/wall minute voice accounting, variable cost becomes `$2.76+.2025+.10 = $3.0625/DAU/month`, still above net revenue of about $1.4201/DAU under this conversion model. Real context billing and measured participation must replace both assumptions.
+
+At the full paid allowance, 900 min/month costs $67.50 in voice alone. Annual recognized revenue ~$5/month permits at most ~64 voice minutes/month after a 4% payment allowance, even with **zero** feedback, infrastructure or profit. For a 70% gross margin target at the blended $7.396 ARPPU, variable budget after assumed payments is `.26*ARPPU = $1.923`, or 25.6 minutes at $.075 before all other costs. A generous daily live promise is incompatible with this cost assumption.
+
+For current usage mix, ignoring fixed/MAU overages, required paid-MAU conversion = `9.3025 / (4*7.3964167*.96) = 32.75%`. It is not reasonable to assume this without evidence. With loss-making contribution there is no positive DAU break-even point.
+
+## Production offer experiment (requires approval)
+
+Keep first meaningful Pip session and its correction free. Keep comprehension hints/captions and account deletion free. Registration saves/cross-device restores; it is not itself a premium feature. Paid value: sustained bounded live rehearsal, complete history/report, adaptive review and task continuity. Do not promise all characters when Bloop/Miso are unplayable; use explicit coming-soon labels or omit from paid benefits.
+
+Experiment candidate: $14.99/month, 20 live min/month plus cached listening/reading/retrieval; one 3-min guest lifetime sample, then inexpensive review while signed in. At maximum allowance, $.075 voice + four feedback calls + $.10 variable infrastructure gives `$1.50+.027+.10=$1.627` per payer; assumed 4% payment fee = $.5996; contribution before acquisition, support and fixed overhead = $12.7634 (~85.1%). This is an arithmetic candidate, not proof 20 minutes is enough value to command $14.99. Larger pools/credit packs require evidence of demand and measured costs. Do not remove promised usage from existing customers without a transparent plan and appropriate terms.
+
+Free acquisition sensitivity: each 3-min sample plus feedback costs $.23175. At 3.5% sample-to-paid conversion, free samples cost ~$6.62 per acquired payer before marketing. Fourteen-day contribution target must include free trials; seven days at today's 30-min/day maximum alone costs $15.75 voice per trial, even if it never converts. Limit trial pool explicitly, not by secret throttling. Trial-to-paid is different from free-to-trial and should be measured separately.
+
+Illustrative corrected-offer pilot: fixed expenses $45/month, 500 free samples/month ($115.88), contribution $12.7634/payer → about 13 subscribers to cover these modeled expenses, excluding labor/acquisition/refunds/taxes. At 100 payers, contribution ~$1,276 before free samples/fixed and founder labor. A 6% hypothetical monthly churn implies simple contribution LTV ~$213, but annual renewals/cohort changes make that approximation weak; use realized cohorts. Prefer CAC payback under three contribution months initially, not theoretical LTV multiples.
+
+Defer annual discount, family plans, lifetime deals and regional pricing until usage and recovery work. Annual liability is real; family plans multiply concurrent abuse/usage; regional willingness-to-pay needs testing. If an annual price is retained, pool costs and liability must fit recognized revenue. Clearly disclose trial charge date, amount/currency, renewal cadence, cancellation link and reminder delivery. The existing paywall promise of a reminder must be backed by a verified working email system before real charges.
+
+## Distribution and first 100 paying learners
+
+Positioning: “Practise the English you will need tomorrow. Pip helps you try it, fix it and remember it.” Do not claim “the first character tutor” or certified proficiency improvement.
+
+1. Recruit 20 adults through 2–3 English teachers and relevant communities. Run the research protocol; learn which real situations repeat. Budget $100–200 in transparent research compensation, not paid positive reviews.
+2. Partner with three micro-creators first, $50–100 test budget/video (hypothetical negotiable fees). Show an actual learner phrase before/after with permission, plus a short original Pip reaction. Link directly to that scenario. Expand to ten only when attributed activation and paid conversion justify CAC. Disclose paid promotion.
+3. Publish one useful free interactive phrase tool and three intent pages (first English interview, explain yesterday, reschedule a meeting), each backed by reviewed examples and a fast try CTA. Avoid thousands of generated thin SEO pages. SEO is a months-long channel; not assignment-day distribution.
+4. Offer opt-in share cards about a completed task/phrase, with transcript/identity omitted by default. Never share an unvalidated “speaking level” score. Referral credits only after settled payment, with bounded voice pool and fraud checks.
+5. In r/EnglishLearning/Discord ask moderator permission, contribute useful exercises and recruit feedback without disguised promotion. Product Hunt is an optional demonstration channel, not a forecast of English-learner demand.
+
+Original funnel `15,000 visits * .20 try * .035 paid = 105` is mathematically plausible but entirely hypothetical, and “paid” must mean settled after trial. Track source → valid first exchange → saved/retried phrase → second practice → trial → paid → 30-day retained paid. At $.23175/sample, 3,000 samples cost ~$695; add creator spend and trial pool liability before claiming a cheap launch. Stop a channel if cost exceeds contribution payback or new users fail to return; prioritize learning quality before scaling spend.
