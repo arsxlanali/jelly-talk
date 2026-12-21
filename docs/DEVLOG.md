@@ -952,6 +952,18 @@ nextjs` and redeploying fixed it.
 - **Not run here:** Playwright (Chromium can't start in this session's sandbox). Every new e2e step was walked by
   hand in the browser tool against the built app at 375 and 1280, with reduced motion on and off.
 
+## A tab icon for each friend
+
+- **What:** the engineer saw horns on Pip's tab icon (his ears, at 16 px) and asked for one icon per friend that changes
+  with the scroll. A flat drawing was clearer but looked like another product, so the icons come from the app's own
+  shader.
+- **A rendered `<link>` was not enough.** React lifts it into the head only while the first HTML is written. On `/plus` and
+  the result, which stream in, it stayed in the body with nothing to say so. A test that looked in the head caught it, and
+  a small hook now owns the one link there.
+- **Two icon links compete.** Next's `app/icon.png` added its own, so the icon moved to `public/favicon.ico`: what a browser
+  asks for when a page names none.
+- **Checked in Chrome itself:** its debugging port says which icon each tab shows, and it was right at every step.
+
 ## One tab per friend on Your practice (slice)
 
 - **Asked for:** the report page had a filter (All, Everyday, Interviews), no movement and one peach world. Now each
