@@ -5,6 +5,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { Offer } from "@/components/ui/offer";
 import { PLUS_SECONDS_PER_DAY } from "@/features/billing/plans";
 import type { TranscriptLine } from "../call-log";
+import type { RememberedFix } from "../hooks/use-call-memory";
 import type { CallFailure } from "../hooks/use-live-call";
 
 /** Plain words for failures: no jokes when something is broken (DESIGN.md voice rules). */
@@ -25,6 +26,8 @@ export const failureCopy: Record<CallFailure, string> = {
 type StartProps = {
   name: string;
   invite: { line: string; aside: string };
+  /** The phrase from the last call that the character will bring back, if any. */
+  remembered?: RememberedFix;
   failure?: CallFailure;
   connecting: boolean;
   onStart: () => void;
@@ -34,16 +37,19 @@ type StartProps = {
  * Before the call: the character asks for the mic in its own voice, so the browser prompt that follows has a
  * reason (Google Meet saw +14% grants with a pre-prompt; docs/research/character-call-ux.md).
  */
-export function MicPrimer({ name, invite, failure, connecting, onStart }: StartProps) {
+export function MicPrimer({ name, invite, remembered, failure, connecting, onStart }: StartProps) {
   return (
     <Offer
       card={
         failure ? (
           <p role="alert">{failureCopy[failure]}</p>
         ) : (
-          <p>
-            {invite.line} <span className="text-world-muted">{invite.aside}</span>
-          </p>
+          <>
+            <p>
+              {invite.line} <span className="text-world-muted">{invite.aside}</span>
+            </p>
+            {remembered && <Remembered name={name} fix={remembered} />}
+          </>
         )
       }
       action={
@@ -53,6 +59,19 @@ export function MicPrimer({ name, invite, failure, connecting, onStart }: StartP
       }
       note={`Your browser will ask for the microphone. ${name} only listens during the call.`}
     />
+  );
+}
+
+/**
+ * What the character will bring back from the last call, shown so the learner knows the memory is there (and why
+ * the chat may wander towards it). The better phrasing only: the learner's own slip isn't repeated back at them.
+ */
+function Remembered({ name, fix }: { name: string; fix: NonNullable<RememberedFix> }) {
+  return (
+    <p className="mt-3 border-t-2 border-world-soft pt-3 text-base">
+      <span className="block text-sm text-world-muted">{name} remembers from last time</span>
+      <span className="font-semibold">“{fix.better}”</span>
+    </p>
   );
 }
 
