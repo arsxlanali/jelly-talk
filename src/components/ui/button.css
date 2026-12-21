@@ -223,3 +223,54 @@
     }
   }
 }
+
+/*
+ * An answer to a question (the pale buttons of Bloop's Ear round). Once answered it keeps its pale card material and
+ * takes the answer's colour on its rim, its text and a light tint (as Duolingo marks a choice), with a tick or a cross
+ * beside the word, so colour is never the only sign. A right one pops with the "nice!" bounce; a wrong one shakes its
+ * head. Answered buttons keep their full colour even when disabled. Reduced motion keeps the colours, drops the motion.
+ */
+@keyframes answer-pop {
+  40% {
+    transform: scale(1.08, 0.94);
+  }
+}
+@keyframes answer-shake {
+  20% {
+    transform: translateX(-8px);
+  }
+  40% {
+    transform: translateX(7px);
+  }
+  60% {
+    transform: translateX(-5px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+@utility button-answer {
+  &[data-answer] {
+    opacity: 1;
+    --world-fill-light: white;
+  }
+  &[data-answer="right"] {
+    --world-fill: color-mix(in oklab, var(--color-success) 10%, var(--world-card));
+    --world-fill-deep: color-mix(in oklab, var(--color-success) 22%, var(--world-card));
+    --world-rim: var(--color-success);
+    --world-on-fill: var(--color-success);
+    animation: answer-pop var(--duration-slow) var(--ease-emphasised);
+  }
+  &[data-answer="wrong"] {
+    --world-fill: color-mix(in oklab, var(--color-danger) 10%, var(--world-card));
+    --world-fill-deep: color-mix(in oklab, var(--color-danger) 22%, var(--world-card));
+    --world-rim: var(--color-danger);
+    --world-on-fill: var(--color-danger);
+    animation: answer-shake 360ms var(--ease-standard);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &[data-answer] {
+      animation: none;
+    }
+  }
+}
