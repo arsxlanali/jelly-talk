@@ -2,7 +2,21 @@ import { expect, test } from "./fixtures";
 
 const id = "00000000-0000-4000-8000-000000000001";
 const fix = { said: "I go yesterday", better: "I went yesterday", why: "It happened in the past." };
-const entry = { id, characterId: "pip", startedAt: "2026-12-21T10:30:00.123456+00:00", status: "ready", fix };
+const entry = {
+  id,
+  characterId: "pip",
+  startedAt: "2026-12-21T10:30:00.123456+00:00",
+  status: "ready",
+  fix,
+  role: null,
+};
+const interview = {
+  ...entry,
+  id: "00000000-0000-4000-8000-000000000003",
+  characterId: "sterling",
+  role: "Nurse",
+  fix: { said: "I am working here since 2020", better: "I have worked here since 2020", why: "Still true." },
+};
 const result = {
   status: "ready",
   characterId: "pip",
@@ -47,6 +61,50 @@ test("reopens a previous report and practises a correction without another voice
   await expect(page.getByLabel("Email address")).toHaveCount(0);
   expect(paidRequests).toBe(0);
   expect(errors).toEqual([]);
+});
+
+test("each call says its niche, and the filter narrows the list to one niche", async ({ page }, testInfo) => {
+  await page.setViewportSize(
+    testInfo.project.name === "mobile" ? { width: 375, height: 812 } : { width: 1280, height: 800 },
+  );
+  const asked: (string | null)[] = [];
+  await page.route("**/api/practice*", (route) => {
+    const character = new URL(route.request().url()).searchParams.get("character");
+    asked.push(character);
+    const all = [interview, entry];
+    const entries =
+      character === "pip" ? [] : all.filter((call) => !character || call.characterId === character);
+    return route.fulfill({ json: { account: "saved", entries, next: null } });
+  });
+  await page.goto("/practice");
+  const calls = page.getByRole("list", { name: "Previous calls" }).getByRole("listitem");
+  await expect(calls).toHaveCount(2);
+  await expect(calls.nth(0).getByRole("heading", { name: "Job interviews with Sterling" })).toBeVisible();
+  await expect(calls.nth(0).getByText(/for Nurse/)).toBeVisible();
+  await expect(calls.nth(1).getByRole("heading", { name: "Everyday conversation with Pip" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "All", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.screenshot({ path: `/tmp/pip-practice-niches-${testInfo.project.name}.png`, fullPage: true });
+
+  await page.getByRole("button", { name: "Interviews" }).click();
+  await expect(page.getByRole("button", { name: "Interviews" })).toHaveAttribute("aria-pressed", "true");
+  await expect(calls).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Practise with Sterling" })).toHaveAttribute(
+    "href",
+    "/talk/sterling",
+  );
+
+  await page.getByRole("button", { name: "Everyday" }).click();
+  await expect(page.getByRole("heading", { name: "No everyday chats yet" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Talk to Pip" })).toHaveAttribute("href", "/talk/pip");
+  // In order, once each (dev mode's double effect may repeat the first read).
+  expect([...new Set(asked)]).toEqual([null, "sterling", "pip"]);
+  await expect(page.locator("body")).toHaveJSProperty(
+    "scrollWidth",
+    testInfo.project.name === "mobile" ? 375 : 1280,
+  );
 });
 
 test("guest history offers Google without hiding the reports", async ({ page }) => {
