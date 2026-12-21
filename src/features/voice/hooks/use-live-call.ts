@@ -16,6 +16,8 @@ import { isCapFailure } from "../components/call-panels";
 import { geminiLiveProvider } from "../gemini/gemini-live";
 import {
   voiceSessionGrantSchema,
+  WRAP_UP_AT_SECONDS,
+  WRAP_UP_NOTE,
   type VoiceConnection,
   type VoiceEvent,
   type VoiceProvider,
@@ -43,10 +45,6 @@ type Outcome = CallFailure | "ended";
 
 /** Mic level above which a chunk counts as speech (after the browser's noise suppression and gain control). */
 const SPEECH_LEVEL = 0.02;
-/** With this many seconds left, the character is asked to wrap up, so it ends the call itself, in character. */
-const WRAP_UP_AT_SECONDS = 25;
-const WRAP_UP_NOTE =
-  "Time check from the app: about 20 seconds left. Finish your current thought, then end the call your way.";
 /** A mic level older than this is stale (the mic stopped or the tab slept): treat it as silence. */
 const MIC_LEVEL_TTL_MS = 120;
 

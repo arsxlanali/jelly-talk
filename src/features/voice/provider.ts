@@ -51,3 +51,9 @@ export interface VoiceProvider {
   /** Resolves once the session is ready for audio; rejects if it cannot be set up. */
   connect(grant: VoiceSessionGrant, onEvent: (event: VoiceEvent) => void): Promise<VoiceConnection>;
 }
+
+/** With this many seconds left, the character is asked to wrap up, so it ends the call itself, in character. */
+export const WRAP_UP_AT_SECONDS = 25;
+/** Sent once through `sendNote` at that point. Shared with scripts/trial-miso.mjs, so a trial ends like a call. */
+export const WRAP_UP_NOTE =
+  "Time check from the app: about 20 seconds left. Finish your current thought, then end the call your way.";
