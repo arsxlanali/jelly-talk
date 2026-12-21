@@ -364,6 +364,9 @@ test("Pip can be poked, dragged and pressed with the keyboard without any consol
 test("a member plays a whole ear round with Bloop: sixteen words, an answer each time, then the score", async ({
   page,
 }) => {
+  // Sixteen words at the round's real pace: each waits for its cue, and a right answer holds for a moment before the
+  // next. That is ~25-30 s by design, at the default 30 s limit, so CI timed out on the last word now and then.
+  test.setTimeout(60_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/api/plan", (route) => route.fulfill({ json: { plan: "plus" } }));

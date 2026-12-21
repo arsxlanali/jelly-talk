@@ -346,6 +346,60 @@ html:has([data-story]) {
   }
 }
 
+/*
+ * A report tab replacing the last (practice-view.tsx, React's <ViewTransition>): the old reports slide out one way
+ * and the next friend's slide in from the other, a beat later. Moving along the row goes left, moving back goes
+ * right. Reduced motion skips the slide: the wall's colour still fades.
+ */
+@keyframes tab-leave-next {
+  to {
+    opacity: 0;
+    transform: translateX(-48px);
+  }
+}
+@keyframes tab-leave-back {
+  to {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+@keyframes tab-enter-next {
+  from {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+@keyframes tab-enter-back {
+  from {
+    opacity: 0;
+    transform: translateX(-48px);
+  }
+}
+::view-transition-old(.tab-next) {
+  animation: tab-leave-next var(--duration-base) var(--ease-standard) both;
+}
+::view-transition-new(.tab-next) {
+  animation: tab-enter-next var(--duration-slow) var(--ease-standard) var(--duration-fast) both;
+}
+::view-transition-old(.tab-back) {
+  animation: tab-leave-back var(--duration-base) var(--ease-standard) both;
+}
+::view-transition-new(.tab-back) {
+  animation: tab-enter-back var(--duration-slow) var(--ease-standard) var(--duration-fast) both;
+}
+/* Only the reports take part: the rest of the page stays live under them (the wall's fade, the jelly moving). */
+:root:active-view-transition-type(tab-next, tab-back) {
+  view-transition-name: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(.tab-next),
+  ::view-transition-new(.tab-next),
+  ::view-transition-old(.tab-back),
+  ::view-transition-new(.tab-back) {
+    animation: none;
+  }
+}
+
 /* Account disclosure keeps a capsule summary in Safari as well as Chromium. */
 .account-summary::-webkit-details-marker {
   display: none;

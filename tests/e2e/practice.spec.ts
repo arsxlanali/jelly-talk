@@ -36,7 +36,7 @@ test("reopens a previous report and practises a correction without another voice
     paidRequests += 1;
     return route.abort();
   });
-  await page.route("**/api/practice", (route) =>
+  await page.route("**/api/practice*", (route) =>
     route.fulfill({ json: { account: "saved", entries: [entry], next: null } }),
   );
   await page.route(`**/api/sessions/${id}`, (route) => route.fulfill({ json: result }));
@@ -55,7 +55,7 @@ test("reopens a previous report and practises a correction without another voice
   await exercise.getByRole("button", { name: "Start again" }).click();
   await expect(exercise.getByText(fix.better, { exact: true })).toBeHidden();
   await page.getByRole("link", { name: "Save and revisit your practice" }).click();
-  await expect(page).toHaveURL(/\/practice$/);
+  await expect(page).toHaveURL(/\/practice\?with=pip$/);
   await page.reload();
   await expect(page.getByRole("link", { name: "Open report and practise" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue with Google" })).toHaveCount(0);
@@ -64,44 +64,55 @@ test("reopens a previous report and practises a correction without another voice
   expect(errors).toEqual([]);
 });
 
-test("each call says its niche, and the filter narrows the list to one niche", async ({ page }, testInfo) => {
+test("each friend has a tab: Pip's opens first, the arrows move along, Plus friends say what Plus gives", async ({
+  page,
+}, testInfo) => {
   await page.setViewportSize(
     testInfo.project.name === "mobile" ? { width: 375, height: 812 } : { width: 1280, height: 800 },
   );
-  const asked: (string | null)[] = [];
+  await page.route("**/api/plan", (route) => route.fulfill({ json: { plan: "free" } }));
   await page.route("**/api/practice*", (route) => {
     const character = new URL(route.request().url()).searchParams.get("character");
-    asked.push(character);
-    const all = [interview, entry];
-    const entries =
-      character === "pip" ? [] : all.filter((call) => !character || call.characterId === character);
+    const entries = [interview, entry].filter((call) => call.characterId === character);
     return route.fulfill({ json: { account: "saved", entries, next: null } });
   });
   await page.goto("/practice");
-  const calls = page.getByRole("list", { name: "Previous calls" }).getByRole("listitem");
-  await expect(calls).toHaveCount(2);
-  await expect(calls.nth(0).getByRole("heading", { name: "Job interviews with Sterling" })).toBeVisible();
-  await expect(calls.nth(0).getByText(/for Nurse/)).toBeVisible();
-  await expect(calls.nth(1).getByRole("heading", { name: "Everyday conversation with Pip" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "All", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await page.screenshot({ path: `/tmp/pip-practice-niches-${testInfo.project.name}.png`, fullPage: true });
+  const tabs = page.getByRole("tablist", { name: "Reports by friend" });
+  await expect(tabs.getByRole("tab")).toHaveText(["Pip", "Sterling", "Bloop", "Miso"]);
+  await expect(tabs.getByRole("tab", { name: "Pip" })).toHaveAttribute("aria-selected", "true");
+  const panel = page.getByRole("tabpanel");
+  await expect(panel.getByRole("heading", { name: "Everyday conversation" })).toBeVisible();
+  await expect(panel.getByRole("listitem")).toHaveCount(1);
+  await expect(panel.getByRole("link", { name: "Talk to Pip" })).toHaveAttribute("href", "/talk/pip");
+  await page.screenshot({ path: `/tmp/pip-practice-tabs-${testInfo.project.name}.png`, fullPage: true });
 
-  await page.getByRole("button", { name: "Interviews" }).click();
-  await expect(page.getByRole("button", { name: "Interviews" })).toHaveAttribute("aria-pressed", "true");
-  await expect(calls).toHaveCount(1);
-  await expect(page.getByRole("link", { name: "Practise with Sterling" })).toHaveAttribute(
+  // The tabs pattern: arrows move and open, the address keeps the tab, the page wears the friend's world.
+  await tabs.getByRole("tab", { name: "Pip" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tabs.getByRole("tab", { name: "Sterling" })).toBeFocused();
+  await expect(tabs.getByRole("tab", { name: "Sterling" })).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/\/practice\?with=sterling$/);
+  await expect(page.locator("[data-world]").first()).toHaveAttribute("data-world", "sterling");
+  await expect(panel.getByRole("heading", { name: "Job interviews" })).toBeVisible();
+  await expect(panel.getByText("For Nurse")).toBeVisible();
+  // On the free plan, Sterling's tab still shows past interviews and leads to Plus.
+  await expect(panel.getByRole("link", { name: "Unlock Sterling" })).toHaveAttribute(
     "href",
-    "/talk/sterling",
+    "/plus?from=locked&friend=sterling",
   );
 
-  await page.getByRole("button", { name: "Everyday" }).click();
-  await expect(page.getByRole("heading", { name: "No everyday chats yet" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Talk to Pip" })).toHaveAttribute("href", "/talk/pip");
-  // In order, once each (dev mode's double effect may repeat the first read).
-  expect([...new Set(asked)]).toEqual([null, "sterling", "pip"]);
+  await page.keyboard.press("ArrowRight");
+  await expect(panel.getByRole("heading", { name: "Pronunciation" })).toBeVisible();
+  await expect(panel.getByText(/aren’t saved here/)).toBeVisible();
+  await page.keyboard.press("End");
+  await expect(panel.getByText("Miso is still learning their lines.", { exact: false })).toBeVisible();
+  await expect(panel.getByRole("link")).toHaveCount(0);
+  await page.keyboard.press("ArrowRight");
+  await expect(tabs.getByRole("tab", { name: "Pip" })).toHaveAttribute("aria-selected", "true");
+
+  // A link back to a tab opens it.
+  await page.goto("/practice?with=sterling");
+  await expect(tabs.getByRole("tab", { name: "Sterling" })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("body")).toHaveJSProperty(
     "scrollWidth",
     testInfo.project.name === "mobile" ? 375 : 1280,
@@ -109,7 +120,7 @@ test("each call says its niche, and the filter narrows the list to one niche", a
 });
 
 test("guest history offers Google without hiding the reports", async ({ page }) => {
-  await page.route("**/api/practice", (route) =>
+  await page.route("**/api/practice*", (route) =>
     route.fulfill({ json: { account: "guest", entries: [entry], next: null } }),
   );
   await page.goto("/practice");
@@ -120,12 +131,12 @@ test("guest history offers Google without hiding the reports", async ({ page }) 
 });
 
 test("no session offers returning-account login and an honest empty state", async ({ page }) => {
-  await page.route("**/api/practice", (route) =>
+  await page.route("**/api/practice*", (route) =>
     route.fulfill({ json: { account: "none", entries: [], next: null } }),
   );
   await page.goto("/practice");
   await expect(page.getByRole("heading", { name: "Pick up where you left off" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Your next conversation starts here" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No everyday chats yet" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Talk to Pip" })).toHaveAttribute("href", "/talk/pip");
 });
 
@@ -162,7 +173,7 @@ test("history has loading, recoverable failure and pagination without duplicate 
 });
 
 test("cancelled Google sign-in preserves guest practice and explains the next step", async ({ page }) => {
-  await page.route("**/api/practice", (route) =>
+  await page.route("**/api/practice*", (route) =>
     route.fulfill({ json: { account: "guest", entries: [entry], next: null } }),
   );
   await page.goto("/practice?auth=failed");
@@ -173,7 +184,7 @@ test("cancelled Google sign-in preserves guest practice and explains the next st
 test("a Google account that already has practice can be opened, after saying what stays behind", async ({
   page,
 }) => {
-  await page.route("**/api/practice", (route) =>
+  await page.route("**/api/practice*", (route) =>
     route.fulfill({ json: { account: "guest", entries: [entry], next: null } }),
   );
   await page.goto("/practice?auth=existing");

@@ -130,7 +130,7 @@ test("shared page header uses the same account control and preserves state on fa
   page,
 }) => {
   await page.route("**/api/account", (route) => route.fulfill({ json: signedIn }));
-  await page.route("**/api/practice", (route) =>
+  await page.route("**/api/practice*", (route) =>
     route.fulfill({ json: { account: "saved", entries: [], next: null } }),
   );
   await page.route("**/api/account/signout", (route) =>
