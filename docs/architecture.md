@@ -167,9 +167,14 @@ Threats specific to this product, and their mitigations:
 | XSS / clickjacking                                                      | React escaping, no `dangerouslySetInnerHTML`, CSP, `frame-ancestors 'none'`.                                                                                                                                                                                                         |
 | Secrets in the repo                                                     | `.env*` ignored and unreadable by the agent; GitHub secret scanning and push protection.                                                                                                                                                                                             |
 
-**Headers** (`next.config.ts`, added with the first feature that needs them): CSP allowing self + Supabase +
-Stripe + PostHog + `wss://generativelanguage.googleapis.com`; HSTS; `Referrer-Policy: strict-origin-when-cross-origin`;
-`Permissions-Policy: microphone=(self), camera=()`.
+**Headers** (`next.config.ts`, built in `src/lib/security-headers.ts` from the env, on every response). The CSP lets
+the browser connect only to our site, Supabase, `wss://generativelanguage.googleapis.com` and PostHog's ingestion
+host (none of PostHog's scripts load). Forms and redirects may go only to Supabase, Google sign-in, Stripe Checkout
+and the billing portal. It also sets `frame-ancestors 'none'`, `object-src 'none'` and `base-uri 'self'`. Scripts and
+styles keep `'unsafe-inline'`: nonces need per-request rendering, which Partial Prerendering rules out, and the jelly
+sets inline styles every frame. The browser runs zod `jitless`, so nothing probes for `eval`. Also sent:
+`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and
+`Permissions-Policy: microphone=(self), camera=(), geolocation=(), payment=()`. Vercel adds HSTS on HTTPS domains.
 
 **Personal data.** Stored: email (after the paywall), transcripts, feedback. Never stored: audio. Transcripts are
 deleted with the account (`on delete cascade`). Analytics never receives transcript text or email. `/privacy` tells
