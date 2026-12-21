@@ -124,7 +124,10 @@ const rememberedFixSchema = z.object({ fix: fixSchema.pick({ said: true, better:
  * report, and is served by sessions_user_character_started_idx. The talk screen's "remembers" line and the
  * character's instructions both come from here, so they always agree.
  */
-export async function readLastFix(userId: string, characterId: CharacterId): Promise<RememberedFix | undefined> {
+export async function readLastFix(
+  userId: string,
+  characterId: CharacterId,
+): Promise<RememberedFix | undefined> {
   const { data, error } = await serviceClient()
     .from("sessions")
     .select("fix:feedback->fixes->0")
