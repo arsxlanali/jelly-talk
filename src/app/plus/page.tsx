@@ -9,8 +9,8 @@ import {
   plusPlans,
   TRIAL_DAYS,
 } from "@/features/billing/plans";
-import type { Door, PlusFriend } from "@/features/billing/offer";
-import { cast, castIdSchema } from "@/features/characters/cast";
+import { plusFriendOf, type Door } from "@/features/billing/offer";
+import { cast } from "@/features/characters/cast";
 import { PlusBenefits } from "./plus-benefits";
 import { PlusStage } from "./plus-stage";
 
@@ -37,9 +37,7 @@ const doors = new Map<unknown, Door>([
 async function Plus({ searchParams }: Pick<PageProps<"/plus">, "searchParams">) {
   const query = await searchParams;
   const notice = noticeOf(query);
-  // The friend whose "Unlock" button brought them here; Pip is free, so anything else means Sterling.
-  const asked = castIdSchema.safeParse(query.friend);
-  const friend: PlusFriend = asked.success && asked.data !== "pip" ? asked.data : "sterling";
+  const friend = plusFriendOf(query.friend);
   // Back from Stripe, or after an error, it is still the same visit to the paywall: not counted again.
   const door = notice ? undefined : (doors.get(query.from) ?? "direct");
   return (

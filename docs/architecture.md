@@ -64,8 +64,8 @@ flowchart LR
    headings only, so there is nothing to un-blur in the browser.
 6. `/plus` (paywall and pricing page in one) → server action `checkout` → Stripe Checkout (7-day trial, price inline from `plans.ts`,
    `metadata.user_id` = the anonymous user) → the webhook verifies, records `event.id`, re-reads the subscription from
-   Stripe and upserts `subscriptions` → `/plus/welcome` polls `GET /api/plan` until it says Plus (ADR 0010). Every
-   paid feature re-checks the plan on the server: Plus-only friends, 10-minute calls and the monthly minutes, the full
+   Stripe and upserts `subscriptions` → `/plus/welcome?friend=…` greets the friend they came for and polls
+   `GET /api/plan` until it says Plus (ADR 0010). Every paid feature re-checks the plan on the server: Plus-only friends, 10-minute calls and the monthly minutes, the full
    report. No client-side flag grants access.
 
 ## 2. Code layout
