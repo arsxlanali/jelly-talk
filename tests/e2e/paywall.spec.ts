@@ -168,6 +168,22 @@ test("the welcome screen waits for the webhook, then lets Sterling out", async (
   expect(errors).toEqual([]);
 });
 
+test("the welcome screen greets the friend the visitor came for", async ({ page }) => {
+  await plusPlan(page);
+  await page.goto("/plus/welcome?friend=bloop");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bloop’s in.");
+  await expect(page.getByRole("link", { name: "Play with Bloop" })).toHaveAttribute("href", "/talk/bloop");
+  // Pip is free, so there is nobody to unlock: Sterling, as without a friend.
+  await page.goto("/plus/welcome?friend=pip");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sterling’s in.");
+});
+
+test("closing Stripe brings a visitor who came for Bloop back to Bloop", async ({ page }) => {
+  await page.goto("/plus?cancelled=1&friend=bloop");
+  await expect(page.getByRole("status").filter({ hasText: "Checkout closed" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Let Bloop out.");
+});
+
 test("the paywall from Bloop sells Bloop first, and lets his game be heard", async ({ page }) => {
   await page.route("**/audio/bloop/words/**", (route) =>
     route.fulfill({ status: 200, body: "", contentType: "audio/mp4" }),
