@@ -691,3 +691,21 @@ nextjs` and redeploying fixed it.
   contrast of 1.19:1 on the bar and 1.07:1 on the wall. Four versions of the bar were mocked on the real page: "No" and
   "Yes" in the pale jelly won, because short words fit one line and both get the same width. On `/privacy` it is a
   setting, not a question, so it became a switch.
+
+## A landing that knows you, and a pricing page (slice)
+
+- **What:** the engineer signed in with Plus and still saw only "Talk to Pip", and asked why there was no pricing page.
+  Members now get a button for everyone who takes calls and no prices; `/plus` compares Free and Plus and answers six
+  questions. One agent built the pricing half in its own worktree while the landing half was built here.
+- **"Plus" in the menu led to the wrong place.** It jumped to the last chapter of the landing. It says "Pricing" now and
+  opens `/plus`.
+- **We were offering friends who can't answer.** Bloop and Miso had the same "Unlock" as Sterling. One helper,
+  `takesCalls`, now decides for the landing, the talk screen and the paywall. The first version missed one case: the
+  talk screen asked for the plan first, so free visitors still got "Unlock Bloop" there. Only members were tested.
+- **The paywall greeted members like strangers:** "Let Sterling out", "Not now", and "Everyone's out and waiting" with
+  two of four still on the way. Members have their own words there now.
+- **Writing the answers showed product gaps, not fixed here:**
+  - A call uses its full length even if you hang up early: one minute with Sterling costs 10 of the 120. The page says so.
+  - On a second device, signing in after a guest call tries to link that guest to a Google account already in use, so
+    from the code it should fail. The page says to sign in before the first call there.
+  - Nothing stops a second free trial after cancelling.

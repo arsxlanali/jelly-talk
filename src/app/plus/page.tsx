@@ -1,7 +1,22 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
-import { castIdSchema, type CastId } from "@/features/characters/cast";
+import { PlanComparison } from "@/features/billing/components/plan-comparison";
+import { PlusQuestions } from "@/features/billing/components/plus-questions";
+import {
+  formatUsd,
+  FREE_SECONDS_PER_DAY,
+  PLUS_SECONDS_PER_MONTH,
+  plusPlans,
+  TRIAL_DAYS,
+} from "@/features/billing/plans";
+import { cast, castIdSchema, type CastId } from "@/features/characters/cast";
 import type { BrowserEvents } from "@/lib/analytics-events";
 import { PlusStage } from "./plus-stage";
+
+export const metadata: Metadata = {
+  title: "Pricing · Jelly Talk",
+  description: `${cast.pip.name} is free, ${FREE_SECONDS_PER_DAY / 60} minutes a day. Plus adds ${cast.sterling.name}’s job interviews, ${PLUS_SECONDS_PER_MONTH / 60} minutes a month and the full report: ${formatUsd(plusPlans.yearly.priceUsd)} a year or ${formatUsd(plusPlans.monthly.priceUsd)} a month, after ${TRIAL_DAYS} days free.`,
+};
 
 type Notice = "cancelled" | "error" | "billing" | undefined;
 
@@ -27,10 +42,19 @@ async function Plus({ searchParams }: Pick<PageProps<"/plus">, "searchParams">) 
   const friend: CastId = asked.success && asked.data !== "pip" ? asked.data : "sterling";
   // Back from Stripe, or after an error, it is still the same visit to the paywall: not counted again.
   const source = notice ? undefined : (doors.get(query.from) ?? "direct");
-  return <PlusStage notice={notice} friend={friend} source={source} />;
+  return (
+    <PlusStage notice={notice} friend={friend} source={source}>
+      <PlanComparison />
+      <PlusQuestions />
+    </PlusStage>
+  );
 }
 
-/** The paywall: what Plus brings, the two plans, and the way to Stripe Checkout. */
+/**
+ * The paywall and the pricing page in one: what Plus brings, the two plans and the way to Stripe Checkout on the first
+ * screen, then Free next to Plus and the questions people ask. Both of those are server markup and sell nothing, so
+ * they are the same for someone who already has Plus.
+ */
 export default function PlusPage({ searchParams }: PageProps<"/plus">) {
   return (
     <Suspense fallback={<PlusStage notice={undefined} friend="sterling" source={undefined} />}>

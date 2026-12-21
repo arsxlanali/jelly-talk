@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { buttonClass } from "@/components/ui/button";
 import { HomePill } from "@/components/ui/home-pill";
 import { PaywallNotice, PlanForm } from "@/features/billing/components/paywall";
 import { usePlan, type PlanState } from "@/features/billing/hooks/use-plan";
 import { PLUS_CALL_SECONDS, PLUS_SECONDS_PER_DAY, PLUS_SECONDS_PER_MONTH } from "@/features/billing/plans";
-import { cast, type CastId } from "@/features/characters/cast";
+import { cast, comingCast, takesCalls, type CastId } from "@/features/characters/cast";
 import { JellyStage } from "@/features/jelly/components/jelly-stage";
 import type { Beat } from "@/features/jelly/stage/director";
 import { track } from "@/lib/analytics";
@@ -43,13 +43,20 @@ function shownNotice(notice: Props["notice"], plan: PlanState): Props["notice"] 
   return plan === "plus" ? undefined : notice;
 }
 
+/** The offer, or for a member the news that it is theirs. A friend who can't take calls is on the way for both. */
+function titleFor(friend: CastId, plan: PlanState): string {
+  const { name } = cast[friend];
+  if (!takesCalls(friend)) return `${name} is on the way.`;
+  return plan === "plus" ? `${name} is out.` : `Let ${name} out.`;
+}
+
 /** Who takes calls with Plus today, and who is on the way: never sell a friend who can't answer yet. */
 function WhatYouGet({ friend }: { friend: CastId }) {
-  const coming = (["bloop", "miso"] as const).map((id) => cast[id].name).join(" and ");
+  const coming = comingCast.map(({ name }) => name).join(" and ");
   return (
     <ul className="flex list-disc flex-col gap-2 pl-5 text-lg marker:text-world-muted">
       <li>
-        {sterling.name}, for {sterling.mode.toLowerCase()}, from today.{" "}
+        {sterling.name}, for {sterling.mode.toLowerCase()}, ready today.{" "}
         {friend === "sterling" ? `${coming} are joining soon.` : `${coming} join as soon as they’re ready.`}
       </li>
       <li>
@@ -64,7 +71,7 @@ function WhatYouGet({ friend }: { friend: CastId }) {
 function AlreadyPlus() {
   return (
     <div className="flex flex-col items-start gap-4">
-      <p className="text-lg">You have Plus. Everyone’s out and waiting.</p>
+      <p className="text-lg">You have Plus. {sterling.name}’s ready when you are.</p>
       <Link href="/talk/sterling" data-world="sterling" className={buttonClass({ size: "lg" })}>
         Talk to {sterling.name}
       </Link>
@@ -99,39 +106,44 @@ type Props = {
   friend: CastId;
   /** Which door led here; undefined when this isn't a new view (the loading fallback, or back from Stripe). */
   source: Source;
+  /** What follows the first screen, on the plain wall below the character. Missing while the page streams in. */
+  children?: ReactNode;
 };
 
-export function PlusStage({ notice, friend, source }: Props) {
+export function PlusStage({ notice, friend, source, children }: Props) {
   const { plan } = usePlan();
   usePaywallViewed(source, plan);
-  const { name } = cast[friend];
   const shown = shownNotice(notice, plan);
-  // Sterling takes Plus calls today; Bloop and Miso are still on the way.
-  const onTheWay = friend !== "sterling";
   return (
     <div data-world={friend} className="relative flex min-h-dvh flex-col bg-world-wall text-world-ink">
       <JellyStage beat={plusBeat(friend)} scrollsWithPage />
       <HomePill />
       <main className="pointer-events-none relative z-10 flex-1 px-6 pt-64 pb-16 md:px-16 md:pt-16">
-        <div className="pointer-events-auto flex max-w-xl flex-col gap-6">
-          <h1 className="font-display text-5xl leading-none font-semibold text-balance md:text-7xl">
-            {onTheWay ? `${name} is on the way.` : `Let ${name} out.`}
-          </h1>
-          <WhatYouGet friend={friend} />
-          <section
-            aria-label="Plans"
-            className="jelly-surface flex flex-col gap-4 p-5 jelly-card jelly-panel"
-          >
-            {shown && <PaywallNotice>{notices[shown]}</PaywallNotice>}
-            {plan === "plus" ? <AlreadyPlus /> : <PlanForm action={checkout} world={friend} />}
-          </section>
-          <Link
-            href="/talk/pip"
-            className="w-fit font-semibold text-world-muted underline underline-offset-4"
-          >
-            Not now, back to Pip
-          </Link>
+        {/* At least a screen tall beside the character, so what follows starts below its stage. */}
+        <div className="flex flex-col items-start md:min-h-svh">
+          <div className="pointer-events-auto flex max-w-xl flex-col gap-6">
+            <h1 className="font-display text-5xl leading-none font-semibold text-balance md:text-7xl">
+              {titleFor(friend, plan)}
+            </h1>
+            <WhatYouGet friend={friend} />
+            <section
+              aria-label="Plans"
+              className="jelly-surface flex flex-col gap-4 p-5 jelly-card jelly-panel"
+            >
+              {shown && <PaywallNotice>{notices[shown]}</PaywallNotice>}
+              {plan === "plus" ? <AlreadyPlus /> : <PlanForm action={checkout} world={friend} />}
+            </section>
+            <Link
+              href="/talk/pip"
+              className="w-fit font-semibold text-world-muted underline underline-offset-4"
+            >
+              {plan === "plus" ? "Talk to Pip instead" : "Not now, back to Pip"}
+            </Link>
+          </div>
         </div>
+        {children && (
+          <div className="pointer-events-auto flex max-w-6xl flex-col gap-24 pt-24 md:pt-0">{children}</div>
+        )}
       </main>
     </div>
   );

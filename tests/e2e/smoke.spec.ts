@@ -31,16 +31,24 @@ test("a stranger lands on Pip, scrolls past the Plus cast and the prices, and ge
   await expect(rollCall.getByText("Pronunciation")).toBeVisible();
   await expect(page.locator("[aria-live=polite]").getByText(cast.bloop.pitch)).toBeVisible();
 
-  // The story: each Plus character gets its own chapter, then the prices from the plans.
-  for (const name of ["Sterling", "Bloop", "Miso"]) {
-    const chapter = page.getByRole("region", { name: new RegExp(`^${name}:`) });
-    await chapter.scrollIntoViewIfNeeded();
-    await expect(chapter.getByText("With Plus")).toBeVisible();
+  // The story: each Plus character gets its own chapter, honest about who takes calls, then the prices from the plans.
+  const chapterOf = (name: string) => page.getByRole("region", { name: new RegExp(`^${name}:`) });
+  await chapterOf("Sterling").scrollIntoViewIfNeeded();
+  await expect(chapterOf("Sterling").getByText("With Plus")).toBeVisible();
+  await expect(chapterOf("Sterling").getByRole("link", { name: "Unlock Sterling" })).toHaveAttribute(
+    "href",
+    "/plus?from=locked&friend=sterling",
+  );
+  for (const name of ["Bloop", "Miso"]) {
+    await chapterOf(name).scrollIntoViewIfNeeded();
+    await expect(chapterOf(name).getByText("Coming soon to Plus")).toBeVisible();
+    await expect(chapterOf(name).getByRole("link")).toHaveCount(0);
   }
   const prices = page.getByRole("region", { name: "Start with Pip. It’s free." });
   await prices.scrollIntoViewIfNeeded();
   await expect(prices.getByText("$59.99")).toBeVisible();
   await expect(prices.getByText("$12.99")).toBeVisible();
+  await expect(prices.getByRole("link", { name: "Compare Free and Plus" })).toHaveAttribute("href", "/plus");
 
   await prices.getByRole("link", { name: "Talk to Pip" }).click();
   await expect(page).toHaveURL(/\/talk$/);
@@ -57,4 +65,21 @@ test("a press beside the landing's text reaches the jelly, not the page over it"
     () => document.elementFromPoint(innerWidth * 0.7, innerHeight * 0.4)?.tagName,
   );
   expect(under).toBe("CANVAS");
+});
+
+test("a member is offered everyone they can call, and never a price", async ({ page }) => {
+  await page.route("**/api/plan", (route) => route.fulfill({ json: { plan: "plus" } }));
+  await page.goto("/");
+  const hello = page.getByRole("region", { name: /Say it out loud/ });
+  await expect(hello.getByRole("link", { name: "Talk to Sterling" })).toHaveAttribute(
+    "href",
+    "/talk/sterling",
+  );
+  await expect(hello.getByRole("link", { name: "Talk to Pip" })).toBeVisible();
+
+  const last = page.getByRole("region", { name: "Who’s it going to be?" });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last.getByRole("link", { name: "Talk to Sterling" })).toBeVisible();
+  await expect(page.getByText(/\$\d/)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Unlock/ })).toHaveCount(0);
 });

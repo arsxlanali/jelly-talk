@@ -190,11 +190,17 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   (half their colour back, a hopeful face); unlocking will bring full colour. They also wear a padlock badge (hidden
   while at the back). Over a friend you can pick, the pointer becomes a hand and the friend hops. The bottom bar
   offers the pick.
+  **Members see their own landing**: with Plus the hello and the last chapter offer everyone who takes calls, each
+  button in that friend's colour, and no prices. Friends who can't take calls yet say "Coming soon", never "Unlock".
+- **`/plus` is the paywall and the pricing page.** The first screen sells to one friend's fan; below it, Free and Plus
+  stand side by side in one table, then the questions people ask about money, folded. Both only state what the code
+  does today, with numbers from `plans.ts`. They hold no buy button, so members read the same page as a reference.
 - **The talk screen is the same select** (`/talk`, or `/talk/<name>` to open on someone): arrows, the arrow keys or
   a tap turn the ring. Until the first pick the name plate says "Tap a friend to meet them". Pip has the call
   button. Under every friend the same layout (`Offer`): a jelly card with a line in its voice (from the cast's
   `invite`), one button, one line of small print. Pip asks for your ears, then "Talk to Pip" and the microphone
-  note; a locked friend asks to be let out, then "Unlock _name_" with a padlock and the trial. The name plate
+  note; a locked friend asks to be let out, then "Unlock _name_" with a padlock and the trial; one who can't take calls yet says so, on any plan, and
+  sends you to Pip. The name plate
   never moves between friends. In a call the friends leave (§4, the call screen).
   A pale jelly nav pill (`jelly-card`) at the top and a dark jelly bar (`jelly-ink`) at the bottom ("Practise
   _topic_ with Pip", topics cycling) keep a call one tap away. Without a GPU the cast stands as still drawings.

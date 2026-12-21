@@ -13,6 +13,7 @@ import {
   cast,
   castIds,
   characterIdSchema,
+  takesCalls,
   lockedIds,
   type CastId,
   type CharacterId,
@@ -472,7 +473,7 @@ function UnlockOffer({ id }: { id: CastId }) {
   );
 }
 
-/** A Plus friend who can't take calls yet: honest about it, and back to someone who can. */
+/** A friend who can't take calls yet, on any plan: honest about it, and back to someone who can. */
 function ComingSoon({ id }: { id: CastId }) {
   return (
     <Offer
@@ -493,13 +494,12 @@ function ComingSoon({ id }: { id: CastId }) {
 
 type FriendProps = Omit<BodyProps, "caller"> & { picked: CastId };
 
-/** Under the picked friend: their call if they take calls, otherwise the way to Plus, or a note that they're coming. */
+/** Under the picked friend: a note that they're coming, the way to Plus, or their call. */
 function FriendBody({ picked, plus, call, finish, onSetUp }: FriendProps) {
+  // Asked before the plan: a friend who can't take calls is never offered for sale.
+  if (!takesCalls(picked)) return <ComingSoon id={picked} />;
   if (cast[picked].tier === "plus" && !plus) return <UnlockOffer id={picked} />;
-  const callable = characterIdSchema.safeParse(picked);
-  if (callable.success)
-    return <CallBody call={call} caller={callable.data} finish={finish} plus={plus} onSetUp={onSetUp} />;
-  return <ComingSoon id={picked} />;
+  return <CallBody call={call} caller={picked} finish={finish} plus={plus} onSetUp={onSetUp} />;
 }
 
 /** Failures before the call started belong with the start button; the rest end a call. */

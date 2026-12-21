@@ -62,10 +62,10 @@ flowchart LR
 5. `/result/{id}` is a client page that reads `GET /api/sessions/{id}` (polling while `writing`): 3 fixes, the best
    sentence and filler words. The full report stays on the server unless the user is Plus; free visitors get its
    headings only, so there is nothing to un-blur in the browser.
-6. `/plus` paywall → server action `checkout` → Stripe Checkout (7-day trial, price inline from `plans.ts`,
+6. `/plus` (paywall and pricing page in one) → server action `checkout` → Stripe Checkout (7-day trial, price inline from `plans.ts`,
    `metadata.user_id` = the anonymous user) → the webhook verifies, records `event.id`, re-reads the subscription from
    Stripe and upserts `subscriptions` → `/plus/welcome` polls `GET /api/plan` until it says Plus (ADR 0010). Every
-   paid feature re-checks the plan on the server: Plus-only friends, 10-minute calls and 30 minutes a day, the full
+   paid feature re-checks the plan on the server: Plus-only friends, 10-minute calls and the monthly minutes, the full
    report. No client-side flag grants access.
 
 ## 2. Code layout
