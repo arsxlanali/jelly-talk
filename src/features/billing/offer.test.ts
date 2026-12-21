@@ -1,15 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { castIds, comingCast, isReady } from "@/features/characters/cast";
-import {
-  friendToGreet,
-  offerFor,
-  plusFriendOf,
-  plusInOneLine,
-  showcaseOrder,
-  type PlusFriend,
-} from "./offer";
-
-const plusFriends = castIds.filter((id): id is PlusFriend => id !== "pip");
+import { offerFor, plusFriendOf, plusInOneLine, showcaseOrder } from "./offer";
 
 describe("offerFor", () => {
   it("answers what the visitor just wanted", () => {
@@ -22,11 +12,6 @@ describe("offerFor", () => {
   it("sells Bloop's game, though he takes no calls", () => {
     expect(offerFor("bloop", "locked_character").title).toBe("Let Bloop out.");
   });
-
-  it("never offers to let out a friend who isn't ready yet", () => {
-    for (const friend of plusFriends.filter((id) => !isReady(id)))
-      expect(offerFor(friend, "locked_character").title).toMatch(/is on the way\.$/);
-  });
 });
 
 describe("showcaseOrder", () => {
@@ -38,22 +23,14 @@ describe("showcaseOrder", () => {
 });
 
 describe("the friend in an address or a form", () => {
-  it("is who the paywall is about, and Sterling for Pip or anything unknown", () => {
+  it("is who the paywall is about and who greets them after checkout, and Sterling for Pip or anything unknown", () => {
     expect(plusFriendOf("bloop")).toBe("bloop");
     expect(plusFriendOf("miso")).toBe("miso");
     for (const asked of ["pip", "nobody", "//evil.test", ["bloop"], undefined])
       expect(plusFriendOf(asked)).toBe("sterling");
   });
-
-  it("greets after checkout only if they are ready to be met", () => {
-    expect(friendToGreet("bloop")).toBe("bloop");
-    expect(friendToGreet("miso")).toBe("miso");
-    for (const asked of [...comingCast.map(({ id }) => id), "pip", "nobody", ["bloop"], undefined])
-      expect(friendToGreet(asked)).toBe("sterling");
-  });
 });
 
-it("says Plus is only the friends who are ready today", () => {
-  expect(plusInOneLine).toContain("Sterling");
-  for (const { name } of comingCast) expect(plusInOneLine).not.toContain(name);
+it("names every Plus friend in the one line about Plus", () => {
+  for (const name of ["Sterling", "Bloop", "Miso"]) expect(plusInOneLine).toContain(name);
 });

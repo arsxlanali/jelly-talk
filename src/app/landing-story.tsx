@@ -15,15 +15,7 @@ import {
 import { usePlan } from "@/features/billing/hooks/use-plan";
 import { ConsentBar } from "@/features/consent/components/consent-bar";
 import { useConsent } from "@/features/consent/hooks/use-consent";
-import {
-  cast,
-  castIds,
-  goLabel,
-  isReady,
-  lockedIds,
-  playsSoundGame,
-  type CastId,
-} from "@/features/characters/cast";
+import { cast, castIds, goLabel, lockedIds, playsSoundGame, type CastId } from "@/features/characters/cast";
 import { JellyStage, PlusPadlock } from "@/features/jelly/components/jelly-stage";
 import { SpeechBubble } from "@/features/jelly/components/speech-bubble";
 import { useTouchAnswers } from "@/features/jelly/hooks/use-touch-answers";
@@ -123,7 +115,7 @@ const SpotlightContext = createContext<{
 export function RollCall() {
   const { lit, choose, plus } = useContext(SpotlightContext);
   const shown = cast[lit ?? "pip"];
-  const comesWith = shown.tier === "free" ? "Free" : isReady(shown.id) ? "Plus" : "Coming soon";
+  const comesWith = shown.tier === "free" ? "Free" : "Plus";
   const step = (by: number) => {
     const next = castIds[(castIds.indexOf(shown.id) + by + castIds.length) % castIds.length];
     if (next) choose(next);
@@ -233,7 +225,7 @@ function StoryBar({ lead: leadId, plus }: { lead: CastId; plus: boolean }) {
           <span className="hidden sm:inline">with {lead.name}</span>
         </p>
         <Link href={free ? "/talk" : `/talk/${lead.id}`} data-world={lead.id} className={buttonClass()}>
-          {free || (plus && isReady(lead.id)) ? (playsSoundGame(lead.id) ? "Play" : "Talk") : "Meet"}
+          {free || plus ? (playsSoundGame(lead.id) ? "Play" : "Talk") : "Meet"}
         </Link>
       </div>
     </div>

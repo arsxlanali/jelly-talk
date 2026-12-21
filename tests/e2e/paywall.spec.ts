@@ -81,7 +81,9 @@ test("the pricing page sets Free and Plus side by side, with the limits the call
   ]);
   const friends = page.getByRole("region", { name: "Who comes with Plus" });
   await expect(friends.getByRole("listitem")).toHaveCount(3);
-  await expect(friends.getByText("Can’t take calls yet")).toHaveCount(0);
+  await expect(
+    friends.getByRole("listitem").filter({ hasText: "Miso" }).getByText("Just arrived"),
+  ).toBeVisible();
   await expect(friends.getByRole("link")).toHaveCount(0);
 
   const answer = page.getByText(/Cancel during the free days and you pay nothing\./);

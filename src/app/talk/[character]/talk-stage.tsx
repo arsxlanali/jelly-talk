@@ -14,7 +14,6 @@ import {
   cast,
   castIds,
   characterIdSchema,
-  takesCalls,
   playsSoundGame,
   lockedIds,
   type CastId,
@@ -539,32 +538,11 @@ function UnlockOffer({ id }: { id: CastId }) {
   );
 }
 
-/** A friend who can't take calls yet, on any plan: honest about it, and back to someone who can. */
-function ComingSoon({ id }: { id: CastId }) {
-  return (
-    <Offer
-      card={
-        <p>
-          {cast[id].name} is still learning their lines.{" "}
-          <span className="text-world-muted">They’ll be ready for calls very soon.</span>
-        </p>
-      }
-      action={
-        <Link href="/talk/pip" className={buttonClass({ size: "lg" })}>
-          Talk to Pip
-        </Link>
-      }
-    />
-  );
-}
-
 type FriendProps = Omit<BodyProps, "caller"> & { picked: CastId; ear: EarRound };
 
-/** Under the picked friend: a note that they're coming, the way to Plus, or their call. */
+/** Under the picked friend: the way to Plus, their call, or Bloop's game. */
 function FriendBody({ picked, plus, call, minutes, finish, onSetUp, ear }: FriendProps) {
   if (playsSoundGame(picked)) return plus ? <EarRoundPicker round={ear} /> : <UnlockOffer id={picked} />;
-  // Asked before the plan: a friend who can't take calls is never offered for sale.
-  if (!takesCalls(picked)) return <ComingSoon id={picked} />;
   if (cast[picked].tier === "plus" && !plus) return <UnlockOffer id={picked} />;
   return (
     <CallBody call={call} caller={picked} minutes={minutes} finish={finish} plus={plus} onSetUp={onSetUp} />

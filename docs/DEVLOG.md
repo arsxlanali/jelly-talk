@@ -974,3 +974,6 @@ nextjs` and redeploying fixed it.
 - **Yellow jelly on a teal wall goes olive.** See-through brass takes the wall's colour. A stronger glow fixed the brass and
   bleached the wall, so the pieces carry a small one.
 - **A drop kept floating over the booking facts.** In a room the drops now rise only about half their way.
+- **"Coming soon" is gone.** With Miso playable, no friend is on the way, so the states for one (paywall, landing, talk
+  screen, member home) could never show. They were removed rather than kept for a future friend. Miso's line on `/plus`
+  says "Just arrived".

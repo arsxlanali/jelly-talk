@@ -47,4 +47,4 @@ The project is set up for Claude Code: [CLAUDE.md](CLAUDE.md) (working manual), 
 
 ## What's next (beyond v1)
 
-Résumé upload for Sterling (the job ad is in; the résumé needs file parsing and PII care), phoneme-level pronunciation scores, playable Bloop (pronunciation, [plan](docs/slices/bloop-sounds.md)) and Miso (travel, [plan](docs/slices/miso-travel.md)), a mobile app, more languages, live payments.
+Résumé upload for Sterling (the job ad is in; the résumé needs file parsing and PII care), phoneme-level pronunciation scores, more travel scenes and a second surprise in each for Miso ([plan](docs/slices/miso-bloop-build.md)), a mobile app, more languages, live payments.

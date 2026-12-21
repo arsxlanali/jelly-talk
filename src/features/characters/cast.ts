@@ -256,15 +256,9 @@ export const lockedCast = (["sterling", "bloop", "miso"] as const).map((id) => c
 export const lockedIds: readonly CastId[] = lockedCast.map((character) => character.id);
 
 /** Bloop plays a sound game instead of taking calls (docs/slices/bloop-sounds.md): the Ear round, for Plus. */
-export const playsSoundGame = (id: CastId): boolean => id === "bloop";
-/** Whether a call with them can be started today; the others are shown and say they are on the way. */
-export const takesCalls = (id: CastId): id is CharacterId => characterIdSchema.safeParse(id).success;
-/** Usable today: a call can be started, or (Bloop) his game can be played. The others say they are on the way. */
-export const isReady = (id: CastId): boolean => takesCalls(id) || playsSoundGame(id);
-/** The way to a ready friend, on a button: Bloop is played with, the others are talked to. */
+export const playsSoundGame = (id: CastId): id is Exclude<CastId, CharacterId> => id === "bloop";
+/** Everyone else talks: a call with them can be started. */
+export const takesCalls = (id: CastId): id is CharacterId => !playsSoundGame(id);
+/** The way to a friend, on a button: Bloop is played with, the others are talked to. */
 export const goLabel = (id: CastId): string =>
   playsSoundGame(id) ? `Play with ${cast[id].name}` : `Talk to ${cast[id].name}`;
-/** The Plus friends who are ready today: what Plus can honestly be sold with. */
-export const readyPlusCast = lockedCast.filter(({ id }) => isReady(id));
-/** On the way: part of the cast, not ready yet. */
-export const comingCast = castIds.filter((id) => !isReady(id)).map((id) => cast[id]);

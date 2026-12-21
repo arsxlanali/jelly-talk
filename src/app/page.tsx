@@ -8,7 +8,7 @@ import {
   TRIAL_DAYS,
   yearlyPerMonth,
 } from "@/features/billing/plans";
-import { cast, castIds, comingCast, isReady, readyPlusCast, type CastId } from "@/features/characters/cast";
+import { cast, castIds, lockedCast, type CastId } from "@/features/characters/cast";
 import { buttonClass } from "@/components/ui/button";
 import { LockIcon } from "@/components/ui/icons";
 import { SampleChat } from "@/components/ui/sample-chat";
@@ -111,31 +111,26 @@ const eyebrow = "font-display text-lg font-semibold";
 const pill =
   "inline-flex w-fit items-center gap-1 rounded-full bg-world-ink px-3 py-1 text-sm font-semibold text-world-card";
 
-/** A Plus character's chapter: who they are, what they practise, and the way to them, or that they're not ready yet. */
+/** A Plus character's chapter: who they are, what they practise, and the way to them. */
 function PlusScene({ id, side }: { id: Exclude<CastId, "pip">; side: "left" | "right" }) {
   const character = cast[id];
-  const ready = isReady(id);
   return (
     <Scene id={id} world={id} side={side}>
-      {ready ? (
-        <ForPlan
-          free={
-            <p className={pill}>
-              <LockIcon className="size-4" />
-              With Plus
-            </p>
-          }
-          plus={<p className={pill}>In your Plus</p>}
-        />
-      ) : (
-        <p className={pill}>Coming soon to Plus</p>
-      )}
+      <ForPlan
+        free={
+          <p className={pill}>
+            <LockIcon className="size-4" />
+            With Plus
+          </p>
+        }
+        plus={<p className={pill}>In your Plus</p>}
+      />
       <Title id={`${id}-title`}>
         {character.name}: {character.mode.toLowerCase()}
       </Title>
       <Card>
         <p>{character.pitch}</p>
-        {ready && <FriendButton id={id} />}
+        <FriendButton id={id} />
       </Card>
     </Scene>
   );
@@ -146,7 +141,7 @@ function MemberButtons() {
   return (
     <div className="flex flex-wrap gap-3">
       <TalkButton>Talk to Pip</TalkButton>
-      {readyPlusCast.map(({ id }) => (
+      {lockedCast.map(({ id }) => (
         <FriendButton key={id} id={id} />
       ))}
     </div>
@@ -241,7 +236,7 @@ function PricesCard() {
     <Card>
       <p>
         {freeMinutes} minutes a day with Pip, no sign-up. Plus adds{" "}
-        {readyPlusCast.map(({ name }) => name).join(", ")}, longer calls and the full report after every one.
+        {lockedCast.map(({ name }) => name).join(", ")}, longer calls and the full report after every one.
       </p>
       <dl className="grid grid-cols-2 gap-3">
         <div className="rounded-sm bg-world-tint p-4">
@@ -281,12 +276,10 @@ function StartScene() {
         plus={
           <Card>
             <p>
-              {[cast.pip, ...readyPlusCast]
+              {[cast.pip, ...lockedCast]
                 .map(({ name, mode }) => `${name} for ${mode.toLowerCase()}`)
                 .join(", ")}
               .
-              {comingCast.length > 0 &&
-                ` ${comingCast.map(({ name }) => name).join(" and ")} ${comingCast.length === 1 ? "joins" : "join"} your Plus as soon as they’re ready.`}
             </p>
             <MemberButtons />
           </Card>

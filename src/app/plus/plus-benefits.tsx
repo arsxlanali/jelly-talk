@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { SampleChat } from "@/components/ui/sample-chat";
-import { showcaseOrder, type PlusFriend, type Showcased } from "@/features/billing/offer";
+import { showcaseOrder, type PlusFriend } from "@/features/billing/offer";
 import { cast, castIds, takesCalls } from "@/features/characters/cast";
 import { INTERVIEW_STEPS } from "@/features/characters/interview";
 import { earVoices } from "@/features/characters/sound-pairs";
@@ -131,7 +131,7 @@ function MisoBenefits() {
   );
 }
 
-const benefitsOf: Record<Showcased, () => ReactNode> = {
+const benefitsOf: Record<PlusFriend, () => ReactNode> = {
   sterling: SterlingBenefits,
   bloop: BloopBenefits,
   miso: MisoBenefits,
