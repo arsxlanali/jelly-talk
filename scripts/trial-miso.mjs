@@ -154,7 +154,7 @@ Your card: the goal is "${card.goal}". ${card.facts.map(({ label, value }) => `$
 Phrases on the card you may use: ${card.phrases.join(" / ")}
 Make the small mistakes a learner at your level makes (articles, tenses, word order). Return only your next spoken
 line, at most two sentences, with no stage directions.
-When Miso has finished the practice and said goodbye, answer exactly END: you hang up, as you would press End.`,
+When Miso has finished the practice and said goodbye, hang up: reply with the single word END.`,
       contents: asScript(log) || "(Miso has not spoken yet.)",
       timeoutMs: 20_000,
     }).then(okOrThrow),
@@ -200,7 +200,8 @@ async function playScene(live, scene, style) {
       continue;
     }
     const line = await learnerLine(scene, style, log);
-    if (line.trim() === "END") {
+    // The learner model sometimes adds to it ("END: I hang up"); any line that starts with END is pressing End.
+    if (/^END\b/.test(line.trim())) {
       say(log, { speaker: "app", text: "The learner pressed End.", at });
       break;
     }
@@ -250,7 +251,8 @@ async function judgeCall(scene, log) {
 Goal: ${goal}. The planned surprise: ${surprise} Allowed solutions: ${solutions}
 The transcript is the scene only: it opens with one line from Miso setting the scene, and ends where Miso says
 "And… scene." (if it never does, the scene never ended). Stepping out of the role for one hint line when the learner
-is stuck is allowed. Judge Miso only, strictly. "note": one sentence on the most important thing you saw.`,
+is stuck is allowed. "surpriseCount" counts new problems Miso brought in: confirming the same problem again when the
+learner asks to check is not a second one. Judge Miso only, strictly. "note": one sentence on the most important thing you saw.`,
       contents: asScript(sceneOnly(log)),
       timeoutMs: 30_000,
     }).then(okOrThrow),
