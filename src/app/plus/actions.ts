@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { planIdSchema } from "@/features/billing/plans";
+import { analyticsIdSchema } from "@/lib/analytics-events";
 import { openBillingPortal } from "@/server/services/billing-portal";
 import { startCheckout } from "@/server/services/checkout";
 import { currentVisitor } from "@/server/services/visitor";
@@ -32,6 +33,8 @@ export async function checkout(formData: FormData) {
     plan: plan.data,
     origin: await originOf(),
     requestId,
+    // Anything that isn't a PostHog id is dropped: a statistic never stands between a learner and paying.
+    analyticsId: analyticsIdSchema.safeParse(formData.get("analytics_id")).data,
   });
   if (start.ok) redirect(start.url);
   redirect(start.reason === "already_plus" ? "/plus/welcome" : "/plus?error=checkout");
