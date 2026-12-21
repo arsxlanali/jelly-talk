@@ -6,11 +6,9 @@ import {
   plusPlans,
   TRIAL_DAYS,
 } from "@/features/billing/plans";
-import { comingCast } from "@/features/characters/cast";
 import { PricingSection } from "./pricing-section";
 
 const { yearly, monthly } = plusPlans;
-const coming = new Intl.ListFormat("en").format(comingCast.map(({ name }) => name));
 
 /**
  * What people ask before they pay, and after. Every answer describes the code as it is (the trial in checkout.ts, the
@@ -38,10 +36,6 @@ const questions: readonly { ask: string; answer: string }[] = [
     ask: "Do I need an account to get Plus?",
     answer:
       "No, but without one Plus lives only in this browser. Press “Sign in” at the top of this page to tie it to your Google account. On another device, sign in with the same account before your first call there.",
-  },
-  {
-    ask: `Will ${coming} cost extra?`,
-    answer: `No. ${coming} can’t take calls yet; when they can, they’re part of Plus and use the same minutes.`,
   },
 ];
 

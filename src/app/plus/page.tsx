@@ -9,8 +9,9 @@ import {
   plusPlans,
   TRIAL_DAYS,
 } from "@/features/billing/plans";
-import { cast, castIdSchema, type CastId } from "@/features/characters/cast";
-import type { BrowserEvents } from "@/lib/analytics-events";
+import type { Door, PlusFriend } from "@/features/billing/offer";
+import { cast, castIdSchema } from "@/features/characters/cast";
+import { PlusBenefits } from "./plus-benefits";
 import { PlusStage } from "./plus-stage";
 
 export const metadata: Metadata = {
@@ -26,9 +27,8 @@ function noticeOf(query: Awaited<PageProps<"/plus">["searchParams"]>): Notice {
   return query.billing ? "billing" : undefined;
 }
 
-type Source = BrowserEvents["paywall_viewed"]["source"];
 /** The door each link names in `?from=`; without one it is the account menu's link, or the address itself. */
-const doors = new Map<unknown, Source>([
+const doors = new Map<unknown, Door>([
   ["result", "result"],
   ["locked", "locked_character"],
   ["cap", "daily_cap"],
@@ -39,11 +39,11 @@ async function Plus({ searchParams }: Pick<PageProps<"/plus">, "searchParams">) 
   const notice = noticeOf(query);
   // The friend whose "Unlock" button brought them here; Pip is free, so anything else means Sterling.
   const asked = castIdSchema.safeParse(query.friend);
-  const friend: CastId = asked.success && asked.data !== "pip" ? asked.data : "sterling";
+  const friend: PlusFriend = asked.success && asked.data !== "pip" ? asked.data : "sterling";
   // Back from Stripe, or after an error, it is still the same visit to the paywall: not counted again.
-  const source = notice ? undefined : (doors.get(query.from) ?? "direct");
+  const door = notice ? undefined : (doors.get(query.from) ?? "direct");
   return (
-    <PlusStage notice={notice} friend={friend} source={source}>
+    <PlusStage notice={notice} friend={friend} door={door} benefits={<PlusBenefits />}>
       <PlanComparison />
       <PlusQuestions />
     </PlusStage>
@@ -51,13 +51,13 @@ async function Plus({ searchParams }: Pick<PageProps<"/plus">, "searchParams">) 
 }
 
 /**
- * The paywall and the pricing page in one: what Plus brings, the two plans and the way to Stripe Checkout on the first
- * screen, then Free next to Plus and the questions people ask. Both of those are server markup and sell nothing, so
- * they are the same for someone who already has Plus.
+ * The paywall and the pricing page in one: a promise, the two plans and the way to Stripe Checkout on the first screen,
+ * then what changes for the learner (visitors only), who comes with Plus, Free next to Plus and the questions people
+ * ask.
  */
 export default function PlusPage({ searchParams }: PageProps<"/plus">) {
   return (
-    <Suspense fallback={<PlusStage notice={undefined} friend="sterling" source={undefined} />}>
+    <Suspense fallback={<PlusStage notice={undefined} friend="sterling" door={undefined} />}>
       <Plus searchParams={searchParams} />
     </Suspense>
   );
