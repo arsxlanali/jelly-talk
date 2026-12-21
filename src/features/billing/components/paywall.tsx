@@ -1,10 +1,17 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { buttonClass } from "@/components/ui/button";
 import type { CastId } from "@/features/characters/cast";
-import { formatUsd, plusPlans, TRIAL_DAYS, yearlyPerMonth, type PlanId } from "@/features/billing/plans";
+import {
+  formatUsd,
+  plusPlans,
+  TRIAL_DAYS,
+  trialEndsOn,
+  yearlyPerMonth,
+  type PlanId,
+} from "@/features/billing/plans";
 
 const choices: readonly { id: PlanId; title: string; price: string; detail: string }[] = [
   {
@@ -16,10 +23,29 @@ const choices: readonly { id: PlanId; title: string; price: string; detail: stri
   { id: "monthly", title: "Monthly", price: formatUsd(plusPlans.monthly.priceUsd), detail: "a month" },
 ];
 
-/** What the trial turns into, said plainly under the button for the plan picked. */
-function afterTrial(plan: PlanId): string {
+const noSubscription = () => () => undefined;
+/**
+ * The trial's last day, from the browser's clock: /plus is prerendered, so a date worked out on the server would be
+ * the build's. The server (and the first paint) says "for 7 days" instead.
+ */
+function useTrialEnd(): string | null {
+  return useSyncExternalStore(
+    noSubscription,
+    () => trialEndsOn(new Date()),
+    () => null,
+  );
+}
+
+/**
+ * What the trial turns into, said plainly under the button for the plan picked. Only what is true: the date of the
+ * first charge and how to avoid it. Stripe sends no trial reminder in test mode, and for a 7-day trial only at signup,
+ * so we promise none.
+ */
+function afterTrial(plan: PlanId, endsOn: string | null): string {
   const { priceUsd, interval } = plusPlans[plan];
-  return `Nothing to pay today. Then ${formatUsd(priceUsd)} a ${interval}. Cancel anytime; you get a reminder before the trial ends.`;
+  const free = endsOn ? `Free until ${endsOn}` : `Free for ${TRIAL_DAYS} days`;
+  const cancel = endsOn ? "Cancel before then" : `Cancel before day ${TRIAL_DAYS}`;
+  return `Nothing to pay today. ${free}, then ${formatUsd(priceUsd)} a ${interval}. ${cancel} and you pay nothing; cancel any time from this page.`;
 }
 
 function Submit({ world }: { world: CastId }) {
@@ -42,6 +68,7 @@ type FormProps = { action: (formData: FormData) => Promise<void>; world: CastId 
 
 export function PlanForm({ action, world }: FormProps) {
   const [plan, setPlan] = useState<PlanId>("yearly");
+  const endsOn = useTrialEnd();
   return (
     <form action={action} className="flex flex-col gap-4">
       <fieldset className="grid grid-cols-2 gap-3">
@@ -66,7 +93,7 @@ export function PlanForm({ action, world }: FormProps) {
         ))}
       </fieldset>
       <Submit world={world} />
-      <p className="text-sm text-pretty text-world-muted">{afterTrial(plan)}</p>
+      <p className="text-sm text-pretty text-world-muted">{afterTrial(plan, endsOn)}</p>
     </form>
   );
 }

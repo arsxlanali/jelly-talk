@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useFormStatus } from "react-dom";
 import { buttonClass } from "@/components/ui/button";
 import { HomePill } from "@/components/ui/home-pill";
 import { PaywallNotice, PlanForm } from "@/features/billing/components/paywall";
 import { usePlan } from "@/features/billing/hooks/use-plan";
-import { PLUS_CALL_SECONDS, PLUS_SECONDS_PER_DAY } from "@/features/billing/plans";
+import { PLUS_CALL_SECONDS, PLUS_SECONDS_PER_DAY, PLUS_SECONDS_PER_MONTH } from "@/features/billing/plans";
 import { cast, type CastId } from "@/features/characters/cast";
 import { JellyStage } from "@/features/jelly/components/jelly-stage";
 import type { Beat } from "@/features/jelly/stage/director";
-import { checkout } from "./actions";
+import { checkout, manageBilling } from "./actions";
 
 /** The friend the visitor came for, on their own wall: beside the offer on wide screens, above it on a phone. */
 const plusBeat = (friend: CastId): Beat => ({
@@ -25,6 +26,7 @@ const plusBeat = (friend: CastId): Beat => ({
 const notices = {
   cancelled: "Checkout closed. Nothing was charged.",
   error: "Checkout didn’t open. Try again in a moment.",
+  billing: "Couldn’t open billing. Try again in a moment.",
 } as const;
 
 const { sterling } = cast;
@@ -39,7 +41,8 @@ function WhatYouGet({ friend }: { friend: CastId }) {
         {friend === "sterling" ? `${coming} are joining soon.` : `${coming} join as soon as they’re ready.`}
       </li>
       <li>
-        Calls up to {PLUS_CALL_SECONDS / 60} minutes, and {PLUS_SECONDS_PER_DAY / 60} minutes a day.
+        {PLUS_SECONDS_PER_MONTH / 60} minutes of calls a month, up to {PLUS_SECONDS_PER_DAY / 60} a day, each
+        call up to {PLUS_CALL_SECONDS / 60} minutes.
       </li>
       <li>The full report after every call: fluency, grammar, vocabulary and what to practise next.</li>
     </ul>
@@ -53,7 +56,20 @@ function AlreadyPlus() {
       <Link href="/talk/sterling" data-world="sterling" className={buttonClass({ size: "lg" })}>
         Talk to {sterling.name}
       </Link>
+      <form action={manageBilling}>
+        <ManageButton />
+      </form>
     </div>
+  );
+}
+
+/** Opens Stripe's portal: cancel, change card, see invoices. Quiet, so it never competes with the call. */
+function ManageButton() {
+  const { pending } = useFormStatus();
+  return (
+    <button type="submit" disabled={pending} className={buttonClass({ kind: "quiet", size: "md" })}>
+      {pending ? "Opening billing…" : "Manage or cancel Plus"}
+    </button>
   );
 }
 

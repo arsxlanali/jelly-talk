@@ -237,7 +237,7 @@ function StartScene() {
           </div>
         </dl>
         <p className="text-sm font-semibold text-world-muted">
-          {TRIAL_DAYS} days free, cancel anytime, a reminder before the trial ends.
+          {TRIAL_DAYS} days free. Cancel before day {TRIAL_DAYS} and you pay nothing.
         </p>
         <TalkButton>Talk to Pip</TalkButton>
       </Card>
