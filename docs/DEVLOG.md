@@ -781,3 +781,17 @@ nextjs` and redeploying fixed it.
   got "You got the room." with the surprise marked "Miso helped". A code rule (helped means partly) would also
   downgrade a learner who demanded the fix and let Miso name it. The engineer kept the model's call: the room was got,
   and "Miso helped" on the result carries the nuance. No instruction rewrite spent.
+- **Calls half, first full run: 4 of 8 that ran passed** (needs 8 of 10). Reading every transcript, not the table,
+  split the 6 misses three ways:
+  - _The harness._ The learner model was told to "answer exactly END: you hang up" and sometimes said all of it; the
+    script only took a bare `END`, so "END: you hang up" went to Miso as speech (hotel-stuck then hung for 30 s).
+    It now asks for the single word and takes any line starting with END. The judge also counted the receptionist
+    confirming the booking date again ("check again, please?") as a second surprise; it is now told that is not.
+  - _Miso, and the one that matters most:_ in the hotel, Miso handed over the key and said "Enjoy your stay!" in
+    role, without "And… scene.". The learner heard goodbye and hung up, so the replay, the part that teaches, never
+    came. A real learner would do the same. Rule 5 now says to close in the same turn the goal is reached, and never
+    to say an in-role goodbye without it.
+  - _Miso, the café:_ "the first dish without meat sells out" matched the tuna salad (fish) and then the risotto as
+    well, so two dishes sold out and Miso contradicted itself. The surprise now names the two dishes and says only the
+    first one ordered goes. And when the "just decide for me" learner asked, Miso chose; it now offers two and asks.
+  - _Google:_ hotel-fixit closed with 1006; rerun.
