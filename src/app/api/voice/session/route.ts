@@ -18,6 +18,7 @@ const json = (body: unknown, status: number) => Response.json(body, { status, he
 type Refused = Extract<CallStart, { ok: false }>["reason"];
 /** Limits the visitor hit are 429; the site being out of budget or a dependency being down is 503. */
 const statusOf: Record<Refused, number> = {
+  month_cap_reached: 429,
   cap_reached: 429,
   ip_limited: 429,
   not_entitled: 403,

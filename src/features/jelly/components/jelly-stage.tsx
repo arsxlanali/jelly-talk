@@ -36,6 +36,11 @@ type Props = {
   pokeButton?: boolean;
   /** A touch landed on one of the characters. */
   onReaction?: (reaction: TouchReaction, who: CastId) => void;
+  /**
+   * The stage is the page's first screen and scrolls away with it, instead of staying pinned behind the text. For
+   * pages whose text is laid out under the character (paywall, result), so scrolling never slides text under it.
+   */
+  scrollsWithPage?: boolean;
 };
 
 const CAST_IDS: readonly CastId[] = ["pip", "sterling", "bloop", "miso"];
@@ -58,9 +63,13 @@ function wallColours(): Record<CastId, string> {
   return walls;
 }
 
-/** World units at the bodies' plane to screen pixels, and back (the stage camera looks straight at that plane). */
+/**
+ * World units at the bodies' plane to pixels, and back (the stage camera looks straight at that plane). `toScreen`
+ * gives pixels from the canvas's own corner, where the overlays share its origin; `toWorld` takes viewport pixels
+ * (pointer events, element rects) and allows for where the canvas is, which moves once a stage scrolls with the page.
+ */
 function screenMapping(canvas: HTMLCanvasElement) {
-  const { width, height } = canvas.getBoundingClientRect();
+  const { width, height, left, top } = canvas.getBoundingClientRect();
   const half = STAGE_LENS.halfHeight;
   const aspect = width / Math.max(height, 1);
   return {
@@ -69,8 +78,8 @@ function screenMapping(canvas: HTMLCanvasElement) {
       y: (1 - y / half) * 0.5 * height,
     }),
     toWorld: (clientX: number, clientY: number) => ({
-      x: ((clientX / width) * 2 - 1) * half * aspect,
-      y: -((clientY / height) * 2 - 1) * half,
+      x: (((clientX - left) / width) * 2 - 1) * half * aspect,
+      y: -(((clientY - top) / height) * 2 - 1) * half,
     }),
     pixelsPerUnit: height / (2 * half),
   };
@@ -240,15 +249,21 @@ const register = (map: RefObject<Map<CastId, HTMLElement>>, id: CastId) => (elem
   else map.current.delete(id);
 };
 
-type OverlayProps = Overlays & { still: boolean; locked: readonly CastId[]; children: ReactNode };
+type OverlayProps = Overlays & {
+  still: boolean;
+  locked: readonly CastId[];
+  /** Where the layer sits: pinned to the screen, or one clipped screen at the top of the page. */
+  layer: string;
+  children: ReactNode;
+};
 
 /**
  * What rides along with the bodies, moved every frame by `placeOverlays`: the star's box (its bubble, ring and poke
  * button: `children`), and without a GPU the still posters standing in for the bodies.
  */
-function StageOverlays({ star, posters, badges, still, locked, children }: OverlayProps) {
+function StageOverlays({ star, posters, badges, still, locked, layer, children }: OverlayProps) {
   return (
-    <div className="pointer-events-none fixed top-0 left-0 z-20">
+    <div className={`pointer-events-none ${layer} top-0 left-0 z-20`}>
       {still &&
         CAST_IDS.map((id) => (
           <div key={id} ref={register(posters, id)} className="absolute top-0 left-0 opacity-0">
@@ -448,7 +463,19 @@ function useHoverHint(refs: StageRefs, spotlight: CastId | undefined, onSelect: 
  * a character select. Every character can be poked, dragged and pinched. Vertical drags on the wall still scroll.
  */
 export function JellyStage(props: Props) {
-  const { beat, spotlight, voice, aroundStar, pokeButton = false, locked = noneLocked } = props;
+  const {
+    beat,
+    spotlight,
+    voice,
+    aroundStar,
+    pokeButton = false,
+    locked = noneLocked,
+    scrollsWithPage,
+  } = props;
+  // Pinned to the screen, or the page's first screen: one small-viewport height (the URL bar can't resize it), and
+  // clipped, because unlike a fixed layer an absolute one widens the page with every body moved past its edge.
+  const canvasLayer = scrollsWithPage ? "absolute h-svh w-full" : "fixed size-full";
+  const overlayLayer = scrollsWithPage ? "absolute h-svh w-full overflow-clip" : "fixed";
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const directorRef = useRef<StageDirector>(undefined);
   const overlays = {
@@ -479,13 +506,14 @@ export function JellyStage(props: Props) {
         // starting until mounted (the page is hydrated), then live (WebGL) or still (posters).
         data-stage={state}
         // pan-y: a vertical drag on the wall still scrolls; taps, sideways drags and pinches reach the jelly.
-        className={`fixed top-0 left-0 size-full touch-pan-y transition-opacity duration-slow ease-standard ${state === "live" ? "" : "opacity-0"}`}
+        className={`${canvasLayer} top-0 left-0 touch-pan-y transition-opacity duration-slow ease-standard ${state === "live" ? "" : "opacity-0"}`}
         {...touch}
       />
       <StageOverlays
         {...overlays}
         still={state === "still"}
         locked={spotlight === undefined ? noneLocked : locked}
+        layer={overlayLayer}
       >
         {aroundStar}
         {pokeButton && (

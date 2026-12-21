@@ -96,15 +96,21 @@ describe("startVoiceCall", () => {
       usdPerSecond: WORST_USD_PER_MINUTE / 60,
       ceilingUsd: 5,
     });
+    expect(d.reserve.mock.calls[0]?.[2].monthCapSeconds).toBeUndefined();
   });
 
-  it("asks for a longer call and half an hour a day on Plus", async () => {
+  it("asks for a longer call from the monthly pool on Plus, with a daily ceiling", async () => {
     const d = deps({ ok: true, seconds: 600, usd: 1 });
     await startVoiceCall({ ...caller, plan: "plus" }, d, now);
     expect(d.reserve).toHaveBeenCalledWith(
       "user-1",
       expect.any(String),
-      expect.objectContaining({ wantSeconds: 600, userCapSeconds: 1800, ipCapCalls: 40 }),
+      expect.objectContaining({
+        wantSeconds: 600,
+        userCapSeconds: 900,
+        monthCapSeconds: 7200,
+        ipCapCalls: 40,
+      }),
     );
   });
 
@@ -119,7 +125,7 @@ describe("startVoiceCall", () => {
     expect(start.ok && start.grant.token).toBe("auth_tokens/abc");
   });
 
-  it.each(["cap_reached", "ip_limited", "spend_ceiling"] as const)(
+  it.each(["month_cap_reached", "cap_reached", "ip_limited", "spend_ceiling"] as const)(
     "never mints when refused for %s, and says why",
     async (reason) => {
       const d = deps({ ok: false, reason });

@@ -19,6 +19,8 @@ export type Character = {
   id: CastId;
   name: string;
   mode: string;
+  /** The mode in one word, where space is short (the practice page's filter). */
+  niche: string;
   tier: "free" | "plus";
   /** What practising with them is like, in one line. */
   pitch: string;
@@ -193,6 +195,7 @@ export const cast: Record<CastId, Character> = {
     id: "pip",
     name: "Pip",
     mode: "Everyday conversation",
+    niche: "Everyday",
     tier: "free",
     pitch: "Wants to hear about your day, and laughs at your jokes.",
     word: "Chit-chat",
@@ -204,6 +207,7 @@ export const cast: Record<CastId, Character> = {
     id: "sterling",
     name: "Sterling",
     mode: "Job interviews",
+    niche: "Interviews",
     tier: "plus",
     pitch: "Asks the follow-up question you were hoping to skip, then helps you answer it.",
     word: "Interview",
@@ -218,6 +222,7 @@ export const cast: Record<CastId, Character> = {
     id: "bloop",
     name: "Bloop",
     mode: "Pronunciation",
+    niche: "Pronunciation",
     tier: "plus",
     pitch: "Hears the “th” you swallowed and gets you to say it again, nicely.",
     word: "Th-th-think",
@@ -229,6 +234,7 @@ export const cast: Record<CastId, Character> = {
     id: "miso",
     name: "Miso",
     mode: "Travel",
+    niche: "Travel",
     tier: "plus",
     pitch: "Orders the coffee, misses the train and asks for directions with you.",
     word: "Tickets",

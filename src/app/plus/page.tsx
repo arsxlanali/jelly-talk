@@ -2,11 +2,17 @@ import { Suspense } from "react";
 import { castIdSchema, type CastId } from "@/features/characters/cast";
 import { PlusStage } from "./plus-stage";
 
-type Notice = "cancelled" | "error" | undefined;
+type Notice = "cancelled" | "error" | "billing" | undefined;
+
+function noticeOf(query: Awaited<PageProps<"/plus">["searchParams"]>): Notice {
+  if (query.cancelled) return "cancelled";
+  if (query.error) return "error";
+  return query.billing ? "billing" : undefined;
+}
 
 async function Plus({ searchParams }: Pick<PageProps<"/plus">, "searchParams">) {
   const query = await searchParams;
-  const notice: Notice = query.cancelled ? "cancelled" : query.error ? "error" : undefined;
+  const notice = noticeOf(query);
   // The friend whose "Unlock" button brought them here; Pip is free, so anything else means Sterling.
   const asked = castIdSchema.safeParse(query.friend);
   const friend: CastId = asked.success && asked.data !== "pip" ? asked.data : "sterling";

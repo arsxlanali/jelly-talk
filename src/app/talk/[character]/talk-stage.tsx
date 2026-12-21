@@ -28,6 +28,7 @@ import { CallDock } from "@/features/voice/components/call-dock";
 import {
   CallEnded,
   DailyCapOffer,
+  isCapFailure,
   MicPrimer,
   TranscriptPanel,
 } from "@/features/voice/components/call-panels";
@@ -512,8 +513,7 @@ function CallBody({ call, caller, finish, plus, onSetUp }: BodyProps) {
   // Asked for every caller; the server answers null for anyone but Pip, so the screen holds no memory rules itself.
   const remembered = useCallMemory(caller);
   const start = () => void call.start();
-  if (call.failure === "cap_reached" || call.failure === "ip_limited")
-    return <DailyCapOffer name={name} failure={call.failure} plus={plus} />;
+  if (isCapFailure(call.failure)) return <DailyCapOffer name={name} failure={call.failure} plus={plus} />;
   if (call.status === "ended" || (call.status === "failed" && !isStartFailure(call.failure)))
     return (
       <CallEnded
