@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 /**
  * One-off: speaks every touch reaction line in src/features/characters/reactions.ts through the same Gemini Live
- * model, voice and character prompt as a call, so a poke outside a call sounds like the character you talk to.
+ * model, voice and character prompt as a call, so a poke outside a call sounds like the character you talk to; and
+ * Bloop's Ear round lines (src/features/characters/ear-lines.ts) in his own voice. Bloop takes no calls, so his voice
+ * and persona live here, the only place that speaks for him.
  * (A text-to-speech model with the same voice name did not: the two models have separate voice libraries.
- * DEVLOG 2026-12-20.) Writes small AAC files into public/audio/<character>/ (committed; the app never generates
+ * DEVLOG 2026-12-20.) Writes small AAC files into public/audio/<character>/ and public/audio/bloop/ear/ (committed; the app never generates
  * speech at runtime). Skips clips that already exist; pass --force to redo them.
  *
  *   GEMINI_API_KEY=… node --conditions=react-server scripts/generate-reaction-clips.mjs --force
+ *   GEMINI_API_KEY=… node --conditions=react-server scripts/generate-reaction-clips.mjs --only=bloop
  *
  * (`react-server` lets the server-only prompt module load outside Next.) Live has no "read this exactly" mode, so
  * each clip's own transcript is compared with the line and the clip is retried when they differ.
@@ -29,6 +32,7 @@ registerHooks({
       : next(specifier, context),
 });
 const { reactionLines } = await import(join(root, "src/features/characters/reactions.ts"));
+const { earLines } = await import(join(root, "src/features/characters/ear-lines.ts"));
 const { characterPrompts, characterVoices } = await import(
   join(root, "src/server/services/character-prompts.ts")
 );
@@ -49,14 +53,41 @@ const url =
   `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.${LIVE_API_VERSION}` +
   `.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(key)}`;
 
+/** Playful and quick, and not Pip's (Puck), Sterling's (Charon) or a voice that reads the Ear round's words. */
+const BLOOP_VOICE = "Fenrir";
+const bloopPersona = `You are Bloop, a wide, lime-green jelly bean who trains English learners' ears in a listening game:
+two words that sound alike, like ship and sheep, or light and right. You are playful, quick and a little cheeky, never
+mean: you tease the words, never the learner. Speak clear, natural English at an easy pace, with real energy, like a
+friendly game-show sidekick.`;
+
+const sayExactly = "Say that line word for word, in character, then stop. Add nothing, change nothing.";
+
 /** The call's prompt, plus what this session is for: one line, word for word, then nothing. */
-const clipPrompt = (character) => `${characterPrompts[character]}
+const reactionPrompt = (character) => `${characterPrompts[character]}
 
 Right now you are not on a call. Someone just touched you on the screen, and each message is the exact line you
-blurt out in reaction. Say that line word for word, in character, then stop. Add nothing, change nothing.`;
+blurt out in reaction. ${sayExactly}`;
+
+const bloopPrompt = `${bloopPersona}
+
+Right now the learner is playing your listening game, and each message is the exact line you say to them out loud.
+${sayExactly}`;
+
+/** Every clip to record: its line, where it goes, and who says it. */
+const clips = [
+  ...Object.entries(reactionLines).flatMap(([character, reactions]) =>
+    Object.values(reactions)
+      .flat()
+      .map((line) => ({ ...line, voice: characterVoices[character], prompt: reactionPrompt(character) })),
+  ),
+  ...[earLines.start, Object.values(earLines.tips), earLines.jabs, earLines.ganging, earLines.right]
+    .concat([Object.values(earLines.streak), Object.values(earLines.result)])
+    .flat(2)
+    .map((line) => ({ ...line, voice: BLOOP_VOICE, prompt: bloopPrompt })),
+];
 
 /** One Live session that says one line; resolves to its PCM audio and what the model says it said. */
-function say(character, line) {
+function say({ voice, prompt, text: line }) {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
     const chunks = [];
@@ -73,10 +104,10 @@ function say(character, line) {
             generationConfig: {
               responseModalities: ["AUDIO"],
               speechConfig: {
-                voiceConfig: { prebuiltVoiceConfig: { voiceName: characterVoices[character] } },
+                voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } },
               },
             },
-            systemInstruction: { parts: [{ text: clipPrompt(character) }] },
+            systemInstruction: { parts: [{ text: prompt }] },
             outputAudioTranscription: {},
           },
         }),
@@ -164,31 +195,32 @@ const saysLine = (heard, text) => {
 };
 
 const failed = [];
-for (const [character, reactions] of Object.entries(reactionLines)) {
-  for (const { text, clip } of Object.values(reactions).flat()) {
-    const out = join(root, "public", clip);
-    if (existsSync(out) && !force) continue;
-    let done = false;
-    for (let attempt = 1; attempt <= ATTEMPTS && !done; attempt++) {
-      try {
-        const { pcm, heard } = await say(character, text);
-        if (!saysLine(heard, text)) {
-          const seconds = (pcm.length / 2 / SAMPLE_RATE).toFixed(1);
-          console.log(`  retry ${attempt}: said "${heard.trim()}" (${seconds}s of audio) for "${text}"`);
-          continue;
-        }
-        const file = join(scratch, "clip.wav");
-        writeFileSync(file, wav(pcm));
-        mkdirSync(dirname(out), { recursive: true });
-        execFileSync("afconvert", ["-f", "m4af", "-d", "aac", "-b", "48000", file, out]);
-        console.log(`${clip}  "${text}"`);
-        done = true;
-      } catch (error) {
-        console.log(`  retry ${attempt}: ${error.message}`);
+const only = process.argv.find((arg) => arg.startsWith("--only="))?.slice("--only=".length);
+for (const line of clips) {
+  const { text, clip } = line;
+  if (only && !clip.startsWith(`/audio/${only}/`)) continue;
+  const out = join(root, "public", clip);
+  if (existsSync(out) && !force) continue;
+  let done = false;
+  for (let attempt = 1; attempt <= ATTEMPTS && !done; attempt++) {
+    try {
+      const { pcm, heard } = await say(line);
+      if (!saysLine(heard, text)) {
+        const seconds = (pcm.length / 2 / SAMPLE_RATE).toFixed(1);
+        console.log(`  retry ${attempt}: said "${heard.trim()}" (${seconds}s of audio) for "${text}"`);
+        continue;
       }
+      const file = join(scratch, "clip.wav");
+      writeFileSync(file, wav(pcm));
+      mkdirSync(dirname(out), { recursive: true });
+      execFileSync("afconvert", ["-f", "m4af", "-d", "aac", "-b", "48000", file, out]);
+      console.log(`${clip}  "${text}"`);
+      done = true;
+    } catch (error) {
+      console.log(`  retry ${attempt}: ${error.message}`);
     }
-    if (!done) failed.push(`${clip}  "${text}"`);
   }
+  if (!done) failed.push(`${clip}  "${text}"`);
 }
 if (failed.length > 0) {
   console.error(
