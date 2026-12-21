@@ -6,6 +6,12 @@ import { z } from "zod";
  */
 export const TRIAL_DAYS = 7;
 
+/** "28 December": the first charge if checkout starts now (Stripe ends the trial TRIAL_DAYS after it starts). */
+export function trialEndsOn(now: Date): string {
+  const end = new Date(now.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
+  return end.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+}
+
 /** Free tier: one call with Pip a day, this long. The client stops here; the voice token's expiry backs it up. */
 export const FREE_CALL_SECONDS = 180;
 /** How much free talk a visitor gets a day: one call. The server reserves it when the call starts. */
