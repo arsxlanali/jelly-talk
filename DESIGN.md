@@ -89,7 +89,9 @@ Shared, not per character: `success #1A7A50` (corrected sentences), `danger #C24
 - **Stage setup** (`slide-in-left` in `globals.css`): a short task that belongs to one character happens on its stage,
   not over it. The character springs aside to the right (a beat), and a `card` jelly panel slides in from the left
   over `slow` with `emphasised` easing (a fade with reduced motion). One question per step; picking the last answer
-  starts the call, and the character springs back to the centre. Sterling's interview setup is the first use.
+  starts the call, and the character springs back to the centre. Sterling's interview and Miso's scenes use it
+  (`setup-panel.tsx`). The button that starts the call keeps the world's full colour (`data-world` on it), though the
+  card around it turns other buttons pale.
 - Icons: one outline set (Lucide), 1.5 px stroke, 20/24 px; decorative icons `aria-hidden`.
 - **The jelly material** (`.jelly` in `globals.css`): a top-to-bottom fill (`fill-light` → `fill` → `fill-deep`), a
   2 px `rim`, a white highlight streak with a dot near the top, an inner shade at the bottom and a soft drop in the
@@ -119,7 +121,8 @@ Shared, not per character: `success #1A7A50` (corrected sentences), `danger #C24
   see-through jelly as the characters (gloss, refraction, deeper colour where thick) but without a face. Pip has
   a shelf of jars, a glowing globe lamp swinging on its cord (it lights a warm pool on the wall) and a potted
   plant. Pale tints of the caller's colour, so the caller stays the strongest thing on screen; the leaves are the
-  one green. Fewer, smaller pieces on a phone. Set out in `src/features/jelly/stage/furniture.ts`. A flat clay
+  one green. Miso has a suitcase with two straps instead of the shelf. Fewer, smaller pieces on a phone, at most 12 in
+  any room (the shader's slots). Set out in `src/features/jelly/stage/furniture.ts`. A flat clay
   drawing was tried first and read as 2D wallpaper next to the 3D jelly.
 
 ## 5. Motion
@@ -231,7 +234,9 @@ line that pushes what is under it down. Whole-state changes (loading → result,
 thinking while writing, happy when ready, encouraging when the call was too short, sad on failure. The corrections
 are the one bold element: what they said in muted strikethrough, the better version in Fredoka and `text-success`,
 the reason in small body text. No numbered markers (the fixes aren't a sequence); filler words are a sentence, not a
-chart. The locked report shows its real headings with empty bars and the unlock button, never blurred text.
+chart. After a Miso scene the title says how it ended ("You got the room.", "Nearly.", "Not this time.") and a card
+shows the moment that mattered as two chat bubbles, never struck through, with the line that works in `text-success`;
+the fixes follow under their own heading. The locked report shows its real headings with empty bars and the unlock button, never blurred text.
 
 ## 7. Accessibility
 

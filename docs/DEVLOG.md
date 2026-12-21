@@ -848,3 +848,20 @@ nextjs` and redeploying fixed it.
   real form arrives. The bug predates this branch; Bloop's heavier page just made the window wide enough to hit.
 - **An e2e race of our own:** a right answer moves on after 900 ms, faster than Playwright's polling, so the round test
   waits for "the next word or the Next button" instead of the "Right" line.
+
+## Miso's screens
+
+- **What:** pick a scene, read its card, play it with the goal under the clock, then "You got the room.", "Nearly." or
+  "Not this time." above the usual fixes. The engineer chose one button that opens the scenes, as Sterling's does, over
+  two rows on the select; the rows, header and panel moved to `setup-panel.tsx` so both setups share them.
+- **The plan had a gap:** the result carried how the scene ended but not which scene it was, so it could not choose
+  between "the room" and "your lunch". The stored scene now comes back with the result (no new migration).
+- **The paywall keeps the surprise.** The earlier plan showed the café's sold-out moment, which is what goes wrong in
+  the scene. The engineer chose the ending instead, so nobody pays to be told the twist.
+- **A departures sign was tried and cut.** A blank jelly slab said nothing, and on a phone it hung behind the facts. The
+  first suitcase looked like a perfume bottle; a low handle and two straps fixed it.
+- **An old bug the new test caught:** Sterling's desktop room had 13 pieces and the shader draws 12, so one leaf never
+  showed. The test only checked Pip's room; it now checks every caller's. His plant takes three leaves, which is what
+  was on screen all along.
+- **A flaky test, not fixed here:** the analytics funnel once waited over 5 s for a caption while every browser ran at
+  once, then passed 5 of 5 on its own.
