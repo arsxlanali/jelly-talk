@@ -571,3 +571,16 @@ nextjs` and redeploying fixed it.
 - **Outside the code:** Stripe refuses portal sessions until its settings are saved once in the Dashboard.
 - **Found in the screenshots, not fixed here:** on a phone, Sterling's fixed stage covers the paywall's heading once
   the page scrolls. Its own slice next.
+
+## The stage scrolls away on small phones
+
+- **Sterling sat on top of the paywall text at 375 px.** The jelly stage is a fixed full-screen canvas, so once the
+  copy is taller than the screen it scrolls _under_ him. The engineer chose to let the stage scroll away with the page
+  on the paywall, the welcome screen and the result (the landing keeps its fixed stage). A `scrollsWithPage` prop puts
+  the canvas and its overlay layer at the top of the page, one small-viewport height (`h-svh`, so the URL bar can't
+  resize it), and pointer mapping now subtracts the canvas offset.
+- **First try: the page wouldn't scroll on the emulated phone at all.** `scrollWidth` was 667 on a 375 px viewport.
+  A fixed layer never adds overflow; an absolute one does, and the posters and lock badges are moved past its edge by
+  transforms every frame, so mobile Chrome zoomed out to fit them. The overlay layer is now clipped with
+  `overflow-clip` (which clips without becoming a scroll container). Two e2e tests at 375×667 hold it: the paywall's
+  stage moves with the heading, and the landing's stage stays put.

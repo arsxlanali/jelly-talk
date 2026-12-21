@@ -82,7 +82,7 @@ export function PlusStage({ notice, friend }: Props) {
   const onTheWay = friend !== "sterling";
   return (
     <div data-world={friend} className="relative flex min-h-dvh flex-col bg-world-wall text-world-ink">
-      <JellyStage beat={plusBeat(friend)} />
+      <JellyStage beat={plusBeat(friend)} scrollsWithPage />
       <HomePill />
       <main className="pointer-events-none relative z-10 flex-1 px-6 pt-64 pb-16 md:px-16 md:pt-16">
         <div className="pointer-events-auto flex max-w-xl flex-col gap-6">
