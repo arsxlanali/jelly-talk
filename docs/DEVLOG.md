@@ -769,5 +769,6 @@ nextjs` and redeploying fixed it.
   lines can't show how Miso copes with accents or noise: that is what the engineer's three spoken calls are for.
 - **Time is measured, not guessed:** Miso's audio length plus the learner's words at 150 a minute, with the app's own
   wrap-up note sent at 25 seconds left. The note moved from the call hook to `provider.ts` so both share one copy.
-- **Keys:** the trial reads `.env.trial` (a free-tier key only), so the app's paid key in `.env.local` is never used
-  for invented conversations.
+- **Keys:** the trial runs on `GEMINI_TRIAL_API_KEY` (a free-tier key, beside the paid one in `.env.local`). The app's
+  modules read `GEMINI_API_KEY`, so `scripts/load-app.mjs` swaps the trial key in for the script's own process: the
+  paid key is never used for invented conversations.

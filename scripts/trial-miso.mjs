@@ -8,32 +8,19 @@
  *             per scene. Each call is timed from Miso's audio plus the learner's words at 150 a minute, and judged.
  *   feedback  The 15 hand-written scenes in miso-trial-transcripts.mjs, through the real scene feedback.
  *
- *   node --env-file=.env.trial --conditions=react-server scripts/trial-miso.mjs [calls|feedback]
+ *   node --env-file=.env.local --conditions=react-server scripts/trial-miso.mjs [calls|feedback]
  *
- * .env.trial holds one line, GEMINI_API_KEY=…, from a Google project without billing: no charge, and kept apart from
- * the app's paid key in .env.local. The conversations are invented, since people at Google may review free-tier
- * traffic. (`react-server` lets the server-only modules load outside Next.)
+ * It runs on GEMINI_TRIAL_API_KEY only, a key from a Google project without billing (load-app.mjs): no charge, and
+ * never the app's paid key. The conversations are invented, since people at Google may review free-tier traffic. (`react-server` lets the server-only modules load outside Next.)
  * Writes trial-output/miso/<time>/ (git-ignored): one file per call to read, and summary.md with the pass marks.
  * Text from Live is the model's own transcription of its audio, as in a real call.
  */
-import { registerHooks } from "node:module";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { join } from "node:path";
 import { z } from "zod";
+import { appModule as src, root, switchToTrialKey } from "./load-app.mjs";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-// The modules use the app's "@/…" alias and extensionless relative imports, which Node doesn't resolve on its own.
-registerHooks({
-  resolve: (specifier, context, next) => {
-    if (specifier.startsWith("@/"))
-      return next(pathToFileURL(join(root, "src", `${specifier.slice(2)}.ts`)).href, context);
-    if (specifier.startsWith(".") && context.parentURL?.endsWith(".ts") && !/\.[cm]?[jt]s$/.test(specifier))
-      return next(new URL(`${specifier}.ts`, context.parentURL).href, context);
-    return next(specifier, context);
-  },
-});
-const src = (path) => import(join(root, "src", path));
+const key = switchToTrialKey();
 const { travelScenes, travelSceneSchema } = await src("features/characters/travel-scenes.ts");
 const { MISO_VOICE, misoInstructions, sceneForFeedback } = await src("server/services/miso-scenes.ts");
 const { LIVE_MODEL, LIVE_API_VERSION } = await src("server/services/live-model.ts");
@@ -54,13 +41,6 @@ const GAP_SECONDS = 0.8;
 const MAX_TURNS = 60;
 const TURN_TIMEOUT_MS = 30_000;
 
-const key = process.env.GEMINI_API_KEY;
-if (!key) {
-  console.error(
-    "Set GEMINI_API_KEY first: a free-tier key in .env.trial, passed with --env-file=.env.trial.",
-  );
-  process.exit(1);
-}
 const url =
   `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.${LIVE_API_VERSION}` +
   `.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(key)}`;
