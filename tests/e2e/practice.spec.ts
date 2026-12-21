@@ -169,3 +169,25 @@ test("cancelled Google sign-in preserves guest practice and explains the next st
   await expect(page.getByRole("alert").filter({ hasText: "Google sign-in didn’t finish" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open report and practise" })).toBeVisible();
 });
+
+test("a Google account that already has practice can be opened, after saying what stays behind", async ({
+  page,
+}) => {
+  await page.route("**/api/practice", (route) =>
+    route.fulfill({ json: { account: "guest", entries: [entry], next: null } }),
+  );
+  await page.goto("/practice?auth=existing");
+  const card = page.getByRole("region", { name: "You already have an account" });
+  await expect(card.getByText(/calls you made here as a guest won’t move with you/)).toBeVisible();
+  await expect(card.getByRole("button", { name: "Open my account" })).toBeEnabled();
+  // One card about accounts with one button: Google's own picker offers the other accounts.
+  await expect(card.getByRole("button")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Open report and practise" })).toBeVisible();
+
+  // A guest who paid would lose Plus by leaving, so they are never offered it.
+  await page.route("**/api/plan", (route) => route.fulfill({ json: { plan: "plus" } }));
+  await page.reload();
+  await expect(card.getByText(/your Plus belongs to the practice in this browser/)).toBeVisible();
+  await expect(card.getByRole("button")).toHaveText(["Continue with Google"]);
+});
