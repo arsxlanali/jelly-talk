@@ -675,3 +675,15 @@ nextjs` and redeploying fixed it.
 - **Known gap:** closing the tab mid-call sends no `call_ended`; leaving by a link in the page does.
 - **Seen, not fixed here:** if the database is down while the Stripe webhook fails, letting go of the event id can fail
   too; Stripe's retry is then answered as a duplicate and the learner has no Plus until their next subscription event.
+
+## Asking before measuring (consent slice)
+
+- **What:** the landing asks "May we count your visit?", `/privacy` says what we store and takes the answer back, and
+  PostHog does nothing before a yes. The engineer chose the question over a cookieless count (ADR 0012).
+- **The first version hid the way to Pip.** As a card, the question covered "Talk to Pip" in the last chapter, and on a
+  phone in the first one too. The existing smoke test caught it. It is now a bar as low as the one it replaces.
+- **PostHog's opt-out leaves an id behind.** It deletes the visitor id but not the tab's window id in `sessionStorage`.
+  The browser test compares what is stored before and after, found it, and we delete it ourselves.
+- **"No" had a hole on the server.** With no browser id, the webhook made up a random one and still sent
+  `checkout_completed`. It now sends nothing.
+- **Seen, not fixed here:** on a phone, Pip stands on the text of the last chapter. It did before this slice.

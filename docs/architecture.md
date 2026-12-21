@@ -170,7 +170,8 @@ Stripe + PostHog + `wss://generativelanguage.googleapis.com`; HSTS; `Referrer-Po
 `Permissions-Policy: microphone=(self), camera=()`.
 
 **Personal data.** Stored: email (after the paywall), transcripts, feedback. Never stored: audio. Transcripts are
-deleted with the account (`on delete cascade`). Analytics never receives transcript text or email.
+deleted with the account (`on delete cascade`). Analytics never receives transcript text or email. `/privacy` tells
+visitors all of this and must change together with it; the address for deletion requests is `CONTACT_EMAIL`.
 
 ## 8. Observability
 
@@ -181,7 +182,7 @@ deleted with the account (`on delete cascade`). Analytics never receives transcr
 
 | Event                | Properties                                                               | Where                                             |
 | -------------------- | ------------------------------------------------------------------------ | ------------------------------------------------- |
-| `landing_viewed`     | none (PostHog adds the referrer)                                         | client                                            |
+| `landing_viewed`     | none (PostHog adds the referrer)                                         | client, once the visitor agrees                   |
 | `call_started`       | `character`, `is_anonymous`                                              | client, once the call is live                     |
 | `call_ended`         | `character`, `seconds`, `ended_by: user\|cap\|error`                     | client                                            |
 | `result_viewed`      | `character`, `status: ready\|too_short\|failed`                          | client                                            |
@@ -197,6 +198,10 @@ in `analytics.ts` filters every event before it is sent: addresses are cut to th
 call), and ad click ids, search words and unlisted properties are dropped. Of a link's campaign tags only `utm_source`,
 `utm_medium` and `utm_campaign` pass, as one short word each. Automatic pageviews, autocapture, person profiles and
 remote settings are off, and without `NEXT_PUBLIC_POSTHOG_KEY` nothing starts.
+
+**Consent (ADR 0012):** the landing asks once, and until the visitor allows it PostHog stores and sends nothing. "No
+thanks" also deletes the ids and stops `checkout_completed` for that visitor. `src/features/consent` holds the
+question; `/privacy` lets people change the answer. The numbers cover only those who agreed.
 
 **Joining a payment to its visit:** the paywall posts PostHog's random browser id, checkout stores it in the
 subscription's metadata (`analytics_id`), and the webhook sends `checkout_completed` under it after the row is saved. Our
