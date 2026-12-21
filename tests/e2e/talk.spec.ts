@@ -139,7 +139,50 @@ test.describe("with a working microphone", () => {
     await expect(alert).toContainText(/They come back on 1 \w+\./);
     await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "See Plus" })).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Back to the cast" })).toBeVisible();
+    // Nobody can be called until then, but Bloop's rounds need no call.
+    await expect(page.getByRole("link", { name: "Train your ear with Bloop" })).toHaveAttribute(
+      "href",
+      "/talk/bloop",
+    );
+  });
+});
+
+test.describe("minutes already used up, in Karachi", () => {
+  // Days are UTC, so there the minutes come back at five in the morning.
+  test.use({ permissions: ["microphone"], timezoneId: "Asia/Karachi" });
+  const usedUp = (page: Page) =>
+    page.route("**/api/voice/cap", (route) => route.fulfill({ json: { cap: "cap_reached" } }));
+
+  test("free: says so before anyone taps, with the time the call comes back", async ({ page }) => {
+    await usedUp(page);
+    await page.goto("/talk/pip");
+    const alert = page.getByRole("alert").filter({ hasText: "today's free call used" });
+    await expect(alert).toContainText("Pip is back at 05:00, or keep talking now with Plus.");
+    await expect(page.getByRole("button", { name: "Talk to Pip" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "See Plus" })).toHaveAttribute("href", "/plus?from=cap");
+  });
+
+  test("plus: Sterling asks nothing first, Bloop still plays, and the call returns with the minutes", async ({
+    page,
+  }) => {
+    await page.route("**/api/plan", (route) => route.fulfill({ json: { plan: "plus" } }));
+    await usedUp(page);
+    await page.goto("/talk/sterling");
+    const alert = page.getByRole("alert").filter({ hasText: "today’s 15 minutes used" });
+    await expect(alert).toContainText("They come back at 05:00.");
+    await expect(page.getByRole("button", { name: "Start interview" })).toHaveCount(0);
+
+    // The tab was left open past the reset: coming back to it is enough.
+    await page.route("**/api/voice/cap", (route) => route.fulfill({ json: { cap: null } }));
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(page.getByRole("button", { name: "Start interview" })).toBeVisible();
+    await expect(alert).toHaveCount(0);
+
+    await usedUp(page);
+    await page.reload();
+    await page.getByRole("link", { name: "Train your ear with Bloop" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Bloop");
+    await expect(alert).toHaveCount(0);
   });
 });
 

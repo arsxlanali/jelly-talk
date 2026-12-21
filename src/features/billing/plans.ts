@@ -32,6 +32,17 @@ export function poolReturnsOn(now: Date): string {
   return first.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
 }
 
+/** Which of a visitor's own limits is used up: today's minutes, or the month's. */
+export const minutesCapSchema = z.enum(["cap_reached", "month_cap_reached"]);
+export type MinutesCap = z.infer<typeof minutesCapSchema>;
+
+/** "05:00": when today's minutes come back on the visitor's own clock. Days are UTC, as in the reservation. */
+export function dayReturnsAt(now: Date, timeZone?: string): string {
+  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+  const time = next.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone });
+  return time === "00:00" ? "midnight" : time;
+}
+
 export const plusPlans = {
   /** Shown first: the better deal, and what most people should pick. */
   yearly: { priceUsd: 59.99, interval: "year" },
