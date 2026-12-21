@@ -15,7 +15,15 @@ import {
 import { usePlan } from "@/features/billing/hooks/use-plan";
 import { ConsentBar } from "@/features/consent/components/consent-bar";
 import { useConsent } from "@/features/consent/hooks/use-consent";
-import { cast, castIds, lockedIds, takesCalls, type CastId } from "@/features/characters/cast";
+import {
+  cast,
+  castIds,
+  goLabel,
+  isReady,
+  lockedIds,
+  playsSoundGame,
+  type CastId,
+} from "@/features/characters/cast";
 import { JellyStage, PlusPadlock } from "@/features/jelly/components/jelly-stage";
 import { SpeechBubble } from "@/features/jelly/components/speech-bubble";
 import { useTouchAnswers } from "@/features/jelly/hooks/use-touch-answers";
@@ -115,7 +123,7 @@ const SpotlightContext = createContext<{
 export function RollCall() {
   const { lit, choose, plus } = useContext(SpotlightContext);
   const shown = cast[lit ?? "pip"];
-  const comesWith = shown.tier === "free" ? "Free" : takesCalls(shown.id) ? "Plus" : "Coming soon";
+  const comesWith = shown.tier === "free" ? "Free" : isReady(shown.id) ? "Plus" : "Coming soon";
   const step = (by: number) => {
     const next = castIds[(castIds.indexOf(shown.id) + by + castIds.length) % castIds.length];
     if (next) choose(next);
@@ -152,7 +160,7 @@ export function FriendButton({ id }: { id: CastId }) {
       data-world={id}
       className={`w-fit ${buttonClass({ size: "lg" })}`}
     >
-      {plus ? `Talk to ${name}` : `Unlock ${name}`}
+      {plus ? goLabel(id) : `Unlock ${name}`}
     </Link>
   );
 }
@@ -225,7 +233,7 @@ function StoryBar({ lead: leadId, plus }: { lead: CastId; plus: boolean }) {
           <span className="hidden sm:inline">with {lead.name}</span>
         </p>
         <Link href={free ? "/talk" : `/talk/${lead.id}`} data-world={lead.id} className={buttonClass()}>
-          {free || (plus && takesCalls(lead.id)) ? "Talk" : "Meet"}
+          {free || (plus && isReady(lead.id)) ? (playsSoundGame(lead.id) ? "Play" : "Talk") : "Meet"}
         </Link>
       </div>
     </div>

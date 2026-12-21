@@ -76,12 +76,17 @@ test("the pricing page sets Free and Plus side by side, with the limits the call
     `${PLUS_SECONDS_PER_MONTH / 60} a month, up to ${PLUS_SECONDS_PER_DAY / 60} a day`,
   );
   // Nobody is sold a friend who can't answer yet.
-  await expect(row("Who you talk to").getByRole("cell")).toHaveText(["Pip", "Pip and Sterling"]);
+  await expect(row("Who you practise with").getByRole("cell")).toHaveText([
+    "Pip",
+    "Pip, Sterling, and Bloop",
+  ]);
   const friends = page.getByRole("region", { name: "Who comes with Plus" });
-  for (const about of ["Bloop: pronunciation", "Miso: travel"])
-    await expect(friends.getByRole("listitem").filter({ hasText: about })).toContainText(
-      "Can’t take calls yet",
-    );
+  await expect(friends.getByRole("listitem").filter({ hasText: "Bloop: pronunciation" })).not.toContainText(
+    "Can’t take calls yet",
+  );
+  await expect(friends.getByRole("listitem").filter({ hasText: "Miso: travel" })).toContainText(
+    "Can’t take calls yet",
+  );
   await expect(friends.getByRole("link")).toHaveCount(0);
 
   const answer = page.getByText(/Cancel during the free days and you pay nothing\./);
@@ -110,7 +115,8 @@ test("the paywall answers what each door's visitor just wanted", async ({ page }
   const doors = {
     "from=result": "Your full report is ready.",
     "from=cap": "Keep talking today.",
-    "from=locked&friend=bloop": "Bloop is on the way.",
+    "from=locked&friend=bloop": "Let Bloop out.",
+    "from=locked&friend=miso": "Miso is on the way.",
   };
   for (const [query, title] of Object.entries(doors)) {
     await page.goto(`/plus?${query}`);
@@ -164,8 +170,8 @@ test("the welcome screen waits for the webhook, then lets Sterling out", async (
 
 test("with Plus, a friend who can't take calls yet says so instead of asking for money", async ({ page }) => {
   await plusPlan(page);
-  await page.goto("/talk/bloop");
-  await expect(page.getByText("Bloop is still learning their lines.")).toBeVisible();
+  await page.goto("/talk/miso");
+  await expect(page.getByText("Miso is still learning their lines.")).toBeVisible();
   await expect(page.getByRole("link", { name: /Unlock/ })).toHaveCount(0);
 });
 

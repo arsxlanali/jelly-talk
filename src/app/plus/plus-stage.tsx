@@ -8,7 +8,7 @@ import { HomePill } from "@/components/ui/home-pill";
 import { PaywallNotice, PlanForm } from "@/features/billing/components/paywall";
 import { usePlan, type PlanState } from "@/features/billing/hooks/use-plan";
 import { offerFor, plusInOneLine, type Door, type PlusFriend } from "@/features/billing/offer";
-import { cast, takesCalls, type CastId } from "@/features/characters/cast";
+import { cast, goLabel, isReady, type CastId } from "@/features/characters/cast";
 import { JellyStage } from "@/features/jelly/components/jelly-stage";
 import type { Beat } from "@/features/jelly/stage/director";
 import { track } from "@/lib/analytics";
@@ -41,14 +41,14 @@ function shownNotice(notice: Props["notice"], plan: PlanState): Props["notice"] 
   return plan === "plus" ? undefined : notice;
 }
 
-/** What a member sees instead of the plans: the friend they came for, or Sterling if that one can't answer yet. */
+/** What a member sees instead of the plans: the friend they came for, or Sterling if that one isn't ready yet. */
 function AlreadyPlus({ friend }: { friend: CastId }) {
-  const { id, name } = takesCalls(friend) ? cast[friend] : cast.sterling;
+  const { id, name } = isReady(friend) ? cast[friend] : cast.sterling;
   return (
     <div className="flex flex-col items-start gap-4">
       <p className="text-lg">You have Plus. {name}’s ready when you are.</p>
       <Link href={`/talk/${id}`} data-world={id} className={buttonClass({ size: "lg" })}>
-        Talk to {name}
+        {goLabel(id)}
       </Link>
       <form action={manageBilling}>
         <ManageButton />
@@ -77,7 +77,7 @@ function usePaywallViewed(door: Door, plan: PlanState) {
 /** The first words: the offer, or for a member the news that it is theirs. */
 function Opening({ friend, door, plus }: { friend: PlusFriend; door: Door; plus: boolean }) {
   const { title, promise } = offerFor(friend, door);
-  const theirs = plus && takesCalls(friend);
+  const theirs = plus && isReady(friend);
   return (
     <>
       <h1 className="font-display text-5xl leading-none font-semibold text-balance md:text-7xl">

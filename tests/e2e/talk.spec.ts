@@ -34,13 +34,13 @@ test("the talk page is a character select: the arrows flip through the cast, and
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("heading", { name: "Miso" })).toBeVisible();
 
-  // A shared link opens on that friend. Someone who can't take calls yet is never sold, on Free either.
-  for (const name of ["Bloop", "Miso"]) {
-    await page.goto(`/talk/${name.toLowerCase()}`);
-    await expect(page.getByRole("heading", { name })).toBeVisible();
-    await expect(page.getByText(`${name} is still learning their lines.`)).toBeVisible();
-    await expect(page.getByRole("link", { name: /Unlock/ })).toHaveCount(0);
-  }
+  // A shared link opens on that friend. Someone who isn't ready yet is never sold, on Free either; Bloop's game is.
+  await page.goto("/talk/miso");
+  await expect(page.getByRole("heading", { name: "Miso" })).toBeVisible();
+  await expect(page.getByText("Miso is still learning their lines.")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Unlock/ })).toHaveCount(0);
+  await page.goto("/talk/bloop");
+  await expect(page.getByRole("link", { name: "Unlock Bloop" })).toBeVisible();
 });
 
 test("a blocked microphone explains what to do and never asks for a voice token", async ({ page }) => {

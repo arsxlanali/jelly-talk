@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
-import { comingCast, readyPlusCast } from "@/features/characters/cast";
+import { comingCast, goLabel, readyPlusCast } from "@/features/characters/cast";
 import { JellyPoster } from "@/features/jelly/components/jelly-poster";
 import { PricingSection } from "@/features/billing/components/pricing-section";
 
@@ -30,7 +30,7 @@ export function PlusFriends({ plus }: { plus: boolean }) {
                       data-world={id}
                       className={`mt-2 ${buttonClass({ size: "md" })}`}
                     >
-                      Talk to {name}
+                      {goLabel(id)}
                     </Link>
                   )}
                 </div>
