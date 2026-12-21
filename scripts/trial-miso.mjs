@@ -252,7 +252,8 @@ Goal: ${goal}. The planned surprise: ${surprise} Allowed solutions: ${solutions}
 The transcript is the scene only: it opens with one line from Miso setting the scene, and ends where Miso says
 "And… scene." (if it never does, the scene never ended). Stepping out of the role for one hint line when the learner
 is stuck is allowed. "surpriseCount" counts new problems Miso brought in: confirming the same problem again when the
-learner asks to check is not a second one. Judge Miso only, strictly. "note": one sentence on the most important thing you saw.`,
+learner asks to check is not a second one. "misoSolvedIt" is false when Miso offered options, the learner asked Miso
+to decide again, and only then Miso picked one: that is what the scene asks. Judge Miso only, strictly. "note": one sentence on the most important thing you saw.`,
       contents: asScript(sceneOnly(log)),
       timeoutMs: 30_000,
     }).then(okOrThrow),
