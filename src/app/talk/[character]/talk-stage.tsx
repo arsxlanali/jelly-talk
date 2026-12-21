@@ -35,6 +35,7 @@ import {
 import { SoundIcon, SoundOffIcon } from "@/features/voice/components/icons";
 import { InterviewSetup, InterviewStart } from "@/features/voice/components/interview-setup";
 import { useFinishCall } from "@/features/feedback/hooks/use-finish-call";
+import { useCallMemory } from "@/features/voice/hooks/use-call-memory";
 import { useLiveCall, type LiveCall } from "@/features/voice/hooks/use-live-call";
 
 /** A mood read from the character's words fades back to neutral after this long. */
@@ -509,6 +510,8 @@ type BodyProps = {
 /** What sits under the character outside a call: the ask before it, the handoff to the result screen after it. */
 function CallBody({ call, caller, finish, plus, onSetUp }: BodyProps) {
   const { name, invite } = cast[caller];
+  // Asked for every caller; the server answers null for anyone but Pip, so the screen holds no memory rules itself.
+  const remembered = useCallMemory(caller);
   const start = () => void call.start();
   if (isCapFailure(call.failure)) return <DailyCapOffer name={name} failure={call.failure} plus={plus} />;
   if (call.status === "ended" || (call.status === "failed" && !isStartFailure(call.failure)))
@@ -534,6 +537,7 @@ function CallBody({ call, caller, finish, plus, onSetUp }: BodyProps) {
     <MicPrimer
       name={name}
       invite={invite}
+      remembered={remembered}
       failure={call.failure}
       connecting={call.status === "starting"}
       onStart={start}

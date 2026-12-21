@@ -2,8 +2,7 @@ import "server-only";
 import { type CreateAuthTokenConfig, GoogleGenAI, Modality } from "@google/genai";
 import type { CharacterId } from "@/features/characters/cast";
 import type { StoredInterview } from "@/features/characters/interview";
-import type { LastInterview } from "@/server/db/sessions";
-import { callInstructions, characterVoices } from "./character-prompts";
+import { callInstructions, characterVoices, type CallMemory } from "./character-prompts";
 import { LIVE_API_VERSION, LIVE_MODEL } from "./live-model";
 import { voiceEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
@@ -26,10 +25,10 @@ const secondsFrom = (now: Date, seconds: number) => new Date(now.getTime() + sec
  */
 export function buildTokenConfig(
   character: CharacterId,
-  call: { seconds: number; interview: StoredInterview | undefined; last?: LastInterview },
+  call: { seconds: number; interview: StoredInterview | undefined } & CallMemory,
   now: Date,
 ): CreateAuthTokenConfig {
-  const { seconds, interview, last } = call;
+  const { seconds, interview, ...memory } = call;
   return {
     uses: 1,
     newSessionExpireTime: secondsFrom(now, CONNECT_WINDOW_SECONDS),
@@ -38,7 +37,7 @@ export function buildTokenConfig(
       model: LIVE_MODEL,
       config: {
         responseModalities: [Modality.AUDIO],
-        systemInstruction: callInstructions(character, interview, last),
+        systemInstruction: callInstructions(character, interview, memory),
         speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: characterVoices[character] } } },
         inputAudioTranscription: {},
         outputAudioTranscription: {},
@@ -58,22 +57,18 @@ const gemini = () =>
 /** Mints a token for one call of `seconds` (already reserved by the voice guard), expiring shortly after it. */
 export async function mintVoiceToken(
   character: CharacterId,
-  context: {
-    requestId: string;
-    seconds: number;
-    interview: StoredInterview | undefined;
-    last?: LastInterview;
-  },
+  context: { requestId: string; seconds: number; interview: StoredInterview | undefined } & CallMemory,
   now = new Date(),
 ): Promise<VoiceSession> {
-  const { seconds, interview, last } = context;
-  const config = buildTokenConfig(character, { seconds, interview, last }, now);
+  const { requestId, ...call } = context;
+  const { seconds } = call;
+  const config = buildTokenConfig(character, call, now);
   const started = performance.now();
   try {
     const token = await gemini().authTokens.create({ config });
     if (!token.name) throw new Error("Token response had no name");
     logger.info("voice_token_minted", {
-      requestId: context.requestId,
+      requestId,
       character,
       model: LIVE_MODEL,
       maxSeconds: seconds,
@@ -88,7 +83,7 @@ export async function mintVoiceToken(
       expiresAt: config.expireTime ?? "",
     };
   } catch (error) {
-    logger.error("voice_token_failed", { requestId: context.requestId, character, error });
+    logger.error("voice_token_failed", { requestId, character, error });
     return { ok: false, reason: "provider_unavailable" };
   }
 }

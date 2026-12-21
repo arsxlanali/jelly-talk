@@ -15,6 +15,31 @@ test("the talk page for Pip loads, and an unknown character shows the not-found 
   await expect(page.locator('meta[name="robots"][content~="noindex"]').first()).toBeAttached();
 });
 
+test("a returning learner sees what Pip remembers; a first visit shows only his invite", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize(
+    testInfo.project.name === "mobile" ? { width: 375, height: 812 } : { width: 1280, height: 800 },
+  );
+  await page.goto("/talk/pip");
+  await expect(page.getByRole("button", { name: "Talk to Pip" })).toBeVisible();
+  await expect(page.getByText("Pip remembers from last time")).toHaveCount(0);
+
+  const asked: string[] = [];
+  await page.route("**/api/voice/memory*", (route) => {
+    asked.push(new URL(route.request().url()).searchParams.get("with") ?? "");
+    return route.fulfill({
+      json: { fix: { said: "I go to market yesterday", better: "I went to the market yesterday" } },
+    });
+  });
+  await page.reload();
+  await expect(page.getByText("Pip remembers from last time")).toBeVisible();
+  await expect(page.getByText("“I went to the market yesterday”")).toBeVisible();
+  await expect(page.getByText("I go to market yesterday")).toHaveCount(0);
+  expect(asked).toContain("pip");
+  await page.screenshot({ path: `/tmp/pip-remembers-${testInfo.project.name}.png` });
+});
+
 test("the talk page is a character select: the arrows flip through the cast, and a Plus friend offers Plus", async ({
   page,
 }) => {

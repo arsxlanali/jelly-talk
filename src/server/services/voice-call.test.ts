@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { JobBrief } from "@/features/characters/interview";
-import type { LastInterview } from "@/server/db/sessions";
+import type { LastInterview, RememberedFix } from "@/server/db/sessions";
 import type { ReservationLimits, Reservation } from "@/server/db/usage";
 import type { FlashRun } from "./flash-model";
 import { clientIp, hashIp, IP_CALLS_PER_DAY, startVoiceCall, WORST_USD_PER_MINUTE } from "./voice-call";
@@ -52,6 +52,9 @@ function deps(
     record: vi.fn(() => Promise.resolve(recorded)),
     brief: vi.fn(() => Promise.resolve(briefRun)),
     lastInterview: vi.fn(() => Promise.resolve<LastInterview | undefined>(undefined)),
+    lastFix: vi.fn((_user: string, _character: string) =>
+      Promise.resolve<RememberedFix | undefined>(undefined),
+    ),
     addSpend: vi.fn(() => Promise.resolve(true)),
   };
 }
@@ -177,6 +180,30 @@ describe("startVoiceCall", () => {
     expect(d.release).not.toHaveBeenCalled();
   });
 
+  describe("Pip's memory", () => {
+    const fix = { said: "I go to market yesterday", better: "I went to the market yesterday" };
+
+    it("gives Pip the top fix from the learner's last chat with him, on Free too", async () => {
+      const d = deps({ ok: true, seconds: 180, usd: 0.3 });
+      d.lastFix.mockResolvedValueOnce(fix);
+      await startVoiceCall(caller, d, now);
+      expect(d.lastFix).toHaveBeenCalledWith("user-1", "pip");
+      expect(d.mint).toHaveBeenCalledWith("pip", expect.objectContaining({ lastFix: fix }), now);
+    });
+
+    it("starts a first call with no memory", async () => {
+      const d = deps({ ok: true, seconds: 180, usd: 0.3 });
+      await startVoiceCall(caller, d, now);
+      expect(d.mint).toHaveBeenCalledWith("pip", expect.objectContaining({ lastFix: undefined }), now);
+    });
+
+    it("never reads memory for a refused call", async () => {
+      const d = deps({ ok: false, reason: "cap_reached" });
+      await startVoiceCall(caller, d, now);
+      expect(d.lastFix).not.toHaveBeenCalled();
+    });
+  });
+
   describe("Sterling, a Plus character", () => {
     const interview = { role: "Software engineer", level: "mid" } as const;
     const sterling = { ...caller, character: "sterling", interview } as const;
@@ -194,7 +221,7 @@ describe("startVoiceCall", () => {
       expect(start.ok).toBe(true);
       expect(d.mint).toHaveBeenCalledWith(
         "sterling",
-        { requestId: "req-1", seconds: 600, interview, last: undefined },
+        { requestId: "req-1", seconds: 600, interview, last: undefined, lastFix: undefined },
         now,
       );
       expect(d.record).toHaveBeenCalledWith(expect.objectContaining({ characterId: "sterling", interview }));
@@ -209,7 +236,7 @@ describe("startVoiceCall", () => {
       const withBrief = { ...interview, brief: jobBrief };
       expect(d.mint).toHaveBeenCalledWith(
         "sterling",
-        { requestId: "req-1", seconds: 600, interview: withBrief, last: undefined },
+        { requestId: "req-1", seconds: 600, interview: withBrief, last: undefined, lastFix: undefined },
         now,
       );
       expect(d.record).toHaveBeenCalledWith(expect.objectContaining({ interview: withBrief }));
@@ -240,6 +267,7 @@ describe("startVoiceCall", () => {
       await startVoiceCall({ ...sterling, plan: "plus" }, d, now);
       expect(d.brief).not.toHaveBeenCalled();
       expect(d.mint).toHaveBeenCalledWith("sterling", expect.objectContaining({ last }), now);
+      expect(d.lastFix).not.toHaveBeenCalled();
     });
   });
 });
