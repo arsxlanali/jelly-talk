@@ -530,3 +530,21 @@ nextjs` and redeploying fixed it.
   lately?"). Lessons: an example in a prompt becomes a catchphrase, and a live test is the only test of a prompt.
 - **Decided against:** a `remembered` flag on `call_started`: there is no analytics module yet, so there was no
   event to add it to. The line shows only the better phrasing, not the learner's slip.
+
+## Topic chips for Pip, without giving Sterling away (slice 4)
+
+- **Pushback before building:** the planned chips (my day, work, travel, interview) would have made Pip a free job
+  interviewer, undercutting Sterling, the Plus reason to pay, and travel is Miso's future niche. Every choice before
+  the first call also slows the first minute. The engineer chose a smaller version: _My day_ (picked already, so
+  "Talk to Pip" stays one tap), _Work small talk_, and _Job interview →_, a link to Sterling and his Plus offer.
+- **How:** the topics are a fixed zod enum (`pip-topics.ts`), never free text; the voice route accepts one only on
+  Pip's call and refuses anything else, including a topic on Sterling's. _My day_ adds nothing to Pip's
+  instructions (it is who he already is); _Work_ adds one paragraph, and says it is never a job interview.
+  `use-live-call` now takes a call setup (`{ interview?, topic? }`), so "call again" keeps the topic.
+- **Left as is:** Pip's invite still says "about your day" when _Work_ is picked; the chip makes the choice plain.
+- **The invite card came off Pip's screen.** Reviewing the chips on a phone, the engineer found the character
+  buried under text: the invite card, the "Pip remembers" line, three chips and the button. Before a call the
+  screen now has Pip, the chips and the button; the card returns only to show an error. The remembered line went
+  with it, and with it the route, hook and tests that only served it. Pip still brings the phrase back in the call
+  itself, which the live test showed is what matters; showing the memory can come back on the result screen,
+  where there is room.

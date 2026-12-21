@@ -15,31 +15,6 @@ test("the talk page for Pip loads, and an unknown character shows the not-found 
   await expect(page.locator('meta[name="robots"][content~="noindex"]').first()).toBeAttached();
 });
 
-test("a returning learner sees what Pip remembers; a first visit shows only his invite", async ({
-  page,
-}, testInfo) => {
-  await page.setViewportSize(
-    testInfo.project.name === "mobile" ? { width: 375, height: 812 } : { width: 1280, height: 800 },
-  );
-  await page.goto("/talk/pip");
-  await expect(page.getByRole("button", { name: "Talk to Pip" })).toBeVisible();
-  await expect(page.getByText("Pip remembers from last time")).toHaveCount(0);
-
-  const asked: string[] = [];
-  await page.route("**/api/voice/memory*", (route) => {
-    asked.push(new URL(route.request().url()).searchParams.get("with") ?? "");
-    return route.fulfill({
-      json: { fix: { said: "I go to market yesterday", better: "I went to the market yesterday" } },
-    });
-  });
-  await page.reload();
-  await expect(page.getByText("Pip remembers from last time")).toBeVisible();
-  await expect(page.getByText("“I went to the market yesterday”")).toBeVisible();
-  await expect(page.getByText("I go to market yesterday")).toHaveCount(0);
-  expect(asked).toContain("pip");
-  await page.screenshot({ path: `/tmp/pip-remembers-${testInfo.project.name}.png` });
-});
-
 test("the talk page is a character select: the arrows flip through the cast, and a Plus friend offers Plus", async ({
   page,
 }) => {
@@ -98,6 +73,39 @@ test.describe("with a working microphone", () => {
 
     await expect(page.getByRole("alert").filter({ hasText: "aren't switched on" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+
+  test("Pip's topic chips: my day by default, work small talk on request, interviews sent to Sterling", async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize(
+      testInfo.project.name === "mobile" ? { width: 375, height: 812 } : { width: 1280, height: 800 },
+    );
+    const asked: unknown[] = [];
+    await page.route("**/api/voice/session", (route) => {
+      asked.push(route.request().postDataJSON());
+      return route.fulfill({ status: 429, json: { error: "cap_reached" } });
+    });
+    await page.goto("/talk/pip");
+    const topics = page.getByRole("group", { name: "What to talk about" });
+    await expect(topics.getByRole("button", { name: "My day" })).toHaveAttribute("aria-pressed", "true");
+    await expect(topics.getByRole("link", { name: "Job interview" })).toHaveAttribute(
+      "href",
+      "/talk/sterling",
+    );
+    await page.screenshot({ path: `/tmp/pip-topics-${testInfo.project.name}.png` });
+    await topics.getByRole("button", { name: "Work small talk" }).click();
+    await expect(topics.getByRole("button", { name: "Work small talk" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(topics.getByRole("button", { name: "My day" })).toHaveAttribute("aria-pressed", "false");
+    await page.getByRole("button", { name: "Talk to Pip" }).click();
+    await expect.poll(() => asked).toEqual([{ character: "pip", topic: "work" }]);
+    await expect(page.locator("body")).toHaveJSProperty(
+      "scrollWidth",
+      testInfo.project.name === "mobile" ? 375 : 1280,
+    );
   });
 
   test("today's free call used: no retry that would fail again, but the way to Plus", async ({ page }) => {
@@ -175,7 +183,7 @@ test.describe("a call, with the voice service mocked", () => {
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(new RegExp(`/result/${sessionId}\\?with=pip$`));
     expect(JSON.stringify(call.finished)).toContain("officially OPEN.");
-    expect(call.grantRequest).toEqual({ character: "pip" });
+    expect(call.grantRequest).toEqual({ character: "pip", topic: "day" });
     await expect(page.getByRole("heading", { name: "1 thing to say better" })).toBeVisible();
     await expect(
       page.getByRole("list", { name: "Your fixes" }).getByText("I went to the market"),

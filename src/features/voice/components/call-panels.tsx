@@ -4,8 +4,8 @@ import Link from "next/link";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Offer } from "@/components/ui/offer";
 import { PLUS_SECONDS_PER_DAY } from "@/features/billing/plans";
+import { pipTopics, pipTopicSchema, type PipTopic } from "@/features/characters/pip-topics";
 import type { TranscriptLine } from "../call-log";
-import type { RememberedFix } from "../hooks/use-call-memory";
 import type { CallFailure } from "../hooks/use-live-call";
 
 /** Plain words for failures: no jokes when something is broken (DESIGN.md voice rules). */
@@ -25,53 +25,70 @@ export const failureCopy: Record<CallFailure, string> = {
 
 type StartProps = {
   name: string;
-  invite: { line: string; aside: string };
-  /** The phrase from the last call that the character will bring back, if any. */
-  remembered?: RememberedFix;
+  /** Pip's topic chips: the one picked, and how to pick another. Absent for anyone else. */
+  topics?: { topic: PipTopic; onTopic: (topic: PipTopic) => void };
   failure?: CallFailure;
   connecting: boolean;
   onStart: () => void;
 };
 
 /**
- * Before the call: the character asks for the mic in its own voice, so the browser prompt that follows has a
- * reason (Google Meet saw +14% grants with a pre-prompt; docs/research/character-call-ux.md).
+ * Before the call: the button, and a line saying the browser will ask for the mic, so the prompt that follows has a
+ * reason (Google Meet saw +14% grants with a pre-prompt; docs/research/character-call-ux.md). No card, so the
+ * character keeps the screen; a failure gets one.
  */
-export function MicPrimer({ name, invite, remembered, failure, connecting, onStart }: StartProps) {
+export function MicPrimer({ name, topics, failure, connecting, onStart }: StartProps) {
+  const button = (
+    <Button size="lg" onClick={onStart} disabled={connecting}>
+      {connecting ? `Calling ${name}…` : failure ? "Try again" : `Talk to ${name}`}
+    </Button>
+  );
   return (
     <Offer
-      card={
-        failure ? (
-          <p role="alert">{failureCopy[failure]}</p>
-        ) : (
-          <>
-            <p>
-              {invite.line} <span className="text-world-muted">{invite.aside}</span>
-            </p>
-            {remembered && <Remembered name={name} fix={remembered} />}
-          </>
-        )
-      }
+      // Before a call the character, the chips and the button speak for themselves: a card only for an error.
+      card={failure && <p role="alert">{failureCopy[failure]}</p>}
       action={
-        <Button size="lg" onClick={onStart} disabled={connecting}>
-          {connecting ? `Calling ${name}…` : failure ? "Try again" : `Talk to ${name}`}
-        </Button>
+        topics ? (
+          <div className="flex flex-col items-center gap-5">
+            <TopicChips {...topics} disabled={connecting} />
+            {button}
+          </div>
+        ) : (
+          button
+        )
       }
       note={`Your browser will ask for the microphone. ${name} only listens during the call.`}
     />
   );
 }
 
+const chipClass =
+  "choice flex min-h-11 items-center gap-1 rounded-sm border-2 border-world-soft bg-world-tint px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus";
+
 /**
- * What the character will bring back from the last call, shown so the learner knows the memory is there (and why
- * the chat may wander towards it). The better phrasing only: the learner's own slip isn't repeated back at them.
+ * What to chat about with Pip: one picked already, so "Talk to Pip" stays one tap. A job interview is Sterling's
+ * (Plus), so that chip goes to him rather than turning Pip into a free interviewer.
  */
-function Remembered({ name, fix }: { name: string; fix: NonNullable<RememberedFix> }) {
+function TopicChips({ topic, onTopic, disabled }: NonNullable<StartProps["topics"]> & { disabled: boolean }) {
   return (
-    <p className="mt-3 border-t-2 border-world-soft pt-3 text-base">
-      <span className="block text-sm text-world-muted">{name} remembers from last time</span>
-      <span className="font-semibold">“{fix.better}”</span>
-    </p>
+    <div role="group" aria-label="What to talk about" className="flex flex-wrap justify-center gap-2">
+      {pipTopicSchema.options.map((option) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={topic === option}
+          data-chosen={topic === option || undefined}
+          disabled={disabled}
+          className={chipClass}
+          onClick={() => onTopic(option)}
+        >
+          {pipTopics[option].label}
+        </button>
+      ))}
+      <Link href="/talk/sterling" className={chipClass}>
+        Job interview <span aria-hidden="true">→</span>
+      </Link>
+    </div>
   );
 }
 
