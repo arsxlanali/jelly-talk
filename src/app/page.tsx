@@ -8,8 +8,16 @@ import {
   TRIAL_DAYS,
   yearlyPerMonth,
 } from "@/features/billing/plans";
-import { cast, castIds, comingCast, lockedCast, takesCalls, type CastId } from "@/features/characters/cast";
+import {
+  cast,
+  castIds,
+  comingCast,
+  readyPlusCast,
+  takesCalls,
+  type CastId,
+} from "@/features/characters/cast";
 import { buttonClass } from "@/components/ui/button";
+import { SampleChat } from "@/components/ui/sample-chat";
 import { PrivacyLink } from "@/components/ui/privacy-link";
 import { ForPlan, FriendButton, LandingStory, RollCall } from "./landing-story";
 
@@ -162,7 +170,9 @@ function MemberButtons() {
   return (
     <div className="flex flex-wrap gap-3">
       <TalkButton>Talk to Pip</TalkButton>
-      {lockedCast.map(({ id }) => takesCalls(id) && <FriendButton key={id} id={id} />)}
+      {readyPlusCast.map(({ id }) => (
+        <FriendButton key={id} id={id} />
+      ))}
     </div>
   );
 }
@@ -207,14 +217,13 @@ function TalkScene() {
       <Title id="talk-title">Chat about your day, out loud.</Title>
       <Card>
         <p>Pip asks, listens and laughs at your jokes. No scripts, no flashcards.</p>
-        <ol aria-label="A sample chat" className="flex flex-col gap-2 text-base">
-          <li className="w-fit max-w-xs rounded-md bg-world-soft px-4 py-2 font-semibold">
-            So what did you do this weekend?
-          </li>
-          <li className="w-fit max-w-xs self-end rounded-md bg-world-ink px-4 py-2 font-semibold text-world-card">
-            I goed to the market with my sister.
-          </li>
-        </ol>
+        <SampleChat
+          label="A sample chat"
+          lines={[
+            { from: "character", text: "So what did you do this weekend?" },
+            { from: "learner", text: "I goed to the market with my sister." },
+          ]}
+        />
       </Card>
     </Scene>
   );
@@ -254,12 +263,11 @@ function CastScene() {
 
 /** What Plus adds and costs, from the plans, never copied. Only friends who take calls today are part of the offer. */
 function PricesCard() {
-  const ready = lockedCast.filter(({ id }) => takesCalls(id));
   return (
     <Card>
       <p>
-        {freeMinutes} minutes a day with Pip, no sign-up. Plus adds {ready.map(({ name }) => name).join(", ")}
-        , longer calls and the full report after every one.
+        {freeMinutes} minutes a day with Pip, no sign-up. Plus adds{" "}
+        {readyPlusCast.map(({ name }) => name).join(", ")}, longer calls and the full report after every one.
       </p>
       <dl className="grid grid-cols-2 gap-3">
         <div className="rounded-sm bg-world-tint p-4">

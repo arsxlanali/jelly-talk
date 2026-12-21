@@ -9,13 +9,13 @@ import {
   plusPlans,
   TRIAL_DAYS,
 } from "@/features/billing/plans";
-import { cast, castIds, comingCast, takesCalls } from "@/features/characters/cast";
+import { cast, castIds, takesCalls } from "@/features/characters/cast";
 import { PricingSection } from "./pricing-section";
 
 const names = (friends: readonly { name: string }[]) =>
   new Intl.ListFormat("en").format(friends.map(({ name }) => name));
 
-/** Who answers a call today: a friend still on the way is named apart, never counted in. */
+/** Who answers a call today: friends still on the way are in plus-friends.tsx, never counted in here. */
 const callable = castIds.filter(takesCalls).map((id) => cast[id]);
 const { yearly, monthly } = plusPlans;
 
@@ -41,17 +41,17 @@ const rows: readonly Row[] = [
   {
     about: "Who you talk to",
     free: names(callable.filter(({ tier }) => tier === "free")),
-    plus: (
-      <>
-        {names(callable)}
-        <Aside>On the way: {names(comingCast)}</Aside>
-      </>
-    ),
+    plus: names(callable),
   },
   {
     about: "Each call",
     free: `Up to ${FREE_CALL_SECONDS / 60} minutes`,
-    plus: `Up to ${PLUS_CALL_SECONDS / 60} minutes`,
+    plus: (
+      <>
+        Up to {PLUS_CALL_SECONDS / 60} minutes
+        <Aside>Starting a call uses its full length</Aside>
+      </>
+    ),
   },
   {
     about: "Your minutes",
