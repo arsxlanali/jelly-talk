@@ -7,7 +7,7 @@ import type { Pose } from "../pose";
 import type { BodyFrame, PodiumFrame, SceneFrame, WallFrame, WordPlace } from "../render/renderer";
 import { RING_TILT, WALL_Z } from "../render/shader";
 import { deepestContact, type StageRect } from "./contact";
-import { Furniture } from "./furniture";
+import { Furniture, type RoomId } from "./furniture";
 
 type Point = { x: number; y: number };
 
@@ -24,8 +24,8 @@ export type Beat = {
   wide: StagePlace;
   narrow: StagePlace;
   mood?: Mood;
-  /** Whose room the beat is in: its jelly furniture pops in around the cast (a call). */
-  room?: CastId;
+  /** The room the beat is in: its jelly furniture pops in around the cast (a call, or setting one up). */
+  room?: RoomId;
 };
 
 /** The stage's camera: half the view height at the bodies' plane, and its distance. Far, so edges barely distort. */
@@ -108,6 +108,9 @@ const DROPS = [
   { far: 1.35, pace: -0.25, tilt: -0.3 },
 ] as const;
 
+/** In a room the call's name and goal stand right above the star, so the drops rise only this share of their way up. */
+const LOW_CEILING = 0.55;
+
 /**
  * Runs the landing's stage: one jelly that travels, changes into other characters, splits into the cast and melts
  * back, in front of a wall whose colour floods in from behind it. Plain TypeScript with no DOM, so the
@@ -124,6 +127,8 @@ export class StageDirector {
   private wide = true;
   private calm = false;
   private time = 0;
+  /** How much of their way up the drops may rise: all of it, or less in a room. */
+  private readonly dropsRise = spring(1);
   /** 1 while bodies split, travel or melt back (they stay stringy, joined by goo), easing to 0 once they stand still. */
   private stir = 0;
   private pointer: Point | undefined;
@@ -307,6 +312,7 @@ export class StageDirector {
   step(dt: number): SceneFrame {
     const delta = Math.min(dt, 0.1);
     this.time += delta;
+    stepSpring(this.dropsRise, this.beat?.room ? LOW_CEILING : 1, ...TRAVEL, delta);
     const poses = this.stepBrains(delta);
     this.moveActors(delta);
     this.stepFlood(delta);
@@ -676,9 +682,10 @@ export class StageDirector {
     const size = star.size.value;
     return DROPS.map(({ far, pace, tilt }, i) => {
       const angle = this.time * pace + i * 2.4;
+      const height = Math.sin(angle) * tilt * 0.45 + Math.sin(this.time * 0.8 + i) * 0.08;
       return [
         star.x.value + Math.cos(angle) * far * size * 0.95,
-        star.y.value + (Math.sin(angle) * tilt * 0.45 + Math.sin(this.time * 0.8 + i) * 0.08) * far * size,
+        star.y.value + (height > 0 ? height * this.dropsRise.value : height) * far * size,
         Math.sin(angle) * far * size * 0.6,
         (0.035 + 0.02 * (i % 3)) * size,
       ] as const;
