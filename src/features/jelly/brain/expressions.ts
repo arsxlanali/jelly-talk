@@ -37,10 +37,12 @@ export type Expression = {
  */
 export const expressions: Record<Mood | Reaction, Expression> = {
   neutral: { smile: 0.35, happy: 0, eyeOpen: 1, mouthOpen: 0, blush: 0.25, tilt: 0, lean: 0 },
+  // Held for a whole screen (the landing's hello, a ready result), so the eyes stay open: `happy` narrows them, and
+  // a squint that is a laugh for half a second reads as half asleep when it stays. `giggle` keeps the full squint.
   happy: {
     smile: 1,
-    happy: 1,
-    eyeOpen: 1,
+    happy: 0.15,
+    eyeOpen: 1.1,
     mouthOpen: 0.2,
     blush: 0.75,
     tilt: 0.12,
@@ -110,7 +112,7 @@ export const expressions: Record<Mood | Reaction, Expression> = {
   },
   encouraging: {
     smile: 0.8,
-    happy: 0.6,
+    happy: 0.1,
     eyeOpen: 1.05,
     mouthOpen: 0.1,
     blush: 0.55,

@@ -4,12 +4,12 @@ import type { ReactNode } from "react";
  * Outline icons for buttons: 24 px, 1.5 px stroke, round joins (DESIGN.md §4). Decorative: the button names them.
  * They never shrink, so a long word squeezes its own space, not the icon.
  */
-function Icon({ children }: { children: ReactNode }) {
+function Icon({ children, className = "size-6" }: { children: ReactNode; className?: string }) {
   return (
     <svg
       aria-hidden
       viewBox="0 0 24 24"
-      className="size-6 shrink-0"
+      className={`${className} shrink-0`}
       fill="none"
       stroke="currentColor"
       strokeWidth={1.5}
@@ -80,8 +80,16 @@ export const AccountRetryIcon = () => (
   </Icon>
 );
 
-export const ChevronIcon = () => (
-  <Icon>
+export const ChevronIcon = ({ className }: { className?: string }) => (
+  <Icon className={className}>
     <path d="M9 5l7 7-7 7" />
+  </Icon>
+);
+
+/** This friend, or this report, comes with Plus. Smaller beside a label than on its own. */
+export const LockIcon = ({ className = "size-5" }: { className?: string }) => (
+  <Icon className={className}>
+    <rect x="5" y="11" width="14" height="10" rx="2" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
   </Icon>
 );

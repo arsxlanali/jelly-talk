@@ -261,9 +261,12 @@ export function toBodyMatrix(tilt: number, lean: number, yaw: number): Matrix {
   return multiply(multiply(unTilt, unLean), unTurn);
 }
 
+/** How milky a body is unless its look says otherwise: solid enough not to be a tinted window onto its own wall. */
+const CLEAR_MILK = 0.3;
+
 /**
  * What a body looks like part way from one character to another: face, colours, ears (a character without them
- * grows or melts them away), middle, floor and density, all blended. Exported for tests.
+ * grows or melts them away), middle, floor, density and milk, all blended. Exported for tests.
  */
 export function blendLooks(a: CharacterLook, b: CharacterLook, t: number) {
   const face = (key: keyof CharacterLook["face"]) => mix(a.face[key], b.face[key], t);
@@ -283,6 +286,7 @@ export function blendLooks(a: CharacterLook, b: CharacterLook, t: number) {
     middle: [mix(a.hitArea.x, b.hitArea.x, t), mix(a.hitArea.y, b.hitArea.y, t)] as const,
     floorY: mix(a.floorY, b.floorY, t),
     density: mix(a.density, b.density, t),
+    milk: mix(a.milk ?? CLEAR_MILK, b.milk ?? CLEAR_MILK, t),
     colors: {
       base: mixRgb(a.colors.base, b.colors.base, t),
       ink: mixRgb(a.colors.ink, b.colors.ink, t),
@@ -322,7 +326,7 @@ function packBody(out: Float32Array, index: number, body: BodyFrame, looks: read
     look.ears,
     look.face,
     [...look.faceExtra, look.middle[1]],
-    [...greyed(look.colors.base, body.grey ?? 0), 0],
+    [...greyed(look.colors.base, body.grey ?? 0), look.milk],
     [...look.colors.ink, 0],
     [...greyed(look.colors.blush, body.grey ?? 0), 0],
     [...look.colors.mouth, pose.mouthShape],
