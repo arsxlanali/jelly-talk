@@ -40,14 +40,18 @@ test("with Plus, the paywall offers to manage or cancel it, and says so when bil
 }) => {
   await plusPlan(page);
   await page.goto("/plus?billing=failed");
-  await expect(page.getByRole("status")).toHaveText("Couldn’t open billing. Try again in a moment.");
+  await expect(page.getByRole("status").filter({ hasText: "Couldn’t open billing" })).toHaveText(
+    "Couldn’t open billing. Try again in a moment.",
+  );
   await expect(page.getByRole("button", { name: "Manage or cancel Plus" })).toBeEnabled();
   await expect(page.getByRole("button", { name: "Start 7 days free" })).toHaveCount(0);
 });
 
 test("coming back from Stripe without paying says nothing was charged", async ({ page }) => {
   await page.goto("/plus?cancelled=1");
-  await expect(page.getByRole("status")).toHaveText("Checkout closed. Nothing was charged.");
+  await expect(page.getByRole("status").filter({ hasText: "Checkout closed" })).toHaveText(
+    "Checkout closed. Nothing was charged.",
+  );
 });
 
 test("the welcome screen waits for the webhook, then lets Sterling out", async ({ page }) => {
@@ -78,6 +82,8 @@ test.describe("on a small phone", () => {
     const stage = page.locator("canvas[data-stage]");
     const heading = page.getByRole("heading", { level: 1 });
     await expect(heading).toBeVisible();
+    // While /plus streams in, its Suspense fallback and the page each draw a stage for a moment: measure the one left.
+    await expect(stage).toHaveCount(1);
     const before = { stage: await stage.boundingBox(), heading: await heading.boundingBox() };
 
     await page.evaluate(() => scrollTo(0, 300));
@@ -92,6 +98,7 @@ test.describe("on a small phone", () => {
 
   test("the landing's stage stays pinned behind its scrolling story", async ({ page }) => {
     await page.goto("/");
+    await expect(page.locator("canvas[data-stage]")).toHaveCount(1);
     await page.evaluate(() => scrollTo(0, 600));
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(400);
     expect((await page.locator("canvas[data-stage]").boundingBox())?.y).toBe(0);
