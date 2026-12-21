@@ -43,13 +43,20 @@ function shownNotice(notice: Props["notice"], plan: PlanState): Props["notice"] 
   return plan === "plus" ? undefined : notice;
 }
 
+/** The offer, or for a member the news that it is theirs. A friend who can't take calls is on the way for both. */
+function titleFor(friend: CastId, plan: PlanState): string {
+  const { name } = cast[friend];
+  if (!takesCalls(friend)) return `${name} is on the way.`;
+  return plan === "plus" ? `${name} is out.` : `Let ${name} out.`;
+}
+
 /** Who takes calls with Plus today, and who is on the way: never sell a friend who can't answer yet. */
 function WhatYouGet({ friend }: { friend: CastId }) {
   const coming = comingCast.map(({ name }) => name).join(" and ");
   return (
     <ul className="flex list-disc flex-col gap-2 pl-5 text-lg marker:text-world-muted">
       <li>
-        {sterling.name}, for {sterling.mode.toLowerCase()}, from today.{" "}
+        {sterling.name}, for {sterling.mode.toLowerCase()}, ready today.{" "}
         {friend === "sterling" ? `${coming} are joining soon.` : `${coming} join as soon as they’re ready.`}
       </li>
       <li>
@@ -64,7 +71,7 @@ function WhatYouGet({ friend }: { friend: CastId }) {
 function AlreadyPlus() {
   return (
     <div className="flex flex-col items-start gap-4">
-      <p className="text-lg">You have Plus. Everyone’s out and waiting.</p>
+      <p className="text-lg">You have Plus. {sterling.name}’s ready when you are.</p>
       <Link href="/talk/sterling" data-world="sterling" className={buttonClass({ size: "lg" })}>
         Talk to {sterling.name}
       </Link>
@@ -106,9 +113,7 @@ type Props = {
 export function PlusStage({ notice, friend, source, children }: Props) {
   const { plan } = usePlan();
   usePaywallViewed(source, plan);
-  const { name } = cast[friend];
   const shown = shownNotice(notice, plan);
-  const onTheWay = !takesCalls(friend);
   return (
     <div data-world={friend} className="relative flex min-h-dvh flex-col bg-world-wall text-world-ink">
       <JellyStage beat={plusBeat(friend)} scrollsWithPage />
@@ -118,7 +123,7 @@ export function PlusStage({ notice, friend, source, children }: Props) {
         <div className="flex flex-col items-start md:min-h-svh">
           <div className="pointer-events-auto flex max-w-xl flex-col gap-6">
             <h1 className="font-display text-5xl leading-none font-semibold text-balance md:text-7xl">
-              {onTheWay ? `${name} is on the way.` : `Let ${name} out.`}
+              {titleFor(friend, plan)}
             </h1>
             <WhatYouGet friend={friend} />
             <section
@@ -132,7 +137,7 @@ export function PlusStage({ notice, friend, source, children }: Props) {
               href="/talk/pip"
               className="w-fit font-semibold text-world-muted underline underline-offset-4"
             >
-              Not now, back to Pip
+              {plan === "plus" ? "Talk to Pip instead" : "Not now, back to Pip"}
             </Link>
           </div>
         </div>

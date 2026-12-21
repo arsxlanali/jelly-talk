@@ -93,6 +93,8 @@ test("with Plus, the pricing page still answers questions but never asks for mon
   await page.goto("/plus");
   await streamedIn(page);
   await expect(page.getByText("You have Plus.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sterling is out.");
+  await expect(page.getByRole("link", { name: "Not now" })).toHaveCount(0);
   await expect(page.getByRole("table", { name: "Free and Plus, side by side" })).toBeVisible();
   await page.getByRole("heading", { name: "How do I cancel?" }).click();
   await expect(page.getByText(/press “Manage or cancel Plus”/)).toBeVisible();
