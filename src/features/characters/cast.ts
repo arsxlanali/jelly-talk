@@ -253,6 +253,8 @@ export const lockedCast = (["sterling", "bloop", "miso"] as const).map((id) => c
 /** Their ids: locked until the visitor has Plus. */
 export const lockedIds: readonly CastId[] = lockedCast.map((character) => character.id);
 
+/** Bloop plays a sound game instead of taking calls (docs/slices/bloop-sounds.md): the Ear round, for Plus. */
+export const playsSoundGame = (id: CastId): boolean => id === "bloop";
 /** Whether a call with them can be started today; the others are shown and say they are on the way. */
 export const takesCalls = (id: CastId): id is CharacterId => characterIdSchema.safeParse(id).success;
 /** The Plus friends who answer today: what Plus can honestly be sold with. */

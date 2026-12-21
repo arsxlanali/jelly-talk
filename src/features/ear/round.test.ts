@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { earPairs, earVoices, soundContrasts } from "@/features/characters/sound-pairs";
-import { buildEarRound, EAR_GOES, earResult, type EarGo } from "./round";
+import { bloopMood, buildEarRound, EAR_GOES, earResult, missesInARow, type EarGo } from "./round";
 
 /** A repeatable stand-in for Math.random (mulberry32). */
 function seeded(seed: number): () => number {
@@ -17,6 +17,9 @@ const [shipSheep] = soundContrasts;
 if (!shipSheep) throw new Error("sound-pairs.ts lists no contrasts");
 
 const count = <T>(items: readonly T[], item: T) => items.filter((other) => other === item).length;
+
+/** A go for a word and its partner, in one voice. */
+const go = (word: string, partner: string): EarGo => ({ word, options: [word, partner], voice: "Kore" });
 
 describe("buildEarRound", () => {
   it.each(soundContrasts.map((contrast) => [contrast.label, contrast] as const))(
@@ -48,8 +51,6 @@ describe("buildEarRound", () => {
 });
 
 describe("earResult", () => {
-  const go = (word: string, partner: string): EarGo => ({ word, options: [word, partner], voice: "Kore" });
-
   it("counts the right answers and lists each mixed-up word once, in order", () => {
     const result = earResult([
       { go: go("ship", "sheep"), picked: "sheep" },
@@ -69,5 +70,35 @@ describe("earResult", () => {
 
   it("has nothing to replay after a perfect round", () => {
     expect(earResult([{ go: go("ship", "sheep"), picked: "ship" }]).mixedUp).toEqual([]);
+  });
+});
+
+describe("bloopMood", () => {
+  const right = { go: go("ship", "sheep"), picked: "ship" };
+  const wrong = { go: go("ship", "sheep"), picked: "sheep" };
+  const after = (...answers: (typeof right)[]) => bloopMood({ step: "answered", answers });
+
+  it("counts only the misses since the last right answer", () => {
+    expect(missesInARow([])).toBe(0);
+    expect(missesInARow([wrong, right, wrong, wrong])).toBe(2);
+    expect(missesInARow([wrong, wrong, right])).toBe(0);
+  });
+
+  it("droops, squints, then gets grumpy as misses pile up", () => {
+    expect(after(right, wrong)).toBe("sad");
+    expect(after(wrong, wrong)).toBe("skeptical");
+    expect(after(wrong, wrong, wrong)).toBe("grumpy");
+    expect(after(wrong, wrong, wrong, wrong, wrong)).toBe("grumpy");
+  });
+
+  it("is happy again the moment you get one right", () => {
+    expect(after(wrong, wrong, wrong, right)).toBe("happy");
+  });
+
+  it("listens while a word plays and cheers a good round", () => {
+    expect(bloopMood({ step: "listening", playing: true })).toBe("listening");
+    expect(bloopMood({ step: "listening", playing: false })).toBeUndefined();
+    expect(bloopMood({ step: "result", result: { right: 12, of: 16, mixedUp: [] } })).toBe("happy");
+    expect(bloopMood({ step: "result", result: { right: 11, of: 16, mixedUp: [] } })).toBe("encouraging");
   });
 });

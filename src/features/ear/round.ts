@@ -1,3 +1,4 @@
+import type { Mood } from "@/features/jelly/brain/expressions";
 import { earPairs, earVoices, type EarVoice, type SoundContrast } from "@/features/characters/sound-pairs";
 
 /** Goes in one Ear round (docs/slices/bloop-sounds.md): enough to hear each word, short enough to replay. */
@@ -68,4 +69,36 @@ export function earResult(answers: readonly EarAnswer[]): EarResult {
     .filter(({ go }, index) => wrong.findIndex((other) => other.go.word === go.word) === index)
     .map(({ go, picked }) => ({ word: go.word, heardAs: picked, voice: go.voice }));
   return { right: answers.length - wrong.length, of: answers.length, mixedUp };
+}
+
+/** How many answers in a row, counting back from the last, were wrong. */
+export function missesInARow(answers: readonly EarAnswer[]): number {
+  const lastRight = answers.findLastIndex(({ go, picked }) => picked === go.word);
+  return answers.length - 1 - lastRight;
+}
+
+/** Misses in a row that make Bloop grumpy at the pair (and say so). */
+export const GRUMPY_AFTER_MISSES = 3;
+
+/** A result at or above this share of right answers makes Bloop happy; below it he encourages. */
+const HAPPY_SHARE = 0.75;
+
+export type EarMoment =
+  | { step: "listening"; playing: boolean }
+  | { step: "answered"; answers: readonly EarAnswer[] }
+  | { step: "result"; result: EarResult };
+
+/**
+ * Bloop's face for the moment (engineer's call: grumpy at the words, never at the learner). He listens with you,
+ * bounces at a right answer, droops at a miss, squints at a second, and is cross at the third in a row, at the
+ * sneaky pair. One right answer brings him straight back.
+ */
+export function bloopMood(moment: EarMoment): Mood | undefined {
+  if (moment.step === "result")
+    return moment.result.right / moment.result.of >= HAPPY_SHARE ? "happy" : "encouraging";
+  if (moment.step === "listening") return moment.playing ? "listening" : undefined;
+  const misses = missesInARow(moment.answers);
+  if (misses === 0) return "happy";
+  if (misses >= GRUMPY_AFTER_MISSES) return "grumpy";
+  return misses === 1 ? "sad" : "skeptical";
 }

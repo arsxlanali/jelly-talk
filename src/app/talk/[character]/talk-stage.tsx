@@ -14,6 +14,7 @@ import {
   castIds,
   characterIdSchema,
   takesCalls,
+  playsSoundGame,
   lockedIds,
   type CastId,
   type CharacterId,
@@ -37,6 +38,8 @@ import {
 } from "@/features/voice/components/call-panels";
 import { SoundIcon, SoundOffIcon } from "@/components/ui/icons";
 import { InterviewSetup, InterviewStart } from "@/features/voice/components/interview-setup";
+import { earProgress, EarRoundPicker, EarRoundPlay } from "@/features/ear/components/ear-round";
+import { useEarRound, type EarRound } from "@/features/ear/hooks/use-ear-round";
 import { useFinishCall } from "@/features/feedback/hooks/use-finish-call";
 import { useLiveCall, type Caller, type LiveCall } from "@/features/voice/hooks/use-live-call";
 
@@ -113,9 +116,9 @@ const pickedBeat = (id: CastId): Beat => ({
 /**
  * A call is just the two of you, at the caller's place: the friends, the podiums and the giant word leave, the
  * caller's jelly furniture pops in, and the caller stands alone in the middle, bigger, with its speech bubble
- * hanging under it (DESIGN.md §4).
+ * hanging under it (DESIGN.md §4). Bloop's Ear round takes the stage the same way.
  */
-const callBeat = (id: CharacterId): Beat => ({
+const callBeat = (id: CastId): Beat => ({
   id: `call-${id}`,
   cast: [id],
   world: id,
@@ -140,9 +143,12 @@ const setupBeat = (id: CharacterId): Beat => ({
   narrow: { x: 0, y: 0.6, size: 0.2 },
 });
 
-/** The scene for the moment: the call, the setup before it, or the character select. */
-function stageBeat(at: { busy: boolean; settingUp: boolean; caller: CharacterId; picked: CastId }): Beat {
+type BeatAt = { busy: boolean; settingUp: boolean; playing: boolean; caller: CharacterId; picked: CastId };
+
+/** The scene for the moment: the call, Bloop's round, the setup before a call, or the character select. */
+function stageBeat(at: BeatAt): Beat {
   if (at.busy) return callBeat(at.caller);
+  if (at.playing) return callBeat(at.picked);
   return at.settingUp ? setupBeat(at.caller) : pickedBeat(at.picked);
 }
 
@@ -191,6 +197,24 @@ function useCaller(plus: boolean): Caller {
   return { isAnonymous, tier: plus ? "plus" : "free" };
 }
 
+/** The caller's face in a call: what it is saying, or sad when the call ran out of time. */
+function useCallMood(call: LiveCall): Mood {
+  const spoken = useSpokenMood(call.lines);
+  return useTimeoutSadness(call) ? "sad" : spoken;
+}
+
+/**
+ * Bloop's Ear round when he is picked: his mood follows the round (the call's mood otherwise), and the select holds
+ * still while it runs.
+ */
+type SoundGameState = { ear: EarRound; playing: boolean; mood: Mood };
+
+function useSoundGame(picked: CastId, callMood: Mood): SoundGameState {
+  const ear = useEarRound();
+  const on = playsSoundGame(picked);
+  return { ear, playing: on && ear.stage.step !== "picking", mood: (on ? ear.mood : undefined) ?? callMood };
+}
+
 /** Nobody locked: a Plus visitor. One array, so the stage sees the same value every render. */
 const noneLocked: readonly CastId[] = [];
 
@@ -208,15 +232,15 @@ export function TalkStage({ initial }: { initial: CastId }) {
   const caller: CharacterId = callable.success ? callable.data : "pip";
   const call = useLiveCall(caller, useCaller(plus));
   const finish = useFinishCall(call, caller);
-  const spokenMood = useSpokenMood(call.lines);
-  const mood: Mood = useTimeoutSadness(call) ? "sad" : spokenMood;
+  const game = useSoundGame(picked, useCallMood(call));
+  const { mood } = game;
   const [panels, setPanels] = useState<Panels>({ captions: true, transcript: false });
   const live = call.status === "live";
   const busy = live || call.status === "starting";
   const transcriptOpen = panels.transcript && live;
   useCallShortcuts(call, live, setPanels);
   /** In a call or its setup the select holds still: no picking, no arrow keys. */
-  const held = busy || settingUp;
+  const held = busy || settingUp || game.playing;
   useArrowKeys(step, !held);
   const touch = useTouchAnswers({ character: caller, inCall: live, sendNote: call.sendNote });
   const { name } = cast[picked];
@@ -228,7 +252,7 @@ export function TalkStage({ initial }: { initial: CastId }) {
       className={`flex min-h-dvh flex-col bg-world-wall text-world-ink transition-colors duration-slow ${transcriptOpen ? "lg:pr-104" : ""}`}
     >
       <JellyStage
-        beat={stageBeat({ busy, settingUp, caller, picked })}
+        beat={stageBeat({ busy, settingUp, playing: game.playing, caller, picked })}
         spotlight={picked}
         locked={plus ? noneLocked : lockedIds}
         onSelect={held ? undefined : pick}
@@ -257,14 +281,13 @@ export function TalkStage({ initial }: { initial: CastId }) {
           <CallControls call={call} name={name} panels={panels} setPanels={setPanels} />
         </>
       ) : (
-        <>
-          <TalkNav name={name} soundOn={touch.soundOn} onSound={touch.toggleSound} />
-          <BeforeCall
-            select={{ picked, onStep: step, hint: !explored, plus }}
-            friend={{ picked, plus, call, finish }}
-            setup={{ open: settingUp, set: setSettingUp }}
-          />
-        </>
+        <AwayFromCall
+          game={game}
+          nav={{ name, soundOn: touch.soundOn, onSound: touch.toggleSound }}
+          select={{ picked, onStep: step, hint: !explored, plus }}
+          friend={{ picked, plus, call, finish, ear: game.ear }}
+          setup={{ open: settingUp, set: setSettingUp }}
+        />
       )}
       <TranscriptPanel lines={call.lines} name={name} open={transcriptOpen} />
     </div>
@@ -357,29 +380,68 @@ const LAST_SECONDS = 30;
  */
 type HeaderProps = { name: string; clock: LiveCall["clock"]; progress: string | undefined };
 
+/** A call's header: who, the time left (in the rim colour for the last seconds), and the interview's step. */
 function CallHeader({ name, clock, progress }: HeaderProps) {
   const last = clock !== undefined && clock.left <= LAST_SECONDS;
   return (
-    <header className="relative z-30 flex flex-col items-center pt-4 text-center">
-      <p className="font-display text-3xl font-semibold">{name}</p>
-      <p
-        className={`font-semibold tabular-nums transition-colors duration-slow ${last ? "text-world-rim" : "text-world-muted"}`}
-      >
-        {clock ? (
+    <StageHeader
+      name={name}
+      line={
+        clock ? (
           <>
             <span className="sr-only">Time left: </span>
             {Math.floor(clock.left / 60)}:{String(clock.left % 60).padStart(2, "0")}
           </>
         ) : (
           "Calling…"
-        )}
-      </p>
+        )
+      }
+      lineClass={last ? "tabular-nums text-world-rim" : "tabular-nums text-world-muted"}
+      progress={progress}
+    />
+  );
+}
+
+type StageHeaderProps = { name: string; line: ReactNode; lineClass: string; progress: string | undefined };
+
+/** Over a character who has the stage (a call, Bloop's round): its name, a line under it, and how far along. */
+function StageHeader({ name, line, lineClass, progress }: StageHeaderProps) {
+  return (
+    <header className="relative z-30 flex flex-col items-center pt-4 text-center">
+      <p className="font-display text-3xl font-semibold">{name}</p>
+      <p className={`font-semibold transition-colors duration-slow ${lineClass}`}>{line}</p>
       {progress && (
         <p aria-live="polite" className="mt-1 text-sm font-semibold text-world-muted">
           {progress}
         </p>
       )}
     </header>
+  );
+}
+
+type AwayProps = BeforeCallProps & { game: SoundGameState; nav: NavProps };
+
+/** Outside a call: Bloop's round when it runs (it has the stage, as a call does), else the nav and the select. */
+function AwayFromCall({ game, nav, ...before }: AwayProps) {
+  if (game.playing) return <SoundGame name={nav.name} round={game.ear} />;
+  return (
+    <>
+      <TalkNav {...nav} />
+      <BeforeCall {...before} />
+    </>
+  );
+}
+
+/** Bloop's round on its own stage: the header a call has, and the round where the call's controls sit. */
+function SoundGame({ name, round }: { name: string; round: EarRound }) {
+  const { line, progress } = earProgress(round);
+  return (
+    <>
+      <StageHeader name={name} line={line} lineClass="text-world-muted" progress={progress} />
+      <div className="sticky bottom-0 z-10 mt-auto flex justify-center px-4 pb-6">
+        <EarRoundPlay round={round} />
+      </div>
+    </>
   );
 }
 
@@ -492,10 +554,11 @@ function ComingSoon({ id }: { id: CastId }) {
   );
 }
 
-type FriendProps = Omit<BodyProps, "caller"> & { picked: CastId };
+type FriendProps = Omit<BodyProps, "caller"> & { picked: CastId; ear: EarRound };
 
 /** Under the picked friend: a note that they're coming, the way to Plus, or their call. */
-function FriendBody({ picked, plus, call, finish, onSetUp }: FriendProps) {
+function FriendBody({ picked, plus, call, finish, onSetUp, ear }: FriendProps) {
+  if (playsSoundGame(picked)) return plus ? <EarRoundPicker round={ear} /> : <UnlockOffer id={picked} />;
   // Asked before the plan: a friend who can't take calls is never offered for sale.
   if (!takesCalls(picked)) return <ComingSoon id={picked} />;
   if (cast[picked].tier === "plus" && !plus) return <UnlockOffer id={picked} />;
