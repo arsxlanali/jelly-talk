@@ -8,7 +8,7 @@ import { HomePill } from "@/components/ui/home-pill";
 import { PaywallNotice, PlanForm } from "@/features/billing/components/paywall";
 import { usePlan, type PlanState } from "@/features/billing/hooks/use-plan";
 import { PLUS_CALL_SECONDS, PLUS_SECONDS_PER_DAY, PLUS_SECONDS_PER_MONTH } from "@/features/billing/plans";
-import { cast, type CastId } from "@/features/characters/cast";
+import { cast, comingCast, takesCalls, type CastId } from "@/features/characters/cast";
 import { JellyStage } from "@/features/jelly/components/jelly-stage";
 import type { Beat } from "@/features/jelly/stage/director";
 import { track } from "@/lib/analytics";
@@ -45,7 +45,7 @@ function shownNotice(notice: Props["notice"], plan: PlanState): Props["notice"] 
 
 /** Who takes calls with Plus today, and who is on the way: never sell a friend who can't answer yet. */
 function WhatYouGet({ friend }: { friend: CastId }) {
-  const coming = (["bloop", "miso"] as const).map((id) => cast[id].name).join(" and ");
+  const coming = comingCast.map(({ name }) => name).join(" and ");
   return (
     <ul className="flex list-disc flex-col gap-2 pl-5 text-lg marker:text-world-muted">
       <li>
@@ -106,8 +106,7 @@ export function PlusStage({ notice, friend, source }: Props) {
   usePaywallViewed(source, plan);
   const { name } = cast[friend];
   const shown = shownNotice(notice, plan);
-  // Sterling takes Plus calls today; Bloop and Miso are still on the way.
-  const onTheWay = friend !== "sterling";
+  const onTheWay = !takesCalls(friend);
   return (
     <div data-world={friend} className="relative flex min-h-dvh flex-col bg-world-wall text-world-ink">
       <JellyStage beat={plusBeat(friend)} scrollsWithPage />

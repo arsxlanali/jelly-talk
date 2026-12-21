@@ -13,6 +13,7 @@ import {
   cast,
   castIds,
   characterIdSchema,
+  takesCalls,
   lockedIds,
   type CastId,
   type CharacterId,
@@ -496,9 +497,8 @@ type FriendProps = Omit<BodyProps, "caller"> & { picked: CastId };
 /** Under the picked friend: their call if they take calls, otherwise the way to Plus, or a note that they're coming. */
 function FriendBody({ picked, plus, call, finish, onSetUp }: FriendProps) {
   if (cast[picked].tier === "plus" && !plus) return <UnlockOffer id={picked} />;
-  const callable = characterIdSchema.safeParse(picked);
-  if (callable.success)
-    return <CallBody call={call} caller={callable.data} finish={finish} plus={plus} onSetUp={onSetUp} />;
+  if (takesCalls(picked))
+    return <CallBody call={call} caller={picked} finish={finish} plus={plus} onSetUp={onSetUp} />;
   return <ComingSoon id={picked} />;
 }
 
