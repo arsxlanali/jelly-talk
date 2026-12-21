@@ -1,13 +1,14 @@
 import type { ButtonHTMLAttributes } from "react";
 
 /** What a button is for. The looks themselves live in `button.css`. */
-export type ButtonKind = "jelly" | "quiet" | "soft" | "danger";
+export type ButtonKind = "jelly" | "pale" | "quiet" | "soft" | "danger";
 export type ButtonSize = "sm" | "md" | "lg" | "icon" | "icon-lg" | "icon-xl";
 export type ButtonLook = { kind?: ButtonKind; size?: ButtonSize };
 
 // Whole class names, written out, so Tailwind finds them when it scans the source.
 const kinds: Record<ButtonKind, string> = {
   jelly: "jelly-surface jelly",
+  pale: "jelly-surface jelly jelly-card",
   quiet: "button-quiet squish",
   soft: "button-soft squish",
   danger: "button-danger squish",

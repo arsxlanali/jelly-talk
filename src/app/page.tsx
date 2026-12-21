@@ -9,6 +9,7 @@ import {
 } from "@/features/billing/plans";
 import { cast, castIds, lockedCast, type CastId } from "@/features/characters/cast";
 import { buttonClass } from "@/components/ui/button";
+import { PrivacyLink } from "@/components/ui/privacy-link";
 import { LandingStory, RollCall } from "./landing-story";
 
 const freeMinutes = FREE_CALL_SECONDS / 60;
@@ -237,7 +238,8 @@ function StartScene() {
           </div>
         </dl>
         <p className="text-sm font-semibold text-world-muted">
-          {TRIAL_DAYS} days free. Cancel before day {TRIAL_DAYS} and you pay nothing.
+          {TRIAL_DAYS} days free. Cancel before day {TRIAL_DAYS} and you pay nothing.{" "}
+          <PrivacyLink>Privacy</PrivacyLink>
         </p>
         <TalkButton>Talk to Pip</TalkButton>
       </Card>

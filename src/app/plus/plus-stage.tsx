@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import { useFormStatus } from "react-dom";
 import { buttonClass } from "@/components/ui/button";
 import { HomePill } from "@/components/ui/home-pill";
@@ -10,6 +11,8 @@ import { PLUS_CALL_SECONDS, PLUS_SECONDS_PER_DAY, PLUS_SECONDS_PER_MONTH } from 
 import { cast, type CastId } from "@/features/characters/cast";
 import { JellyStage } from "@/features/jelly/components/jelly-stage";
 import type { Beat } from "@/features/jelly/stage/director";
+import { track } from "@/lib/analytics";
+import type { BrowserEvents } from "@/lib/analytics-events";
 import { checkout, manageBilling } from "./actions";
 
 /** The friend the visitor came for, on their own wall: beside the offer on wide screens, above it on a phone. */
@@ -82,10 +85,25 @@ function ManageButton() {
   );
 }
 
-type Props = { notice: keyof typeof notices | undefined; friend: CastId };
+type Source = BrowserEvents["paywall_viewed"]["source"] | undefined;
 
-export function PlusStage({ notice, friend }: Props) {
+/** Counts a paywall view once the plan is known to be Free: with Plus this page is billing, not a paywall. */
+function usePaywallViewed(source: Source, plan: PlanState) {
+  useEffect(() => {
+    if (source && plan === "free") track("paywall_viewed", { source });
+  }, [source, plan]);
+}
+
+type Props = {
+  notice: keyof typeof notices | undefined;
+  friend: CastId;
+  /** Which door led here; undefined when this isn't a new view (the loading fallback, or back from Stripe). */
+  source: Source;
+};
+
+export function PlusStage({ notice, friend, source }: Props) {
   const { plan } = usePlan();
+  usePaywallViewed(source, plan);
   const { name } = cast[friend];
   const shown = shownNotice(notice, plan);
   // Sterling takes Plus calls today; Bloop and Miso are still on the way.

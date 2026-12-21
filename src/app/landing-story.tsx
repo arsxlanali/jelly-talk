@@ -13,6 +13,8 @@ import {
   type RefObject,
 } from "react";
 import { usePlan } from "@/features/billing/hooks/use-plan";
+import { ConsentBar } from "@/features/consent/components/consent-bar";
+import { useConsent } from "@/features/consent/hooks/use-consent";
 import { cast, castIds, lockedIds, type CastId } from "@/features/characters/cast";
 import { JellyStage, PlusPadlock } from "@/features/jelly/components/jelly-stage";
 import { SpeechBubble } from "@/features/jelly/components/speech-bubble";
@@ -21,6 +23,7 @@ import type { Beat } from "@/features/jelly/stage/director";
 import { Button, buttonClass } from "@/components/ui/button";
 import { NamePlate } from "@/components/ui/name-plate";
 import { SoundIcon, SoundOffIcon } from "@/features/voice/components/icons";
+import { track } from "@/lib/analytics";
 import { beats, openingBeat } from "./landing-beats";
 
 /** What Pip's bar offers to talk about, one after another. */
@@ -217,6 +220,11 @@ export function LandingStory({ children }: { children: ReactNode }) {
   const { beat, spotlight, choose } = useRollCall(useActiveScene(story));
   const touch = useTouchAnswers({ character: "pip", inCall: false, sendNote: noCall });
   const plus = usePlan().plan === "plus";
+  const consent = useConsent();
+  // Counted at the yes, not at the load: before it nothing may be sent.
+  useEffect(() => {
+    if (consent === "granted") track("landing_viewed", {});
+  }, [consent]);
   return (
     <div
       ref={story}
@@ -242,7 +250,12 @@ export function LandingStory({ children }: { children: ReactNode }) {
         {/* Click-through like each chapter: only the text takes touches, so the cast behind can be poked. */}
         <main className="pointer-events-none relative z-10">{children}</main>
       </SpotlightContext>
-      <StoryBar lead={spotlight ?? beat.cast[0] ?? "pip"} />
+      {/* The question borrows the bar's place, so on a phone it never covers a chapter's own button. */}
+      {consent === "pending" ? (
+        <ConsentBar world={beat.world} />
+      ) : (
+        <StoryBar lead={spotlight ?? beat.cast[0] ?? "pip"} />
+      )}
     </div>
   );
 }
