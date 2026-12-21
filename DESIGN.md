@@ -209,7 +209,8 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   _topic_ with Pip", topics cycling) keep a call one tap away. Without a GPU the cast stands as still drawings.
 - **Page changes:** the View Transitions API between talk and result where supported, otherwise an instant swap.
 - **Loading:** skeletons shaped like the content, with a gentle shimmer; Pip "thinking" while feedback generates.
-- **`prefers-reduced-motion`:** the jelly keeps blinking and changing expression but drops breathing, wobble and bounce; no button squish, shimmer or view transitions. On the landing, characters, colours and words change in place (no travel, morph or flood) and the bar's topics hold still.
+- **In-page links scroll, never jump:** `scroll-behavior: smooth` on `html` (with `data-scroll-behavior="smooth"`, so Next keeps route changes and Back instant). Any new button that moves down the page gets it for free.
+- **`prefers-reduced-motion`:** the jelly keeps blinking and changing expression but drops breathing, wobble and bounce; no button squish, shimmer or view transitions. On the landing, characters, colours and words change in place (no travel, morph or flood) and the bar's topics hold still. In-page links jump.
 
 ## 6. States (every screen)
 
