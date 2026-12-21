@@ -700,7 +700,8 @@ nextjs` and redeploying fixed it.
 - **"Plus" in the menu led to the wrong place.** It jumped to the last chapter of the landing. It says "Pricing" now and
   opens `/plus`.
 - **We were offering friends who can't answer.** Bloop and Miso had the same "Unlock" as Sterling. One helper,
-  `takesCalls`, now decides for the landing, the talk screen and the paywall.
+  `takesCalls`, now decides for the landing, the talk screen and the paywall. The first version missed one case: the
+  talk screen asked for the plan first, so free visitors still got "Unlock Bloop" there. Only members were tested.
 - **The paywall greeted members like strangers:** "Let Sterling out", "Not now", and "Everyone's out and waiting" with
   two of four still on the way. Members have their own words there now.
 - **Writing the answers showed product gaps, not fixed here:**
