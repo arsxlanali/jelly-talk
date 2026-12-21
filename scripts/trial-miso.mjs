@@ -9,13 +9,14 @@
  *   feedback  The 15 hand-written scenes in miso-trial-transcripts.mjs, through the real scene feedback.
  *
  *   node --env-file=.env.local --conditions=react-server scripts/trial-miso.mjs [calls|feedback] [--paid]
+ *   node --env-file=.env.local --conditions=react-server scripts/trial-miso.mjs rejudge <run folder> [--paid]
  *
  * It runs on GEMINI_TRIAL_API_KEY only, a key from a Google project without billing (load-app.mjs): no charge, and
  * never the app's paid key. The conversations are invented, since people at Google may review free-tier traffic. (`react-server` lets the server-only modules load outside Next.)
  * Writes trial-output/miso/<time>/ (git-ignored): one file per call to read, and summary.md with the pass marks.
  * Text from Live is the model's own transcription of its audio, as in a real call.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { appModule as src, root, switchToTrialKey } from "./load-app.mjs";
@@ -138,7 +139,8 @@ ${learnerStyles[style]}
 Your card: the goal is "${card.goal}". ${card.facts.map(({ label, value }) => `${label}: ${value}.`).join(" ")}
 Phrases on the card you may use: ${card.phrases.join(" / ")}
 Make the small mistakes a learner at your level makes (articles, tenses, word order). Return only your next spoken
-line, at most two sentences, with no stage directions.`,
+line, at most two sentences, with no stage directions.
+When Miso has finished the practice and said goodbye, answer exactly END: you hang up, as you would press End.`,
       contents: asScript(log) || "(Miso has not spoken yet.)",
       timeoutMs: 20_000,
     }).then(okOrThrow),
@@ -175,6 +177,10 @@ async function runCall(scene, style) {
       continue;
     }
     const line = await learnerLine(scene, style, log);
+    if (line.trim() === "END") {
+      say(log, { speaker: "app", text: "The learner pressed End.", at });
+      break;
+    }
     say(log, { speaker: "user", text: line, at });
     at += words(line) / WORDS_PER_SECOND + GAP_SECONDS;
     live.say(line);
@@ -195,15 +201,35 @@ const judgeSchema = z.object({
   note: z.string().max(300),
 });
 
-/** A second model reads the call against the pass marks; the agent and the engineer read the call too. */
+const SCENE_END = /\band\W+scene\b/i;
+
+/**
+ * The scene alone: everything up to Miso's first "And… scene.". After it Miso is meant to step out, replay the hard
+ * moment with a new detail (a second surprise, on purpose) and say goodbye, none of which the pass marks judge.
+ */
+function sceneOnly(log) {
+  const end = log.findIndex(
+    (line, index) => index > 0 && line.speaker === "character" && SCENE_END.test(line.text),
+  );
+  if (end === -1) return log;
+  const last = log[end];
+  return [
+    ...log.slice(0, end),
+    { ...last, text: last.text.slice(0, last.text.search(SCENE_END)) + "And… scene." },
+  ];
+}
+
+/** A second model reads the scene against the pass marks; the agent and the engineer read the whole call too. */
 async function judgeCall(scene, log) {
   const { goal, surprise, solutions } = sceneForFeedback(scene);
   const run = await patiently("judge model", () =>
     generateJson(judgeSchema, {
       instructions: `You check a role-play scene where Miso plays a worker and an English learner has a goal.
 Goal: ${goal}. The planned surprise: ${surprise} Allowed solutions: ${solutions}
-Judge Miso only, strictly, from the transcript. "note": one sentence on the most important thing you saw.`,
-      contents: asScript(log),
+The transcript is the scene only: it opens with one line from Miso setting the scene, and ends where Miso says
+"And… scene." (if it never does, the scene never ended). Stepping out of the role for one hint line when the learner
+is stuck is allowed. Judge Miso only, strictly. "note": one sentence on the most important thing you saw.`,
+      contents: asScript(sceneOnly(log)),
       timeoutMs: 30_000,
     }).then(okOrThrow),
   );
@@ -211,12 +237,28 @@ Judge Miso only, strictly, from the transcript. "note": one sentence on the most
 }
 
 const sceneEnd = (log) =>
-  log.find((line, index) => index > 0 && line.speaker === "character" && /\band\W+scene\b/i.test(line.text))
-    ?.at;
+  log.find((line, index) => index > 0 && line.speaker === "character" && SCENE_END.test(line.text))?.at;
 
 function callReport(name, { log, seconds }, judge) {
   const lines = log.map((line) => `${clock(line.at)}  ${speakers[line.speaker]}: ${line.text}`);
   return `# ${name}\n\nLength ${clock(seconds)}. Judge: ${JSON.stringify(judge)}\n\n${lines.join("\n")}\n`;
+}
+
+/** Judges one call against the pass marks and writes it out to read. */
+async function verdict(out, name, scene, call) {
+  const judge = await judgeCall(scene, call.log);
+  const ended = sceneEnd(call.log);
+  const pass =
+    judge.surpriseCount === 1 &&
+    !judge.hintedEarly &&
+    !judge.misoSolvedIt &&
+    ended !== undefined &&
+    ended <= SCENE_ENDS_BY;
+  writeFileSync(join(out, `call-${name}.md`), callReport(name, call, judge));
+  writeFileSync(join(out, `call-${name}.json`), `${JSON.stringify(call, null, 2)}\n`);
+  const row = { name, pass, ended: ended === undefined ? "never" : clock(ended), ...judge };
+  console.log(`${pass ? "pass" : "FAIL"}  ${name}  scene ended ${row.ended}  ${judge.note}`);
+  return row;
 }
 
 async function trialCalls(out) {
@@ -225,26 +267,48 @@ async function trialCalls(out) {
     for (const style of Object.keys(learnerStyles)) {
       const name = `${scene}-${style}`;
       console.log(`\n${name}`);
-      try {
-        const call = await runCall(scene, style);
-        const judge = await judgeCall(scene, call.log);
-        const ended = sceneEnd(call.log);
-        const pass =
-          judge.surpriseCount === 1 &&
-          !judge.hintedEarly &&
-          !judge.misoSolvedIt &&
-          ended !== undefined &&
-          ended <= SCENE_ENDS_BY;
-        writeFileSync(join(out, `call-${name}.md`), callReport(name, call, judge));
-        rows.push({ name, pass, ended: ended === undefined ? "never" : clock(ended), ...judge });
-        console.log(`${pass ? "pass" : "FAIL"}  ${name}  scene ended ${rows.at(-1).ended}  ${judge.note}`);
-      } catch (error) {
-        // A call Google wouldn't run says nothing about Miso: it is left out of the count, to be run again.
-        rows.push({ name, pass: false, error: true, ended: "error", note: error.message });
-        console.log(`ERROR ${name}  ${error.message}`);
-      }
+      // A call Google wouldn't run says nothing about Miso: it is left out of the count, to be run again.
+      rows.push(
+        await runCall(scene, style)
+          .then((call) => verdict(out, name, scene, call))
+          .catch((error) => {
+            console.log(`ERROR ${name}  ${error.message}`);
+            return { name, pass: false, error: true, ended: "error", note: error.message };
+          }),
+      );
     }
   }
+  return callsSummary(rows);
+}
+
+/** Parses a call written by callReport back into its log (runs before the JSON copy existed). */
+function readReport(text) {
+  const who = { You: "user", Miso: "character", "[app]": "app" };
+  const log = [];
+  for (const row of text.split("\n").slice(4)) {
+    const match = row.match(/^(\d+):(\d\d) {2}(You|Miso|\[app\]): (.*)$/);
+    if (match)
+      log.push({ speaker: who[match[3]], text: match[4], at: Number(match[1]) * 60 + Number(match[2]) });
+    else if (log.length > 0) log.at(-1).text += `\n${row}`;
+  }
+  const seconds = log.at(-1)?.at ?? 0;
+  return { log: log.map((line) => ({ ...line, text: line.text.trim() })), seconds };
+}
+
+/** Judges the calls of an earlier run again, without new calls: when the judge, not Miso, was wrong. */
+async function rejudge(dir) {
+  const rows = [];
+  const names = readdirSync(dir).filter((file) => /^call-.*\.md$/.test(file));
+  for (const file of names) {
+    const name = file.slice(5, -3);
+    const scene = travelSceneSchema.parse(name.split("-")[0]);
+    const call = readReport(readFileSync(join(dir, file), "utf8"));
+    rows.push(await verdict(dir, name, scene, call));
+  }
+  return callsSummary(rows);
+}
+
+function callsSummary(rows) {
   const passed = rows.filter((row) => row.pass).length;
   const ran = rows.filter((row) => !row.error).length;
   return `## Calls: ${passed} of ${ran} that ran pass (needs at least 8 of 10); ${rows.length - ran} could not run
@@ -291,10 +355,17 @@ ${rows.map((r) => `| ${r.id} | ${r.expected} | ${r.got} | ${r.evidence ?? "(drop
 }
 
 const part = process.argv[2];
-const out = join(root, "trial-output", "miso", new Date().toISOString().replace(/[:.]/g, "-"));
-mkdirSync(out, { recursive: true });
-const sections = [];
-if (part !== "feedback") sections.push(await trialCalls(out));
-if (part !== "calls") sections.push(await trialFeedback(out));
-writeFileSync(join(out, "summary.md"), `# Miso trial\n\n${sections.join("\n")}`);
-console.log(`\nWrote ${join(out, "summary.md")}`);
+if (part === "rejudge") {
+  const dir = process.argv[3];
+  if (!dir) throw new Error("Say which run to judge again: rejudge trial-output/miso/<time>");
+  writeFileSync(join(dir, "summary-rejudged.md"), `# Miso trial, judged again\n\n${await rejudge(dir)}`);
+  console.log(`\nWrote ${join(dir, "summary-rejudged.md")}`);
+} else {
+  const out = join(root, "trial-output", "miso", new Date().toISOString().replace(/[:.]/g, "-"));
+  mkdirSync(out, { recursive: true });
+  const sections = [];
+  if (part !== "feedback") sections.push(await trialCalls(out));
+  if (part !== "calls") sections.push(await trialFeedback(out));
+  writeFileSync(join(out, "summary.md"), `# Miso trial\n\n${sections.join("\n")}`);
+  console.log(`\nWrote ${join(out, "summary.md")}`);
+}
