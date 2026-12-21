@@ -239,6 +239,15 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
 - **In-page links scroll, never jump:** `scroll-behavior: smooth` on `html` (with `data-scroll-behavior="smooth"`, so Next keeps route changes and Back instant). Any new button that moves down the page gets it for free.
 - **`prefers-reduced-motion`:** the jelly keeps blinking and changing expression but drops breathing, wobble and bounce; no button squish or skeleton pulse. On the landing, characters, colours and words change in place (no travel, morph or flood) and the bar's topics hold still. In-page links jump.
 
+- **Your practice has a tab per friend** (Pip, Sterling, Bloop, Miso, in the cast's order; Pip's opens first,
+  `?with=` opens another). The page wears the open friend's world and the friend stands beside their reports, live,
+  as on a result. A switch moves the tab, the wall (a `duration-slow` colour fade) and the friend (the same pop and
+  morph as the landing's roll call) at once; the reports slide out toward where you came from and the next friend's
+  slide in a beat later (`.tab-next` / `.tab-back`, React's `<ViewTransition>`), only the reports moving while the
+  rest of the page stays live. Reduced motion keeps the fade and drops the slide. Four equal tabs in one row on a
+  phone, the dot and padlock over the name. A friend without saved reports says so in their own words (Bloop doesn't
+  keep score yet, Miso is on the way); a Plus friend on the free plan still shows past calls and leads to Plus.
+
 ## 6. States (every screen)
 
 | State       | Pattern                                                                                                         |
