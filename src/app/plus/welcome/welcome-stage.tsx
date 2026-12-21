@@ -36,7 +36,10 @@ export function WelcomeStage() {
   const unlocked = plan === "plus";
   return (
     <div data-world="sterling" className="relative flex min-h-dvh flex-col bg-world-wall text-world-ink">
-      <JellyStage beat={welcomeBeat(unlocked ? "happy" : gaveUp ? "encouraging" : "thinking")} />
+      <JellyStage
+        beat={welcomeBeat(unlocked ? "happy" : gaveUp ? "encouraging" : "thinking")}
+        scrollsWithPage
+      />
       <HomePill />
       <main className="pointer-events-none relative z-10 flex flex-1 px-6 pt-64 pb-16 md:items-center md:px-16 md:pt-0 md:pb-28">
         <div className="pointer-events-auto max-w-xl">

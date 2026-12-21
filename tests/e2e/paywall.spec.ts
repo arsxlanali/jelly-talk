@@ -54,3 +54,31 @@ test("with Plus, a friend who can't take calls yet says so instead of asking for
   await expect(page.getByText("Bloop is still learning their lines.")).toBeVisible();
   await expect(page.getByRole("link", { name: /Unlock/ })).toHaveCount(0);
 });
+
+test.describe("on a small phone", () => {
+  test.use({ viewport: { width: 375, height: 667 } });
+
+  test("the paywall's character scrolls away with the text instead of sliding over it", async ({ page }) => {
+    await page.goto("/plus");
+    const stage = page.locator("canvas[data-stage]");
+    const heading = page.getByRole("heading", { level: 1 });
+    await expect(heading).toBeVisible();
+    const before = { stage: await stage.boundingBox(), heading: await heading.boundingBox() };
+
+    await page.evaluate(() => scrollTo(0, 300));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200);
+    const after = { stage: await stage.boundingBox(), heading: await heading.boundingBox() };
+
+    // Both moved up by the same distance: the character keeps its place above the heading.
+    const moved = (before.heading?.y ?? 0) - (after.heading?.y ?? 0);
+    expect(moved).toBeGreaterThan(200);
+    expect((before.stage?.y ?? 0) - (after.stage?.y ?? 0)).toBeCloseTo(moved, 0);
+  });
+
+  test("the landing's stage stays pinned behind its scrolling story", async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(() => scrollTo(0, 600));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(400);
+    expect((await page.locator("canvas[data-stage]").boundingBox())?.y).toBe(0);
+  });
+});
