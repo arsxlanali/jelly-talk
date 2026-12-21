@@ -504,3 +504,29 @@ nextjs` and redeploying fixed it.
   without the brief instead of failing. Memory is one lookup of the last finished Sterling call (role, fixes, tip),
   backed by a new `(user_id, character_id, started_at)` index. The feedback also aims "next time" at the ad's
   requirements.
+
+## Pip remembers your fix (slice 3)
+
+- **Why:** every call with Pip started from zero; the fixes on the result screen were never used again. Research:
+  learners complain that apps don't follow up on mistakes, and a correction sticks best when it is used again in a
+  new situation. The engineer chose Pip's own calls only (an interview phrase doesn't fit a chat about your day) and
+  Free as well as Plus, since the moment Pip remembers is what brings someone back for a second call.
+- **How:** one lookup, `readLastFix`, reads only `feedback->fixes->0` of the newest finished Pip call (served by the
+  user-character index). It feeds both Pip's instructions and the talk screen's "Pip remembers from last time" line,
+  so they can't disagree. The phrase is quoted as data with the same flattening as Sterling's notes, so text that
+  tries to give orders stays one quoted line. Pip already never corrects out loud, so his note asks him to set up
+  a natural moment for the better phrasing, notice it once if it comes, and never quiz.
+- **Cost:** no new model call; about 60 more instruction tokens, which Live bills again on each turn. Only the top
+  fix is kept for that reason.
+- **Tested live, and the first note was wrong.** The engineer's account had only Sterling calls, so the memory
+  route rightly said nothing; unit tests couldn't reach the JSON path. So: the real `readLastFix` against a throwaway
+  local Supabase (newest finished Pip call wins, too-short calls and Sterling ignored, no learner sees another's),
+  then real Gemini calls with Chromium's fake mic playing a `say` recording, app pointed at local Supabase so nothing
+  touched the real project. The first run showed Pip praising the learner ("Ooh, look at you!", the note's own
+  example, word for word, every turn) while they repeated the same slip. The note now has no quoted example and
+  allows praise only if the learner themselves says it the clearer way, once per call; a repeated slip gets his usual
+  recast. Re-run with two recordings: the slip got "So you WENT to the market…" and no praise; the correct phrase
+  got "Look at you using 'went' like a pro!", once. Pip's opening steered towards it ("Did you go anywhere fun
+  lately?"). Lessons: an example in a prompt becomes a catchphrase, and a live test is the only test of a prompt.
+- **Decided against:** a `remembered` flag on `call_started`: there is no analytics module yet, so there was no
+  event to add it to. The line shows only the better phrasing, not the learner's slip.

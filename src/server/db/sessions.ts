@@ -1,7 +1,8 @@
 import "server-only";
 import { z } from "zod";
+import type { CharacterId } from "@/features/characters/cast";
 import { storedInterviewSchema, type StoredInterview } from "@/features/characters/interview";
-import { callFeedbackSchema, type CallFeedback } from "@/features/feedback/schema";
+import { callFeedbackSchema, fixSchema, type CallFeedback } from "@/features/feedback/schema";
 import type { TranscriptLine } from "@/features/voice/call-log";
 import { serviceClient } from "./client";
 import type { Json } from "./types";
@@ -110,6 +111,32 @@ export async function readSession(
   if (!data) return { ok: true, row: undefined };
   const row = rowSchema.safeParse(data);
   return row.success ? { ok: true, row: row.data } : failure("session row has an unexpected shape");
+}
+
+/** One phrase a character brings back into the next call: what the learner said, and how they could say it. */
+export type RememberedFix = { said: string; better: string };
+
+const rememberedFixSchema = z.object({ fix: fixSchema.pick({ said: true, better: true }) });
+
+/**
+ * The top fix from the learner's newest call with this character that got its feedback, or undefined if there is none
+ * (or it can't be read: memory is a nicety, so a failure here never stops a call). Reads only that one fix, not the
+ * report, and is served by sessions_user_character_started_idx. The talk screen's "remembers" line and the
+ * character's instructions both come from here, so they always agree.
+ */
+export async function readLastFix(userId: string, characterId: CharacterId): Promise<RememberedFix | undefined> {
+  const { data, error } = await serviceClient()
+    .from("sessions")
+    .select("fix:feedback->fixes->0")
+    .eq("user_id", userId)
+    .eq("character_id", characterId)
+    .eq("feedback_status", "ready")
+    .order("started_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error || !data) return undefined;
+  const row = rememberedFixSchema.safeParse(data);
+  return row.success ? row.data.fix : undefined;
 }
 
 /** What Sterling remembers of a learner's last interview with him: the job, what they fixed, and the tip. */

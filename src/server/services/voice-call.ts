@@ -8,7 +8,7 @@ import {
 } from "@/features/billing/plans";
 import { cast, type CharacterId } from "@/features/characters/cast";
 import type { InterviewRequest, StoredInterview } from "@/features/characters/interview";
-import { createSession, readLastInterview, type LastInterview } from "@/server/db/sessions";
+import { createSession, readLastFix, readLastInterview, type LastInterview } from "@/server/db/sessions";
 import { addSpend } from "@/server/db/usage";
 import type { VoiceSessionGrant } from "@/features/voice/provider";
 import { guardEnv } from "@/lib/env";
@@ -72,6 +72,7 @@ export const callDeps = {
   record: createSession,
   brief: briefJobAd,
   lastInterview: readLastInterview,
+  lastFix: readLastFix,
   addSpend,
 };
 
@@ -137,10 +138,14 @@ export async function startVoiceCall(
 
   const { seconds, usd } = reservation;
   logger.info("voice_call_reserved", { requestId, character, seconds, reservedUsd: usd });
-  const prepared = await prepareInterview(interview, { userId, requestId }, deps);
+  // Pip's one remembered fix (Pip's own calls only, Free and Plus alike); Sterling's notes come with his interview.
+  const [prepared, lastFix] = await Promise.all([
+    prepareInterview(interview, { userId, requestId }, deps),
+    character === "pip" ? deps.lastFix(userId, "pip") : undefined,
+  ]);
   const minted = await deps.mint(
     character,
-    { requestId, seconds, interview: prepared.interview, last: prepared.last },
+    { requestId, seconds, interview: prepared.interview, last: prepared.last, lastFix },
     now,
   );
   if (minted.ok) {
