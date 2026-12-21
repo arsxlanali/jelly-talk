@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { characterIdSchema } from "@/features/characters/cast";
+import { track } from "@/lib/analytics";
 import { callResultSchema, type CallResult } from "../schema";
 
 export type ResultState =
@@ -26,6 +28,13 @@ async function fetchResult(id: string): Promise<ResultState> {
   }
 }
 
+/** The moment of value in the funnel: only how the result turned out, never what is in it. */
+function trackViewed(state: ResultState): void {
+  if (state.kind !== "result" || state.result.status === "writing") return;
+  const character = characterIdSchema.safeParse(state.result.characterId);
+  if (character.success) track("result_viewed", { character: character.data, status: state.result.status });
+}
+
 /**
  * One call's result for the result screen: loads it, waits while the feedback is still being written, and can ask the
  * server to write it again after a failed run (it uses the transcript it stored, so nothing is sent).
@@ -47,6 +56,8 @@ export function useCallResult(id: string) {
       if (writing) {
         polls += 1;
         timer = setTimeout(() => void poll(), POLL_MS);
+      } else {
+        trackViewed(next);
       }
     };
     void poll();

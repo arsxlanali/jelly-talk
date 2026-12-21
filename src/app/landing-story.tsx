@@ -21,6 +21,7 @@ import type { Beat } from "@/features/jelly/stage/director";
 import { Button, buttonClass } from "@/components/ui/button";
 import { NamePlate } from "@/components/ui/name-plate";
 import { SoundIcon, SoundOffIcon } from "@/features/voice/components/icons";
+import { track } from "@/lib/analytics";
 import { beats, openingBeat } from "./landing-beats";
 
 /** What Pip's bar offers to talk about, one after another. */
@@ -217,6 +218,7 @@ export function LandingStory({ children }: { children: ReactNode }) {
   const { beat, spotlight, choose } = useRollCall(useActiveScene(story));
   const touch = useTouchAnswers({ character: "pip", inCall: false, sendNote: noCall });
   const plus = usePlan().plan === "plus";
+  useEffect(() => track("landing_viewed", {}), []);
   return (
     <div
       ref={story}
