@@ -8,7 +8,8 @@ export type Mood =
   | "surprised"
   | "skeptical"
   | "encouraging"
-  | "sad";
+  | "sad"
+  | "grumpy";
 
 /** Short reactions the brain plays over the mood (a poke, too many pokes), and the face it pulls while held. */
 export type Reaction = "giggle" | "startled" | "stretched" | "ouch" | "annoyed" | "squished" | "hello";
@@ -130,6 +131,20 @@ export const expressions: Record<Mood | Reaction, Expression> = {
     gaze: [0, -0.75],
     brow: [0, 0.9],
     ears: [1.9, 1.9, 1],
+  },
+  // Cross at something else (Bloop at a pair of words that keeps tricking you): brows hard down, cheeks puffed red,
+  // a side-eye, ears pinned back. Held, unlike the annoyed poke.
+  grumpy: {
+    smile: -0.5,
+    happy: 0,
+    eyeOpen: 0.65,
+    mouthOpen: 0,
+    blush: 0.9,
+    tilt: -0.12,
+    lean: 0.1,
+    gaze: [0.45, -0.1],
+    brow: [-0.7, -1, 0.3],
+    ears: [1.7, 1.7, 0.3],
   },
   // Picking up and hanging up: a big smile, a head tilt and both ears out wide. The mouth stays shut, because the
   // character starts talking straight away and its voice must be able to close it between words.
