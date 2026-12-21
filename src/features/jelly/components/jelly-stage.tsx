@@ -6,6 +6,7 @@ import { cast, type CastId } from "@/features/characters/cast";
 import type { Mood } from "../brain/expressions";
 import type { TouchReaction } from "../brain/jelly-brain";
 import { useJellyTouch } from "../hooks/use-jelly-touch";
+import { useTabIcon } from "../hooks/use-tab-icon";
 import { startFrameLoop, startStepLoop } from "../render/frame-loop";
 import { createJellyRenderer } from "../render/renderer";
 import { JellyPoster } from "./jelly-poster";
@@ -444,7 +445,8 @@ function useHoverHint(refs: StageRefs, spotlight: CastId | undefined, onSelect: 
 /**
  * One full-screen jelly scene behind the page. The cast travels, changes into each other, splits and melts back as
  * the story scrolls by (`beat`), in front of a wall whose colour floods in from behind them; with a `spotlight` it is
- * a character select. Every character can be poked, dragged and pinched. Vertical drags on the wall still scroll.
+ * a character select. Every character can be poked, dragged and pinched. Vertical drags on the wall still scroll. The
+ * tab's icon is whoever's wall it is.
  */
 export function JellyStage(props: Props) {
   const {
@@ -473,6 +475,7 @@ export function JellyStage(props: Props) {
   const state = useMountedStage(refs, beat, overlays, voiceRef);
   const { touch, pokeStar } = useStageTouch(refs, { ...props, star });
   useHoverHint(refs, spotlight, props.onSelect);
+  useTabIcon(beat.world);
 
   useEffect(() => {
     directorRef.current?.setSpotlight(spotlight);

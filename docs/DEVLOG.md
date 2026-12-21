@@ -1031,3 +1031,15 @@ nextjs` and redeploying fixed it.
 - **"Coming soon" is gone.** With Miso playable, no friend is on the way, so the states for one (paywall, landing, talk
   screen, member home) could never show. They were removed rather than kept for a future friend. Miso's line on `/plus`
   says "Just arrived".
+
+## A tab icon for each friend
+
+- **What:** the engineer saw horns on Pip's tab icon (his ears, at 16 px) and asked for one icon per friend that changes
+  with the scroll. A flat drawing was clearer but looked like another product, so the icons come from the app's own
+  shader.
+- **A rendered `<link>` was not enough.** React lifts it into the head only while the first HTML is written. On `/plus` and
+  the result, which stream in, it stayed in the body with nothing to say so. A test that looked in the head caught it, and
+  a small hook now owns the one link there.
+- **Two icon links compete.** Next's `app/icon.png` added its own, so the icon moved to `public/favicon.ico`: what a browser
+  asks for when a page names none.
+- **Checked in Chrome itself:** its debugging port says which icon each tab shows, and it was right at every step.

@@ -125,6 +125,9 @@ Shared, not per character: `success #1A7A50` (corrected sentences), `danger #C24
   turn ("Pip is talking", "listening", "thinking", "Your turn") from a live region. The keys C, M, T and Escape
   still work. The transcript is a jelly card: a sheet above the buttons on a phone, a side panel on desktop. No
   ring around the character: it fought the character for attention.
+- **The tab's icon is whoever's wall it is.** It follows the scroll on the landing, the pick on the talk screen, and the
+  friend a result or `/plus` is about; everywhere else it is Pip. The icons are the real jelly, drawn by
+  `scripts/draw-icons.mjs` with bigger eyes and mouth, no brows, and Pip without his ears: at 16 px they read as horns.
 - **The caller's room.** In a call the giant word leaves and the caller's furniture pops in, made of the same
   see-through jelly as the characters (gloss, refraction, deeper colour where thick) but without a face. Pip has
   a shelf of jars, a glowing globe lamp swinging on its cord (it lights a warm pool on the wall) and a potted
