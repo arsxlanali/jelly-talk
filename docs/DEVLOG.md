@@ -504,3 +504,26 @@ nextjs` and redeploying fixed it.
   without the brief instead of failing. Memory is one lookup of the last finished Sterling call (role, fixes, tip),
   backed by a new `(user_id, character_id, started_at)` index. The feedback also aims "next time" at the ad's
   requirements.
+
+## Who's signed in, and which niche each call was
+
+- **The engineer's review:** the account button was a bare letter, the panel only said "Signed in as", and the
+  practice list didn't say whether a call was an interview, though each character is its own niche.
+- **Avatar:** the header now shows the learner's Google photo, through Next's image optimiser, so Google sees our
+  server fetching it, not the learner's browser. Only URLs under `https://lh3.googleusercontent.com/a/` with no query
+  are passed on: one constant in `src/lib/avatar.ts` feeds both the server check and `images.remotePatterns`. A
+  missing or failed photo falls back to the initial. The panel asks for the plan only once it opens, so the header
+  never waits on billing.
+- **Niches:** each card wears its character's world (`data-world` on the card), leads with the character and their
+  mode ("Job interviews with Sterling") and, for interviews, the job. The query reads only `interview->>role`, never
+  the job brief. A filter (All / Everyday / Interviews) narrows the list on the server, using the existing
+  `(user_id, character_id, started_at)` index, and each niche has its own empty state and next call. The cast
+  gained a one-word `niche` label because the modes wrapped the filter onto two lines at 375 px.
+- **The photo never showed for a real account, and the name read "Your account".** The engineer's
+  `/api/account` had neither. They had started as a guest and linked Google: Supabase copies the Google profile into
+  `user_metadata` only when Google creates the user, so a linked account keeps the guest's empty metadata and the
+  profile sits on `identities[].identity_data`. The header now reads the Google identity first, then
+  `user_metadata`. Tests with only `user_metadata` had hidden it: exactly the path most of our users take.
+- **Caught on the way:** the first framed drawing cropped the character (it sits low in its drawing area); the route
+  went over the complexity limit, so query parsing moved into its own function; an old test matched any `status`
+  role and raced the header's "Checking account" status on the dev server.

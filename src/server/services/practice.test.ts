@@ -13,12 +13,13 @@ const row = {
   started_at: "2026-12-21T10:30:00.123456+00:00",
   feedback_status: "ready" as const,
   feedback,
+  role: null,
 };
 describe("practice history", () => {
   it("returns summaries without transcript or premium report and scopes reads to the verified user", async () => {
     const read = vi.fn().mockResolvedValue({ ok: true, rows: [row] });
     const result = await practiceHistory("owner", "guest", undefined, { read });
-    expect(read).toHaveBeenCalledWith("owner", undefined);
+    expect(read).toHaveBeenCalledWith("owner", {});
     expect(result).toEqual({
       ok: true,
       history: {
@@ -30,12 +31,20 @@ describe("practice history", () => {
             startedAt: row.started_at,
             status: "ready",
             fix: feedback.fixes[0],
+            role: null,
           },
         ],
         next: null,
       },
     });
     expect(JSON.stringify(result)).not.toContain("Private");
+  });
+  it("labels interviews with their job, and passes the niche filter through", async () => {
+    const interview = { ...row, character_id: "sterling" as const, role: "Nurse" };
+    const read = vi.fn().mockResolvedValue({ ok: true, rows: [interview, { ...row, role: "Ignored" }] });
+    const result = await practiceHistory("owner", "saved", { character: "sterling" }, { read });
+    expect(read).toHaveBeenCalledWith("owner", { character: "sterling" });
+    expect(result.ok && result.history.entries.map((entry) => entry.role)).toEqual(["Nurse", null]);
   });
   it("preserves timestamp precision and uses the last visible row as the cursor", async () => {
     const read = vi.fn().mockResolvedValue({ ok: true, rows: Array.from({ length: 21 }, () => row) });

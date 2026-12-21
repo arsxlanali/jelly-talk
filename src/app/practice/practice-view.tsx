@@ -1,20 +1,40 @@
 "use client";
 
 import Link from "next/link";
+import { Fragment } from "react";
 import { buttonClass } from "@/components/ui/button";
-import { cast } from "@/features/characters/cast";
+import { cast, type CharacterId } from "@/features/characters/cast";
+import { JellyPoster } from "@/features/jelly/components/jelly-poster";
 import { GoogleAccount } from "@/features/practice/components/account-form";
 import { usePractice } from "@/features/practice/hooks/use-practice";
 import type { PracticeEntry } from "@/features/practice/schema";
 import { continueWithGoogle } from "@/app/auth/actions";
 
+/** The niches someone can practise today, in the order of the cast. */
+const niches: CharacterId[] = ["pip", "sterling"];
+
+/** Each call wears its character's world, so a list of interviews never reads like a list of chats. */
 function PracticeCard({ entry }: { entry: PracticeEntry }) {
+  const character = cast[entry.characterId];
   const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(entry.startedAt));
   return (
-    <li className="jelly-surface flex flex-col gap-3 p-6 jelly-card jelly-panel">
-      <p className="text-sm text-world-muted">
-        <time dateTime={entry.startedAt}>{date}</time> · {cast[entry.characterId].name}
-      </p>
+    <li
+      data-world={entry.characterId}
+      className="jelly-surface flex flex-col gap-3 p-6 text-world-ink jelly-card jelly-panel"
+    >
+      <header className="flex items-center gap-3">
+        {/* The poster's frame leaves room for the floor and the squash: drawn big, it overlaps its own margin. */}
+        <JellyPoster id={`practice-${entry.id}`} look={character.look} className="-m-3 size-20 shrink-0" />
+        <div className="min-w-0">
+          <h3 className="font-display text-lg font-semibold">
+            {character.mode} with {character.name}
+          </h3>
+          <p className="text-sm text-world-muted">
+            <time dateTime={entry.startedAt}>{date}</time>
+            {entry.role && <> · for {entry.role}</>}
+          </p>
+        </div>
+      </header>
       {entry.fix ? (
         <>
           <p className="text-world-muted">You said: “{entry.fix.said}”</p>
@@ -34,13 +54,69 @@ function PracticeCard({ entry }: { entry: PracticeEntry }) {
   );
 }
 
+const chipClass =
+  "choice flex min-h-11 items-center gap-2 rounded-sm border-2 border-world-soft bg-world-tint px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus";
+
+/** All calls, or one character's niche. Toggle buttons, not tabs: the list below is the same list, narrowed. */
+function NicheFilter({ shown, onShow }: { shown?: CharacterId; onShow: (niche?: CharacterId) => void }) {
+  const chip = (label: string, niche?: CharacterId) => (
+    <button
+      type="button"
+      aria-pressed={shown === niche}
+      data-chosen={shown === niche || undefined}
+      className={chipClass}
+      onClick={() => onShow(niche)}
+    >
+      {niche && <span data-world={niche} aria-hidden="true" className="size-3 rounded-full bg-world-fill" />}
+      {label}
+    </button>
+  );
+  return (
+    <div role="group" aria-label="Show calls" className="flex flex-wrap gap-2">
+      {chip("All")}
+      {niches.map((niche) => (
+        <Fragment key={niche}>{chip(cast[niche].niche, niche)}</Fragment>
+      ))}
+    </div>
+  );
+}
+
+/** What to say when a niche has no calls yet, and where to go next. */
+function EmptyNiche({ niche }: { niche?: CharacterId }) {
+  if (niche === "sterling")
+    return (
+      <section className="flex flex-col items-start gap-4">
+        <h2 className="font-display text-2xl font-semibold">No interviews yet</h2>
+        <p>Sterling runs mock job interviews for the job you’re after, then tells you what to say better.</p>
+      </section>
+    );
+  if (niche === "pip")
+    return (
+      <section className="flex flex-col items-start gap-4">
+        <h2 className="font-display text-2xl font-semibold">No everyday chats yet</h2>
+        <p>Tell Pip about your day. Your finished call and useful phrases will appear here.</p>
+      </section>
+    );
+  return (
+    <section className="flex flex-col items-start gap-4">
+      <h2 className="font-display text-2xl font-semibold">Your next conversation starts here</h2>
+      <p>Talk to Pip about your day. Your finished call and useful phrases will appear here.</p>
+    </section>
+  );
+}
+
 export function PracticeView() {
-  const { state, reload, more, moreState } = usePractice();
+  const { state, reload, more, moreState, character, show } = usePractice();
+  const next = cast[character ?? "pip"];
+  const filter = <NicheFilter shown={character} onShow={show} />;
   if (state.kind === "loading")
     return (
-      <p role="status" aria-busy="true" className="jelly-surface p-6 jelly-card jelly-panel">
-        Opening your practice…
-      </p>
+      <>
+        {filter}
+        <p role="status" aria-busy="true" className="jelly-surface p-6 jelly-card jelly-panel">
+          Opening your practice…
+        </p>
+      </>
     );
   if (state.kind === "error")
     return (
@@ -61,12 +137,13 @@ export function PracticeView() {
       ) : (
         <GoogleAccount guest={history.account === "guest"} action={continueWithGoogle} />
       )}
+      {filter}
       {history.entries.length ? (
         <section aria-labelledby="past-calls" className="flex flex-col gap-4">
           <h2 id="past-calls" className="font-display text-2xl font-semibold">
             Previous calls
           </h2>
-          <ol aria-label="Previous calls" className="flex flex-col gap-4">
+          <ol aria-labelledby="past-calls" className="flex flex-col gap-4">
             {history.entries.map((entry) => (
               <PracticeCard key={entry.id} entry={entry} />
             ))}
@@ -86,13 +163,10 @@ export function PracticeView() {
           )}
         </section>
       ) : (
-        <section className="flex flex-col items-start gap-4">
-          <h2 className="font-display text-2xl font-semibold">Your next conversation starts here</h2>
-          <p>Talk to Pip about your day. Your finished call and useful phrases will appear here.</p>
-        </section>
+        <EmptyNiche niche={character} />
       )}
-      <Link href="/talk/pip" className={buttonClass({ size: "lg" })}>
-        Talk to Pip
+      <Link data-world={next.id} href={`/talk/${next.id}`} className={buttonClass({ size: "lg" })}>
+        {next.id === "pip" ? "Talk to Pip" : `Practise with ${next.name}`}
       </Link>
     </>
   );
