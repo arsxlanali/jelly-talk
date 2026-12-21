@@ -5,6 +5,7 @@ import {
   FREE_SECONDS_PER_DAY,
   PLUS_CALL_SECONDS,
   PLUS_SECONDS_PER_DAY,
+  PLUS_SECONDS_PER_MONTH,
 } from "@/features/billing/plans";
 import { cast, type CharacterId } from "@/features/characters/cast";
 import type { InterviewRequest, StoredInterview } from "@/features/characters/interview";
@@ -31,12 +32,15 @@ export const PLUS_IP_CALLS_PER_DAY = 40;
 /** Less time than this left today is not worth a call: refuse instead of a call that ends as it starts. */
 export const MIN_CALL_SECONDS = 30;
 
-/** What each plan may use: one short call a day on Free; longer calls and half an hour a day on Plus. */
-export const planLimits: Record<Plan, { callSeconds: number; secondsPerDay: number; ipCalls: number }> = {
+type Limits = { callSeconds: number; secondsPerDay: number; secondsPerMonth?: number; ipCalls: number };
+
+/** What each plan may use: one short call a day on Free; longer calls from a monthly pool on Plus. */
+export const planLimits: Record<Plan, Limits> = {
   free: { callSeconds: FREE_CALL_SECONDS, secondsPerDay: FREE_SECONDS_PER_DAY, ipCalls: IP_CALLS_PER_DAY },
   plus: {
     callSeconds: PLUS_CALL_SECONDS,
     secondsPerDay: PLUS_SECONDS_PER_DAY,
+    secondsPerMonth: PLUS_SECONDS_PER_MONTH,
     ipCalls: PLUS_IP_CALLS_PER_DAY,
   },
 };
@@ -122,6 +126,7 @@ export async function startVoiceCall(
     wantSeconds: limits.callSeconds,
     minSeconds: MIN_CALL_SECONDS,
     userCapSeconds: limits.secondsPerDay,
+    monthCapSeconds: limits.secondsPerMonth,
     ipCapCalls: limits.ipCalls,
     usdPerSecond: WORST_USD_PER_MINUTE / 60,
     ceilingUsd: env.SPEND_CEILING_USD_DAILY,

@@ -1,5 +1,8 @@
 # Implementation plan
 
+Product research and proposed longer-term evolution are indexed in [product/README.md](product/README.md).
+That proposal does not replace the agreed take-home scope or authorize feature implementation.
+
 Ordered by risk: prove the hardest unknown first, then build the journey in slices that each work end to end and
 are deployed. Each slice starts with a `new-slice` plan that the engineer approves, and ends with the `verify` skill and commits.
 

@@ -24,7 +24,9 @@ export type CallFailure =
   | "mic_unavailable"
   | "mic_insecure"
   | "voice_disabled"
-  /** Today's free seconds are used (per visitor, or per network: the server's usage guards). */
+  /** This month's Plus seconds are used (the monthly pool, ADR 0011). */
+  | "month_cap_reached"
+  /** Today's seconds are used (per visitor, or per network: the server's usage guards). */
   | "cap_reached"
   | "ip_limited"
   /** The site's daily AI budget is spent. */
@@ -150,7 +152,14 @@ const micFailure = (error: unknown): CallFailure => {
 
 /** Refusals the server explains; anything else is "unavailable". */
 const refusalSchema = z.object({
-  error: z.enum(["voice_disabled", "cap_reached", "ip_limited", "spend_ceiling", "not_entitled"]),
+  error: z.enum([
+    "voice_disabled",
+    "month_cap_reached",
+    "cap_reached",
+    "ip_limited",
+    "spend_ceiling",
+    "not_entitled",
+  ]),
 });
 
 async function requestGrant(

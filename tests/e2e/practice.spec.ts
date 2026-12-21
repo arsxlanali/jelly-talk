@@ -91,7 +91,7 @@ test("history has loading, recoverable failure and pagination without duplicate 
     });
   });
   await page.goto("/practice");
-  await expect(page.getByRole("status")).toHaveText("Opening your practice…");
+  await expect(page.getByRole("status").filter({ hasText: "Opening your practice…" })).toBeVisible();
   release?.();
   await expect(page.getByRole("alert").filter({ hasText: "Couldn’t open your practice" })).toBeVisible();
   fail = false;

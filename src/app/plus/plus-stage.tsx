@@ -6,7 +6,7 @@ import { buttonClass } from "@/components/ui/button";
 import { HomePill } from "@/components/ui/home-pill";
 import { PaywallNotice, PlanForm } from "@/features/billing/components/paywall";
 import { usePlan } from "@/features/billing/hooks/use-plan";
-import { PLUS_CALL_SECONDS, PLUS_SECONDS_PER_DAY } from "@/features/billing/plans";
+import { PLUS_CALL_SECONDS, PLUS_SECONDS_PER_DAY, PLUS_SECONDS_PER_MONTH } from "@/features/billing/plans";
 import { cast, type CastId } from "@/features/characters/cast";
 import { JellyStage } from "@/features/jelly/components/jelly-stage";
 import type { Beat } from "@/features/jelly/stage/director";
@@ -41,7 +41,8 @@ function WhatYouGet({ friend }: { friend: CastId }) {
         {friend === "sterling" ? `${coming} are joining soon.` : `${coming} join as soon as they’re ready.`}
       </li>
       <li>
-        Calls up to {PLUS_CALL_SECONDS / 60} minutes, and {PLUS_SECONDS_PER_DAY / 60} minutes a day.
+        {PLUS_SECONDS_PER_MONTH / 60} minutes of calls a month, up to {PLUS_SECONDS_PER_DAY / 60} a day, each
+        call up to {PLUS_CALL_SECONDS / 60} minutes.
       </li>
       <li>The full report after every call: fluency, grammar, vocabulary and what to practise next.</li>
     </ul>
