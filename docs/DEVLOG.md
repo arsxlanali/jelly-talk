@@ -849,6 +849,23 @@ nextjs` and redeploying fixed it.
 - **An e2e race of our own:** a right answer moves on after 900 ms, faster than Playwright's polling, so the round test
   waits for "the next word or the Next button" instead of the "Right" line.
 
+## "Try again", said the header, about nothing
+
+- On a phone the sentence "Account didn't load." was hidden for lack of room, so the header showed a bare "Try again"
+  beside the logo. It is now one round button, a person inside a reload arrow, with the same words for screen readers.
+- The account is read once more after two seconds before anything is said: most failures are a dropped network that is
+  back by then. The e2e test watches the page itself, so an error that flashed by would still fail it.
+
+## Paid for Bloop, greeted by Sterling
+
+- The paywall already sold the friend whose "Unlock" you tapped, but Stripe's return addresses forgot them: after
+  checkout it was "Sterling's in.", and closing Stripe led back to Sterling's page. The friend now travels through the
+  form and both addresses. It is read against the cast each time, because an address can say anything.
+- **A friend who isn't ready never greets a buyer.** The hello uses the paywall's own list of ready friends, so Miso
+  joins it when his calls are switched on, and the compiler asks for his words that day.
+- The page now waits for the address before anyone stands there: a Sterling placeholder would have flashed at someone
+  who came for Bloop.
+
 ## Miso's screens
 
 - **What:** pick a scene, read its card, play it with the goal under the clock, then "You got the room.", "Nearly." or

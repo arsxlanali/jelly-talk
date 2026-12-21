@@ -43,4 +43,21 @@ describe("the checkout action", () => {
     await expect(checkout(form(fields))).rejects.toThrow("redirect https://stripe.test/pay");
     expect(startCheckout).toHaveBeenCalledWith(expect.objectContaining({ analyticsId: undefined }));
   });
+
+  it.each([
+    ["bloop", "bloop"],
+    ["pip", "sterling"],
+    ["&error=1", "sterling"],
+  ])("takes the friend %s from the form as %s", async (sent, friend) => {
+    await expect(checkout(form({ plan: "yearly", friend: sent }))).rejects.toThrow("redirect");
+    expect(startCheckout).toHaveBeenCalledWith(expect.objectContaining({ friend }));
+  });
+
+  it.each([
+    ["already_plus", "/plus/welcome?friend=bloop"],
+    ["unavailable", "/plus?error=checkout&friend=bloop"],
+  ])("keeps the friend when checkout is %s", async (reason, address) => {
+    startCheckout.mockResolvedValue({ ok: false, reason });
+    await expect(checkout(form({ plan: "yearly", friend: "bloop" }))).rejects.toThrow(`redirect ${address}`);
+  });
 });

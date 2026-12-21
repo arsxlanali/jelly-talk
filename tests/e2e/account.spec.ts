@@ -81,9 +81,27 @@ test("a guest sees sign in without blocking the first conversation", async ({ pa
   await expect(page.getByRole("button", { name: "Sign out", exact: true })).toHaveCount(0);
 });
 
+test("one failed read of the account is asked again quietly, with no error shown", async ({ page }) => {
+  let reads = 0;
+  await page.route("**/api/account", (route) => {
+    reads += 1;
+    return route.fulfill(reads === 1 ? { status: 503, json: { error: "unavailable" } } : { json: signedIn });
+  });
+  // Notes on the page itself if the error ever shows, however briefly.
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.getElementById("account-unavailable")) document.documentElement.dataset.sawError = "yes";
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto("/");
+  await expect(page.getByLabel("Account for Sana")).toBeVisible();
+  expect(reads).toBe(2);
+  await expect(page.locator("html")).not.toHaveAttribute("data-saw-error");
+});
+
 test("account checking has loading and retry states without showing a false signed-out state", async ({
   page,
-}) => {
+}, testInfo) => {
   let release: (() => void) | undefined;
   const wait = new Promise<void>((resolve) => {
     release = resolve;
@@ -99,6 +117,10 @@ test("account checking has loading and retry states without showing a false sign
   release?.();
   const retry = page.getByRole("button", { name: "Try again", exact: true });
   await expect(retry).toHaveAccessibleDescription("Account didn’t load.");
+  // On a phone the button is a round icon; wider, it says what it does.
+  const box = await retry.boundingBox();
+  if (testInfo.project.name === "mobile") expect(box).toMatchObject({ width: 44, height: 44 });
+  else await expect(page.getByText("Account didn’t load.")).toBeInViewport();
   fail = false;
   await retry.click();
   await expect(page.getByLabel("Account for Sana")).toBeVisible();

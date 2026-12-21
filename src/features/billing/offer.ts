@@ -1,9 +1,23 @@
-import { cast, readyPlusCast, takesCalls, type CastId, type CharacterId } from "@/features/characters/cast";
+import {
+  cast,
+  castIdSchema,
+  readyPlusCast,
+  takesCalls,
+  type CastId,
+  type CharacterId,
+} from "@/features/characters/cast";
 import type { BrowserEvents } from "@/lib/analytics-events";
 import { PLUS_CALL_SECONDS } from "./plans";
 
 /** Who the paywall can be about: Pip is free. */
 export type PlusFriend = Exclude<CastId, "pip">;
+
+/** The friend whose "Unlock" brought them, from an address or a form (untrusted): Pip or anything else is Sterling. */
+export function plusFriendOf(asked: unknown): PlusFriend {
+  const id = castIdSchema.safeParse(asked);
+  return id.success && id.data !== "pip" ? id.data : "sterling";
+}
+
 /** Which door led to the paywall; undefined when it isn't a new visit (back from Stripe, or still loading). */
 export type Door = BrowserEvents["paywall_viewed"]["source"] | undefined;
 
@@ -25,6 +39,10 @@ export const isShowcased = (id: CastId): boolean => showcased.some((shown) => sh
 export function showcaseOrder(friend: PlusFriend): Showcased[] {
   return [...showcased.filter((id) => id === friend), ...showcased.filter((id) => id !== friend)];
 }
+
+/** Who greets them after checkout: the friend they came for, or Sterling when that one isn't ready to be met. */
+export const friendToGreet = (asked: unknown): Showcased =>
+  showcased.find((id) => id === asked) ?? "sterling";
 
 /** The paywall's title and promise. They answer what the visitor just wanted: a report, more time, or a friend. */
 export function offerFor(friend: PlusFriend, door: Door): { title: string; promise: string } {
