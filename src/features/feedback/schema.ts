@@ -83,6 +83,8 @@ export const callFeedbackSchema = modelFeedbackSchema.extend({
   /** Calls saved before the range existed have none. */
   spokenRange: spokenRangeSchema.nullable().optional(),
   fillers: z.array(fillerSchema),
+  /** Only Miso's scene calls have one: how the scene ended. */
+  scene: sceneResultSchema.optional(),
 });
 export type CallFeedback = z.infer<typeof callFeedbackSchema>;
 

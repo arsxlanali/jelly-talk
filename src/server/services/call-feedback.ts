@@ -4,9 +4,15 @@ import { countFillers, learnerWordCount } from "@/features/feedback/fillers";
 import type { CallResult } from "@/features/feedback/schema";
 import type { TranscriptLine } from "@/features/voice/call-log";
 import { logger } from "@/lib/logger";
-import { claimCallFeedback, readSession, saveFeedback, type SessionRow } from "@/server/db/sessions";
+import {
+  claimCallFeedback,
+  readSession,
+  saveFeedback,
+  type Claim,
+  type SessionRow,
+} from "@/server/db/sessions";
 import { addSpend } from "@/server/db/usage";
-import { FEEDBACK_MODEL, writeFeedback } from "./feedback-model";
+import { FEEDBACK_MODEL, writeFeedback, writeSceneFeedback } from "./feedback-model";
 
 /** Below this many words from the learner there is nothing real to fix: say so instead of paying a model to invent. */
 export const MIN_LEARNER_WORDS = 15;
@@ -41,8 +47,22 @@ export const feedbackDeps = {
   read: readSession,
   save: saveFeedback,
   write: writeFeedback,
+  writeScene: writeSceneFeedback,
   addSpend,
 };
+
+/**
+ * Asks the model about the call as it was stored when it started: a Miso scene is judged against its scene, a
+ * Sterling call against its interview, everything else as a conversation with that friend.
+ */
+function writeFor(
+  { transcript, characterId, interview, scene }: Extract<Claim, { ok: true }>,
+  deps: typeof feedbackDeps,
+) {
+  if (scene) return deps.writeScene(transcript, scene);
+  const character = castIdSchema.safeParse(characterId);
+  return deps.write(transcript, character.success ? cast[character.data].name : "Pip", interview);
+}
 
 type Finish = {
   sessionId: string;
@@ -92,9 +112,7 @@ export async function finishCall(
     return getCallResult(sessionId, userId, fullReport, deps);
   }
 
-  const character = castIdSchema.safeParse(claim.characterId);
-  const name = character.success ? cast[character.data].name : "Pip";
-  const run = await deps.write(claim.transcript, name, claim.interview);
+  const run = await writeFor(claim, deps);
   const outcome = run.ok
     ? {
         status: "ready" as const,

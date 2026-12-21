@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ModelFeedback } from "@/features/feedback/schema";
+import type { ModelFeedback, SceneFeedback } from "@/features/feedback/schema";
 import type { Claim, FeedbackOutcome, SessionRow } from "@/server/db/sessions";
 import { finishCall, getCallResult, MIN_LEARNER_WORDS } from "./call-feedback";
 import type { ModelRun } from "./feedback-model";
@@ -22,6 +22,17 @@ const modelFeedback: ModelFeedback = {
   },
 };
 
+const sceneFeedback: SceneFeedback = {
+  ...modelFeedback,
+  scene: {
+    outcome: "got_it",
+    evidence: "Can I move my booking to tonight?",
+    surprise: "handled",
+    counterLine: { heard: "Your booking starts tomorrow.", said: "Oh no", better: "Could you check again?" },
+    tryNext: "Ask what they can do before you accept the first option.",
+  },
+};
+
 function deps(
   claim: Claim,
   run: ModelRun = {
@@ -41,6 +52,15 @@ function deps(
   return {
     claim: vi.fn(() => Promise.resolve(claim)),
     write: vi.fn(() => Promise.resolve(run)),
+    writeScene: vi.fn(() =>
+      Promise.resolve({
+        ok: true as const,
+        data: sceneFeedback,
+        costUsd: 0.003,
+        tokens: { input: 1200, output: 500 },
+        ms: 2100,
+      }),
+    ),
     addSpend: vi.fn(() => Promise.resolve(true)),
     save: vi.fn((_id: string, outcome: FeedbackOutcome) => {
       row = {
@@ -137,6 +157,24 @@ describe("finishCall", () => {
     });
     await finishCall(finish, d);
     expect(d.write).toHaveBeenCalledWith([enoughWords], "Sterling", interview);
+  });
+
+  it("judges a Miso call against the scene stored when it started, and keeps how the scene ended", async () => {
+    const d = deps({
+      ok: true,
+      transcript: [enoughWords],
+      characterId: "miso",
+      interview: undefined,
+      scene: "hotel",
+    });
+    const result = await finishCall(finish, d);
+    expect(d.writeScene).toHaveBeenCalledWith([enoughWords], "hotel");
+    expect(d.write).not.toHaveBeenCalled();
+    expect(d.addSpend).toHaveBeenCalledWith(0.003);
+    expect(result).toMatchObject({
+      ok: true,
+      result: { status: "ready", feedback: { scene: sceneFeedback.scene } },
+    });
   });
 
   it("doesn't run the model for a call it can't claim (someone else's, already written, or out of attempts)", async () => {
