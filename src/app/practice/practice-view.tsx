@@ -43,13 +43,15 @@ function PracticeCard({ entry }: { entry: PracticeEntry }) {
         </>
       ) : (
         <p>
-          {entry.status === "too_short"
-            ? "A short chat. Say a little more next time."
-            : "This call’s feedback couldn’t be written."}
+          {entry.status === "ready"
+            ? "Nothing to fix in this call."
+            : entry.status === "too_short"
+              ? "A short chat. Say a little more next time."
+              : "This call’s feedback couldn’t be written."}
         </p>
       )}
       <Link href={`/result/${entry.id}?with=${entry.characterId}`} className={buttonClass({ kind: "soft" })}>
-        {entry.status === "ready" ? "Open report and practise" : "Open call result"}
+        {entry.fix ? "Open report and practise" : "Open call result"}
       </Link>
     </li>
   );

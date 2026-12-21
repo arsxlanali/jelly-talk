@@ -143,23 +143,46 @@ function AboutTheCall({ feedback }: { feedback: SharedFeedback }) {
   );
 }
 
+function ReadyHeader({ count, name }: { count: number; name: string }) {
+  return (
+    <header className="flex flex-col gap-3">
+      <h1
+        id="result-title"
+        className="font-display text-5xl leading-none font-semibold text-balance md:text-6xl"
+      >
+        {count === 0
+          ? "Nothing to fix this time"
+          : count === 1
+            ? "1 thing to say better"
+            : `${count} things to say better`}
+      </h1>
+      <p className="text-lg text-world-muted">
+        {count === 0
+          ? `Nothing you said to ${name} needed correcting. Here is what the call showed.`
+          : `From your call with ${name}. Say each one out loud once.`}
+      </p>
+    </header>
+  );
+}
+
 /**
  * The moment of value: what to say better, in their own sentences. The report comes straight after the fixes, while
- * they are fresh; practice and the smaller notes follow.
+ * they are fresh; practice and the smaller notes follow. With nothing to fix, what the call showed (their best line,
+ * their range) is the news, so it comes first.
  */
 export function ResultReady({ name, feedback, unlock, practice }: ReadyProps) {
   const count = feedback.fixes.length;
+  if (count === 0)
+    return (
+      <article aria-labelledby="result-title" className="flex flex-col gap-8">
+        <ReadyHeader count={count} name={name} />
+        <AboutTheCall feedback={feedback} />
+        <Report report={feedback.report} unlock={unlock} />
+      </article>
+    );
   return (
     <article aria-labelledby="result-title" className="flex flex-col gap-8">
-      <header className="flex flex-col gap-3">
-        <h1
-          id="result-title"
-          className="font-display text-5xl leading-none font-semibold text-balance md:text-6xl"
-        >
-          {count === 1 ? "1 thing to say better" : `${count} things to say better`}
-        </h1>
-        <p className="text-lg text-world-muted">From your call with {name}. Say each one out loud once.</p>
-      </header>
+      <ReadyHeader count={count} name={name} />
       <ol aria-label="Your fixes" className="flex flex-col gap-4">
         {feedback.fixes.map((fix) => (
           <Fix key={fix.said} {...fix} />
