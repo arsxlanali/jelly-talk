@@ -28,6 +28,7 @@ import { CallDock } from "@/features/voice/components/call-dock";
 import {
   CallEnded,
   DailyCapOffer,
+  isCapFailure,
   MicPrimer,
   TranscriptPanel,
 } from "@/features/voice/components/call-panels";
@@ -509,8 +510,7 @@ type BodyProps = {
 function CallBody({ call, caller, finish, plus, onSetUp }: BodyProps) {
   const { name, invite } = cast[caller];
   const start = () => void call.start();
-  if (call.failure === "cap_reached" || call.failure === "ip_limited")
-    return <DailyCapOffer name={name} failure={call.failure} plus={plus} />;
+  if (isCapFailure(call.failure)) return <DailyCapOffer name={name} failure={call.failure} plus={plus} />;
   if (call.status === "ended" || (call.status === "failed" && !isStartFailure(call.failure)))
     return (
       <CallEnded

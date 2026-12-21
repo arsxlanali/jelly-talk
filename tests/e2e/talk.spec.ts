@@ -87,6 +87,22 @@ test.describe("with a working microphone", () => {
     await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "See Plus" })).toHaveAttribute("href", "/plus?from=cap");
   });
+
+  test("plus, this month's pool used: says when it comes back, never sells Plus again", async ({ page }) => {
+    await page.route("**/api/plan", (route) => route.fulfill({ json: { plan: "plus" } }));
+    await page.route("**/api/voice/session", (route) =>
+      route.fulfill({ status: 429, json: { error: "month_cap_reached" } }),
+    );
+
+    await page.goto("/talk/pip");
+    await page.getByRole("button", { name: "Talk to Pip" }).click();
+
+    const alert = page.getByRole("alert").filter({ hasText: "this month’s 120 minutes used" });
+    await expect(alert).toContainText(/They come back on 1 \w+\./);
+    await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "See Plus" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Back to the cast" })).toBeVisible();
+  });
 });
 
 test.describe("a call, with the voice service mocked", () => {

@@ -23,11 +23,26 @@ test("a locked friend leads to the paywall, where yearly is picked first and the
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Let Sterling out.");
 
   await expect(page.getByRole("radio", { name: /Yearly/ })).toBeChecked();
-  await expect(page.getByText("Then $59.99 a year.", { exact: false })).toBeVisible();
+  // The real date of the first charge, from the browser's clock, and no reminder we don't send.
+  const smallPrint = page.getByText(/^Nothing to pay today\. Free until \d{1,2} \w+, then \$59\.99 a year\./);
+  await expect(smallPrint).toContainText(
+    "Cancel before then and you pay nothing; cancel any time from this page.",
+  );
+  await expect(page.getByText(/reminder/)).toHaveCount(0);
   await page.getByText("Monthly").click();
-  await expect(page.getByText("Then $12.99 a month.", { exact: false })).toBeVisible();
+  await expect(page.getByText(/then \$12\.99 a month\./)).toBeVisible();
   await expect(page.getByRole("button", { name: "Start 7 days free" })).toBeEnabled();
   expect(errors).toEqual([]);
+});
+
+test("with Plus, the paywall offers to manage or cancel it, and says so when billing won't open", async ({
+  page,
+}) => {
+  await plusPlan(page);
+  await page.goto("/plus?billing=failed");
+  await expect(page.getByRole("status")).toHaveText("Couldn’t open billing. Try again in a moment.");
+  await expect(page.getByRole("button", { name: "Manage or cancel Plus" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Start 7 days free" })).toHaveCount(0);
 });
 
 test("coming back from Stripe without paying says nothing was charged", async ({ page }) => {
@@ -53,4 +68,32 @@ test("with Plus, a friend who can't take calls yet says so instead of asking for
   await page.goto("/talk/bloop");
   await expect(page.getByText("Bloop is still learning their lines.")).toBeVisible();
   await expect(page.getByRole("link", { name: /Unlock/ })).toHaveCount(0);
+});
+
+test.describe("on a small phone", () => {
+  test.use({ viewport: { width: 375, height: 667 } });
+
+  test("the paywall's character scrolls away with the text instead of sliding over it", async ({ page }) => {
+    await page.goto("/plus");
+    const stage = page.locator("canvas[data-stage]");
+    const heading = page.getByRole("heading", { level: 1 });
+    await expect(heading).toBeVisible();
+    const before = { stage: await stage.boundingBox(), heading: await heading.boundingBox() };
+
+    await page.evaluate(() => scrollTo(0, 300));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200);
+    const after = { stage: await stage.boundingBox(), heading: await heading.boundingBox() };
+
+    // Both moved up by the same distance: the character keeps its place above the heading.
+    const moved = (before.heading?.y ?? 0) - (after.heading?.y ?? 0);
+    expect(moved).toBeGreaterThan(200);
+    expect((before.stage?.y ?? 0) - (after.stage?.y ?? 0)).toBeCloseTo(moved, 0);
+  });
+
+  test("the landing's stage stays pinned behind its scrolling story", async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(() => scrollTo(0, 600));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(400);
+    expect((await page.locator("canvas[data-stage]").boundingBox())?.y).toBe(0);
+  });
 });
