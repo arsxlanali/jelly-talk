@@ -294,6 +294,24 @@ html:has([data-story]) {
   }
 }
 
+/* One step of the round's progress: pale until answered, then green or red; the current one in ink. */
+@utility progress-step {
+  height: calc(var(--spacing) * 2);
+  flex: 1;
+  border-radius: 9999px;
+  background-color: var(--world-soft);
+  transition: background-color var(--duration-base) var(--ease-standard);
+  &[data-mark="now"] {
+    background-color: var(--world-ink);
+  }
+  &[data-mark="right"] {
+    background-color: var(--color-success);
+  }
+  &[data-mark="wrong"] {
+    background-color: var(--color-danger);
+  }
+}
+
 @layer base {
   html {
     color-scheme: light;

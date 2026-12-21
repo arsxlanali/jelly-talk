@@ -51,6 +51,7 @@ export type RoomId = CastId | TravelScene;
 type Trim = { metal: string };
 const pipTrim: Trim = { metal: "#f2875f" };
 const sterlingTrim: Trim = { metal: "#5f5eb3" };
+const bloopTrim: Trim = { metal: "#8fbf3a" };
 const misoTrim: Trim = { metal: "#2a9d91" };
 
 /**
@@ -116,7 +117,7 @@ function lamp([x, y, z]: Vec3, piece: number, scale = 1, trim = pipTrim): Prop[]
 
 /**
  * A potted plant: a round pot and a bush of leaves on top, as two pieces so the leaves stay green and the pot
- * peach. `at` is the middle of the pot. A room short of slots (MAX_PROPS) takes fewer `leaves`.
+ * peach. `at` is the middle of the pot. `leafCount` trims the bush when a room is short of furniture slots.
  */
 function plant([x, y, z]: Vec3, piece: number, scale = 1, trim = pipTrim, leafCount = 4): Prop[] {
   const leaf = { piece: piece + 1, blend: 0.07 * scale, colour: "#9fd36b", motion: "bob" } as const;
@@ -191,6 +192,7 @@ const sterlingRoom: Room = {
     },
     // Between the setup panel and him when he steps aside, and clear of his head when he is back in the middle.
     ...lamp([1.9, 1.9, -1.4], 1, 0.85, sterlingTrim),
+    // Three leaves: his table takes five shapes, and a room has 12 slots (MAX_PROPS).
     ...plant([5, -1.3, -1.8], 2, 1, sterlingTrim, 3),
   ],
   narrow: [
@@ -407,10 +409,33 @@ function suitcase([x, y, z]: Vec3, piece: number, scale = 1): Prop[] {
   ];
 }
 
-/** Everyone who has the stage to themselves in a call has a room; Bloop's round plays on a bare one. */
-const rooms: Partial<Record<RoomId, Room>> = {
+/**
+ * Bloop's listening corner for the Ear round: a jelly speaker on the left where Pip has a shelf and Sterling a table,
+ * with the same hanging lamp and plant as theirs. Pale tints of his lime, so Bloop stays the strongest colour.
+ */
+const bloopRoom: Room = {
+  wide: [
+    {
+      shape: "box",
+      at: [-3.7, -0.55, -1.6],
+      size: [0.55, 0.85, 0.4, 0.2],
+      colour: "#d4ee9e",
+      piece: 0,
+      blend: 0.06,
+    },
+    // The two cones face the room, sunk a little into the cabinet's front.
+    { shape: "sphere", at: [-3.7, -0.1, -1.25], size: [0.2], colour: "#a8d64a", piece: 0, blend: 0.06 },
+    { shape: "sphere", at: [-3.7, -0.85, -1.25], size: [0.3], colour: "#a8d64a", piece: 0, blend: 0.06 },
+    ...lamp([3.5, 1.4, -1.4], 1, 1, bloopTrim),
+    ...plant([3.9, -1.3, -1.8], 2, 1, bloopTrim),
+  ],
+  narrow: [...lamp([1.15, 2.05, -1.6], 1, 0.7, bloopTrim), ...plant([-1.12, -1.3, -1.6], 2, 0.5, bloopTrim)],
+};
+
+const rooms: Record<RoomId, Room> = {
   pip: pipRoom,
   sterling: sterlingRoom,
+  bloop: bloopRoom,
   miso: misoRoom,
   cafe: cafeRoom,
   hotel: hotelRoom,

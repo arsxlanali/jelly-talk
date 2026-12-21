@@ -25,8 +25,8 @@ import { setupLine } from "@/features/characters/setup-lines";
 import type { TravelScene } from "@/features/characters/travel-scenes";
 import type { Mood } from "@/features/jelly/brain/expressions";
 import { moodFromLine } from "@/features/jelly/brain/mood-from-line";
-import { JellyStage, PlusPadlock } from "@/features/jelly/components/jelly-stage";
-import { SpeechBubble } from "@/features/jelly/components/speech-bubble";
+import { JellyStage, PlusPadlock, type StarVoice } from "@/features/jelly/components/jelly-stage";
+import { SpeechBubble, type BubblePlace } from "@/features/jelly/components/speech-bubble";
 import { useTouchAnswers } from "@/features/jelly/hooks/use-touch-answers";
 import { CallBubble, useCallMoment } from "@/features/voice/components/call-bubble";
 import { CallDock } from "@/features/voice/components/call-dock";
@@ -167,10 +167,20 @@ function useSoundGame(picked: CastId, callMood: Mood): SoundGameState {
   return { ear, playing: on && ear.stage.step !== "picking", mood: (on ? ear.mood : undefined) ?? callMood };
 }
 
+/** Whose voice moves the star's mouth: Bloop's lines in his round, else the call's. */
+function starVoice(call: LiveCall, game: SoundGameState, live: boolean): StarVoice {
+  const speaker = game.playing ? game.ear : call;
+  return {
+    mood: game.mood,
+    inCall: live,
+    voiceLevel: speaker.voiceLevel,
+    voiceTone: speaker.voiceTone,
+    userLevel: call.micLevel,
+  };
+}
+
 /** Nobody locked: a Plus visitor. One array, so the stage sees the same value every render. */
 const noneLocked: readonly CastId[] = [];
-
-type Bubble = ReturnType<typeof useTouchAnswers>["bubble"];
 
 /** What the friend says beside its open setup, for as long as that step lasts. */
 function setupBubble(at: Pick<BeatAt, "settingUp" | "caller" | "scene">) {
@@ -178,8 +188,17 @@ function setupBubble(at: Pick<BeatAt, "settingUp" | "caller" | "scene">) {
   return text === undefined ? undefined : { line: { text }, id: `setup-${at.caller}-${at.scene ?? ""}` };
 }
 
-/** The bubble over the friend's head: its answer to a touch first, then its line for the setup. */
-const stageBubble = (touched: Bubble, at: BeatAt) => touched ?? setupBubble(at);
+type Touched = ReturnType<typeof useTouchAnswers>["bubble"];
+
+/** What the star says: Bloop's line in his round, else its answer to a touch, else its line for the open setup. */
+const stageBubble = (game: SoundGameState, touched: Touched, at: BeatAt) =>
+  (game.playing ? game.ear.bubble : undefined) ?? touched ?? setupBubble(at);
+
+/** Bloop's round has its name and dots over his head; a setup leaves its friend small and close under the nav. */
+function bubblePlace(game: SoundGameState, settingUp: boolean): BubblePlace {
+  if (game.playing) return "below";
+  return settingUp ? "lifted" : "above";
+}
 
 /**
  * The talk screen is a character select: the whole cast on the picked friend's wall, the picked one big in the
@@ -199,7 +218,6 @@ export function TalkStage({ initial }: { initial: CastId }) {
   const call = useLiveCall(caller, useCaller());
   const finish = useFinishCall(call, caller);
   const game = useSoundGame(picked, useCallMood(call));
-  const { mood } = game;
   const [panels, setPanels] = useState<Panels>({ captions: true, transcript: false });
   const live = call.status === "live";
   const busy = live || call.status === "starting";
@@ -224,18 +242,16 @@ export function TalkStage({ initial }: { initial: CastId }) {
         spotlight={picked}
         locked={plus ? noneLocked : lockedIds}
         onSelect={held ? undefined : pick}
-        voice={{
-          mood,
-          inCall: live,
-          voiceLevel: call.voiceLevel,
-          voiceTone: call.voiceTone,
-          userLevel: call.micLevel,
-        }}
+        voice={starVoice(call, game, live)}
         pokeButton
         aroundStar={
           <>
             {live && panels.captions && <CallBubble call={call} userLine={latestUserLine(call)} />}
-            <SpeechBubble bubble={stageBubble(touch.bubble, at)} lifted={settingUp} />
+            <SpeechBubble
+              bubble={stageBubble(game, touch.bubble, at)}
+              place={bubblePlace(game, settingUp)}
+              wide={game.playing}
+            />
           </>
         }
         onReaction={(reaction, who) => {
@@ -374,10 +390,17 @@ function CallHeader({ name, clock, progress }: HeaderProps) {
   );
 }
 
-type StageHeaderProps = { name: string; line: ReactNode; lineClass: string; progress: ReactNode };
+type StageHeaderProps = {
+  name: string;
+  line: ReactNode;
+  lineClass: string;
+  progress: ReactNode;
+  /** A drawn progress (Bloop's round), which reads itself out, instead of the line of text. */
+  meter?: ReactNode;
+};
 
 /** Over a character who has the stage (a call, Bloop's round): its name, a line under it, and how far along. */
-function StageHeader({ name, line, lineClass, progress }: StageHeaderProps) {
+function StageHeader({ name, line, lineClass, progress, meter }: StageHeaderProps) {
   return (
     <header className="relative z-30 flex flex-col items-center pt-4 text-center">
       <p className="font-display text-3xl font-semibold">{name}</p>
@@ -387,6 +410,7 @@ function StageHeader({ name, line, lineClass, progress }: StageHeaderProps) {
           {progress}
         </p>
       )}
+      {meter}
     </header>
   );
 }
@@ -406,10 +430,10 @@ function AwayFromCall({ game, nav, ...before }: AwayProps) {
 
 /** Bloop's round on its own stage: the header a call has, and the round where the call's controls sit. */
 function SoundGame({ name, round }: { name: string; round: EarRound }) {
-  const { line, progress } = earProgress(round);
+  const { line, meter } = earProgress(round);
   return (
     <>
-      <StageHeader name={name} line={line} lineClass="text-world-muted" progress={progress} />
+      <StageHeader name={name} line={line} lineClass="text-world-muted" progress={undefined} meter={meter} />
       <div className="sticky bottom-0 z-10 mt-auto flex justify-center px-4 pb-6">
         <EarRoundPlay round={round} />
       </div>

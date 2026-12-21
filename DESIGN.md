@@ -227,6 +227,22 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   never moves between friends. In a call the friends leave (§4, the call screen).
   A pale jelly nav pill (`jelly-card`) at the top and a dark jelly bar (`jelly-ink`) at the bottom ("Practise
   _topic_ with Pip", topics cycling) keep a call one tap away. Without a GPU the cast stands as still drawings.
+- **A game answers back, and its character coaches** (Bloop's Ear round, after Duolingo's feedback): every answer
+  gets colour, an icon, sound and movement at once, and Bloop has something to say about it. An answered button keeps
+  its pale card material and takes the answer's colour on its rim, text and a light tint, with a tick or a cross
+  (colour is never the only sign); a right one pops (`ease-emphasised`) with a two-note chime, a wrong one shakes its
+  head with a soft low "bonk" and buzzes twice where the phone can (Android; iPhone Safari has no vibration). The status
+  line becomes a strip tinted the same way. **Bloop talks** in his speech bubble, which hangs under him in the round
+  (over his head it would cover his name and progress): he opens the round, gives the pair's mouth tip after every miss
+  (sometimes after a jab at the words, never at the learner), cheers streaks and now and then a right answer, and sums
+  the round up. His lines live in `ear-lines.ts`, and he says them out loud in his own voice (recorded once, as the
+  pokes are), his mouth following the audio as in a call. A right answer still moves on after a short beat, his line
+  staying up over the next word; a word waits until he has finished plus the usual pause, and a word you ask to hear
+  (Again, Slower, a word after a miss) cuts him off so it is heard alone. The dots under his name
+  fill green and red, and three right in a row earn a "_n_ in a row" badge on the strip. Each word waits for its cue
+  ("Get ready…", then "Listen…"); "Again" and "Slower" (0.75×) replay it until it is answered. The round takes place
+  in **Bloop's room**: his lamp, his plant and a jelly speaker pop in, in his lime tints. Reduced motion keeps colours
+  and sounds and drops the shake and pop. The answer sounds are made in code (Web Audio), not files.
 - **Page changes** are an instant swap.
 - **Loading:** skeletons shaped like the content, with a gentle pulse; Pip "thinking" while feedback generates.
 - **In-page links scroll, never jump:** `scroll-behavior: smooth` on `html` (with `data-scroll-behavior="smooth"`, so Next keeps route changes and Back instant). Any new button that moves down the page gets it for free.

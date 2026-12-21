@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { earPairs, earVoices, soundContrasts } from "@/features/characters/sound-pairs";
-import { bloopMood, buildEarRound, EAR_GOES, earResult, missesInARow, type EarGo } from "./round";
+import {
+  bloopMood,
+  buildEarRound,
+  EAR_GOES,
+  earMarks,
+  earResult,
+  hitsInARow,
+  missesInARow,
+  type EarGo,
+} from "./round";
 
 /** A repeatable stand-in for Math.random (mulberry32). */
 function seeded(seed: number): () => number {
@@ -100,5 +109,21 @@ describe("bloopMood", () => {
     expect(bloopMood({ step: "listening", playing: false })).toBeUndefined();
     expect(bloopMood({ step: "result", result: { right: 12, of: 16, mixedUp: [] } })).toBe("happy");
     expect(bloopMood({ step: "result", result: { right: 11, of: 16, mixedUp: [] } })).toBe("encouraging");
+  });
+});
+
+describe("the streak and the progress marks", () => {
+  const right = { go: go("ship", "sheep"), picked: "ship" };
+  const wrong = { go: go("ship", "sheep"), picked: "sheep" };
+
+  it("counts only the right answers since the last miss", () => {
+    expect(hitsInARow([])).toBe(0);
+    expect(hitsInARow([right, right, wrong, right, right, right])).toBe(3);
+    expect(hitsInARow([right, right, wrong])).toBe(0);
+  });
+
+  it("marks each answered go in order, right or wrong", () => {
+    expect(earMarks([right, wrong, right])).toEqual(["right", "wrong", "right"]);
+    expect(earMarks([])).toEqual([]);
   });
 });

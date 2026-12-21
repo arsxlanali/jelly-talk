@@ -6,15 +6,26 @@ type Props = {
   bubble: { line: { text: string }; id: number | string } | undefined;
   /** Room for a sentence (a friend's pitch) in two lines rather than four. */
   wide?: boolean;
-  /** Higher up on a phone, where a small character stands close under the nav and the bubble would hide its face. */
-  lifted?: boolean;
+  place?: BubblePlace;
 };
 
-export function SpeechBubble({ bubble, wide = false, lifted = false }: Props) {
+/**
+ * Over the head; `lifted`, a little higher on a phone, where a small character stands close under the nav and the bubble
+ * would hide its face; or `below`, hanging under the character as a call's captions do, where a stage has its name and
+ * progress above it (Bloop's round).
+ */
+export type BubblePlace = "above" | "lifted" | "below";
+const places: Record<BubblePlace, string> = {
+  above: "-top-4",
+  lifted: "-top-8 md:-top-4",
+  below: "top-full mt-3",
+};
+
+export function SpeechBubble({ bubble, wide = false, place = "above" }: Props) {
   return (
     <div
       aria-live="polite"
-      className={`pointer-events-none absolute inset-x-0 ${lifted ? "-top-8 md:-top-4" : "-top-4"} flex justify-center`}
+      className={`pointer-events-none absolute inset-x-0 flex justify-center ${places[place]}`}
     >
       {bubble && (
         <p
@@ -24,7 +35,7 @@ export function SpeechBubble({ bubble, wide = false, lifted = false }: Props) {
           {bubble.line.text}
           <span
             aria-hidden
-            className="absolute -bottom-2 left-1/2 size-3 -translate-x-1/2 rotate-45 border-r-2 border-b-2 border-world-rim bg-world-card"
+            className={`absolute left-1/2 size-3 -translate-x-1/2 rotate-45 border-world-rim bg-world-card ${place === "below" ? "-top-2 border-t-2 border-l-2" : "-bottom-2 border-r-2 border-b-2"}`}
           />
         </p>
       )}

@@ -7,9 +7,11 @@ export function useClipPlayer() {
   const audio = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
-  const play = useCallback((src: string) => {
+  /** `rate` below 1 slows the word down; browsers keep its pitch, so it still sounds like the same voice. */
+  const play = useCallback((src: string, rate = 1) => {
     audio.current?.pause();
     const clip = new Audio(src);
+    clip.playbackRate = rate;
     audio.current = clip;
     setFailed(false);
     setPlaying(true);
