@@ -23,11 +23,26 @@ test("a locked friend leads to the paywall, where yearly is picked first and the
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Let Sterling out.");
 
   await expect(page.getByRole("radio", { name: /Yearly/ })).toBeChecked();
-  await expect(page.getByText("Then $59.99 a year.", { exact: false })).toBeVisible();
+  // The real date of the first charge, from the browser's clock, and no reminder we don't send.
+  const smallPrint = page.getByText(/^Nothing to pay today\. Free until \d{1,2} \w+, then \$59\.99 a year\./);
+  await expect(smallPrint).toContainText(
+    "Cancel before then and you pay nothing; cancel any time from this page.",
+  );
+  await expect(page.getByText(/reminder/)).toHaveCount(0);
   await page.getByText("Monthly").click();
-  await expect(page.getByText("Then $12.99 a month.", { exact: false })).toBeVisible();
+  await expect(page.getByText(/then \$12\.99 a month\./)).toBeVisible();
   await expect(page.getByRole("button", { name: "Start 7 days free" })).toBeEnabled();
   expect(errors).toEqual([]);
+});
+
+test("with Plus, the paywall offers to manage or cancel it, and says so when billing won't open", async ({
+  page,
+}) => {
+  await plusPlan(page);
+  await page.goto("/plus?billing=failed");
+  await expect(page.getByRole("status")).toHaveText("Couldn’t open billing. Try again in a moment.");
+  await expect(page.getByRole("button", { name: "Manage or cancel Plus" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Start 7 days free" })).toHaveCount(0);
 });
 
 test("coming back from Stripe without paying says nothing was charged", async ({ page }) => {

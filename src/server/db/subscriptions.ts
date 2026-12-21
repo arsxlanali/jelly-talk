@@ -24,6 +24,19 @@ export async function readSubscription(
   };
 }
 
+/** The visitor's Stripe customer, for the billing portal, or null when they never subscribed. */
+export async function readStripeCustomer(
+  userId: string,
+): Promise<{ ok: true; customerId: string | null } | DbFailure> {
+  const { data, error } = await serviceClient()
+    .from("subscriptions")
+    .select("stripe_customer_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) return failure(error.message);
+  return { ok: true, customerId: data?.stripe_customer_id ?? null };
+}
+
 export type SubscriptionRecord = {
   userId: string;
   customerId: string;
