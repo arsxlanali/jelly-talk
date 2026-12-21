@@ -58,6 +58,7 @@ test.describe("Sterling on Plus, with the voice service mocked", () => {
     const setup = page.locator("section[aria-labelledby=setup-step-title]");
     await expect(page.getByRole("button", { name: "Previous character" })).toHaveCount(0);
     await expect(setup.getByRole("heading", { name: "Which job is the interview for?" })).toBeVisible();
+    await expect(page.getByText("Answer as you would on the day.")).toBeVisible();
     await setup.getByRole("button", { name: /^Something else/ }).click();
     await expect(setup.getByRole("button", { name: "Next" })).toBeDisabled();
     await setup.getByRole("button", { name: "Back" }).click();

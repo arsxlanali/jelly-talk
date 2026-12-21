@@ -22,13 +22,13 @@ import {
 } from "@/features/characters/cast";
 import { DEFAULT_PIP_TOPIC, type PipTopic } from "@/features/characters/pip-topics";
 import { INTERVIEW_STEPS, questionReached } from "@/features/characters/interview";
+import { setupLine } from "@/features/characters/setup-lines";
 import type { TravelScene } from "@/features/characters/travel-scenes";
 import type { Mood } from "@/features/jelly/brain/expressions";
 import { moodFromLine } from "@/features/jelly/brain/mood-from-line";
 import { JellyStage, PlusPadlock } from "@/features/jelly/components/jelly-stage";
 import { SpeechBubble } from "@/features/jelly/components/speech-bubble";
 import { useTouchAnswers } from "@/features/jelly/hooks/use-touch-answers";
-import type { Beat } from "@/features/jelly/stage/director";
 import { CallBubble, useCallMoment } from "@/features/voice/components/call-bubble";
 import { CallDock } from "@/features/voice/components/call-dock";
 import {
@@ -46,6 +46,7 @@ import { useEarRound, type EarRound } from "@/features/ear/hooks/use-ear-round";
 import { useFinishCall } from "@/features/feedback/hooks/use-finish-call";
 import { useLiveCall, type Caller, type LiveCall } from "@/features/voice/hooks/use-live-call";
 import { useMinutesLeft } from "@/features/voice/hooks/use-minutes-left";
+import { stageBeat, type BeatAt } from "./stage-beats";
 
 /** A mood read from the character's words fades back to neutral after this long. */
 const MOOD_SECONDS = 4;
@@ -102,58 +103,6 @@ function useCallShortcuts(call: LiveCall, live: boolean, setPanels: (update: (p:
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [live, muted, setMuted, end, setPanels]);
-}
-
-/**
- * The scene for whoever is picked: the whole cast in a character select on the picked one's wall. High on the
- * screen, so the name, the arrows and the call button fit under it.
- */
-const pickedBeat = (id: CastId): Beat => ({
-  id: `talk-${id}`,
-  cast: castIds,
-  world: id,
-  word: cast[id].word,
-  wide: { x: 0, y: 0.36, size: 0.32 },
-  narrow: { x: 0, y: 0.33, size: 0.23 },
-});
-
-/**
- * A call is just the two of you, at the caller's place: the friends, the podiums and the giant word leave, the
- * caller's jelly furniture pops in, and the caller stands alone in the middle, bigger, with its speech bubble
- * hanging under it (DESIGN.md §4). Bloop's Ear round takes the stage the same way.
- */
-const callBeat = (id: CastId): Beat => ({
-  id: `call-${id}`,
-  cast: [id],
-  world: id,
-  word: "",
-  room: id,
-  wide: { x: 0, y: 0.4, size: 0.4 },
-  narrow: { x: 0, y: 0.46, size: 0.3 },
-});
-
-/**
- * Setting up a call that needs answers first (Sterling's interview, Miso's scene): the caller on its own wall, in its room (its
- * jelly furniture pops in) with its giant word behind, stepped aside to the right on wide screens and up to the top
- * on a phone, so the setup panel can come in beside it.
- */
-const setupBeat = (id: CharacterId): Beat => ({
-  id: `setup-${id}`,
-  cast: [id],
-  world: id,
-  word: cast[id].word,
-  room: id,
-  wide: { x: 0.62, y: 0.02, size: 0.44 },
-  narrow: { x: 0, y: 0.6, size: 0.2 },
-});
-
-type BeatAt = { busy: boolean; settingUp: boolean; playing: boolean; caller: CharacterId; picked: CastId };
-
-/** The scene for the moment: the call, Bloop's round, the setup before a call, or the character select. */
-function stageBeat(at: BeatAt): Beat {
-  if (at.busy) return callBeat(at.caller);
-  if (at.playing) return callBeat(at.picked);
-  return at.settingUp ? setupBeat(at.caller) : pickedBeat(at.picked);
 }
 
 /**
@@ -222,6 +171,17 @@ function useSoundGame(picked: CastId, callMood: Mood): SoundGameState {
 /** Nobody locked: a Plus visitor. One array, so the stage sees the same value every render. */
 const noneLocked: readonly CastId[] = [];
 
+type Bubble = ReturnType<typeof useTouchAnswers>["bubble"];
+
+/** What the friend says beside its open setup, for as long as that step lasts. */
+function setupBubble(at: Pick<BeatAt, "settingUp" | "caller" | "scene">) {
+  const text = at.settingUp ? setupLine(at.caller, at.scene) : undefined;
+  return text === undefined ? undefined : { line: { text }, id: `setup-${at.caller}-${at.scene ?? ""}` };
+}
+
+/** The bubble over the friend's head: its answer to a touch first, then its line for the setup. */
+const stageBubble = (touched: Bubble, at: BeatAt) => touched ?? setupBubble(at);
+
 /**
  * The talk screen is a character select: the whole cast on the picked friend's wall, the picked one big in the
  * middle with drops orbiting it. Pip can be called; a Plus friend shows what Plus gives. In a call the others leave:
@@ -250,6 +210,7 @@ export function TalkStage({ initial }: { initial: CastId }) {
   /** In a call or its setup the select holds still: no picking, no arrow keys. */
   const held = busy || settingUp || game.playing;
   useArrowKeys(step, !held);
+  const at = { busy, settingUp, playing: game.playing, caller, picked, scene };
   const touch = useTouchAnswers({ character: caller, inCall: live, sendNote: call.sendNote });
   const { name } = cast[picked];
 
@@ -260,7 +221,7 @@ export function TalkStage({ initial }: { initial: CastId }) {
       className={`flex min-h-dvh flex-col bg-world-wall text-world-ink transition-colors duration-slow ${transcriptOpen ? "lg:pr-104" : ""}`}
     >
       <JellyStage
-        beat={stageBeat({ busy, settingUp, playing: game.playing, caller, picked })}
+        beat={stageBeat(at)}
         spotlight={picked}
         locked={plus ? noneLocked : lockedIds}
         onSelect={held ? undefined : pick}
@@ -275,7 +236,7 @@ export function TalkStage({ initial }: { initial: CastId }) {
         aroundStar={
           <>
             {live && panels.captions && <CallBubble call={call} userLine={latestUserLine(call)} />}
-            <SpeechBubble bubble={touch.bubble} />
+            <SpeechBubble bubble={stageBubble(touch.bubble, at)} lifted={settingUp} />
           </>
         }
         onReaction={(reaction, who) => {
@@ -463,7 +424,12 @@ type BeforeCallProps = {
   setup: SetupState;
 };
 
-type SetupState = { open: boolean; set: (open: boolean) => void; onScene: (scene: TravelScene) => void };
+type SetupState = {
+  open: boolean;
+  set: (open: boolean) => void;
+  /** Miso's scene as it is picked, or undefined when back at the choice: the stage follows it. */
+  onScene: (scene: TravelScene | undefined) => void;
+};
 
 /** Outside a call: the select with the picked friend's offer, or the caller's setup beside it once opened. */
 function BeforeCall({ select, friend, setup }: BeforeCallProps) {
@@ -473,9 +439,14 @@ function BeforeCall({ select, friend, setup }: BeforeCallProps) {
         <CallerSetup picked={friend.picked} call={friend.call} setup={setup} />
       </SetupBody>
     );
+  const open = () => {
+    // The scene played last time is still set; a new setup starts at the choice.
+    setup.onScene(undefined);
+    setup.set(true);
+  };
   return (
     <SelectBody {...select}>
-      <FriendBody {...friend} onSetUp={() => setup.set(true)} />
+      <FriendBody {...friend} onSetUp={open} />
     </SelectBody>
   );
 }
@@ -487,9 +458,9 @@ function CallerSetup({ picked, call, setup }: { picked: CastId; call: LiveCall; 
     return (
       <SceneSetup
         onClose={close}
+        onScene={setup.onScene}
         onDone={(scene) => {
           close();
-          setup.onScene(scene);
           void call.start({ scene });
         }}
       />

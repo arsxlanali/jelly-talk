@@ -61,8 +61,11 @@ test.describe("Miso on Plus, with the voice service mocked", () => {
     // The wrong scene first: Back returns to the choice.
     await openCard(page, "Café");
     await expect(page.getByRole("heading", { name: "Order a lunch with no meat" })).toBeVisible();
+    await expect(page.getByText("I’m your server.")).toBeVisible();
     await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.getByText("I’ll play whoever works there.")).toBeVisible();
     await page.getByRole("button", { name: /^Hotel/ }).click();
+    await expect(page.getByText("I’m on the desk tonight.")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Get your room key tonight" })).toBeVisible();
     await expect(page.getByText("Rivera")).toBeVisible();
     await expect(page.getByText("“Could you check again?”")).toBeVisible();

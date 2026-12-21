@@ -129,9 +129,15 @@ Shared, not per character: `success #1A7A50` (corrected sentences), `danger #C24
   see-through jelly as the characters (gloss, refraction, deeper colour where thick) but without a face. Pip has
   a shelf of jars, a glowing globe lamp swinging on its cord (it lights a warm pool on the wall) and a potted
   plant. Pale tints of the caller's colour, so the caller stays the strongest thing on screen; the leaves are the
-  one green. Miso has a suitcase with two straps instead of the shelf. Fewer, smaller pieces on a phone, at most 12 in
+  one green. Miso has a suitcase while a scene is being picked; then the room becomes the place: a front desk with a
+  bell and two keys on the wall, or a café counter with a cup, a cake and a menu nobody can read. Small brass and china
+  pieces glow a little, or the wall's colour turns them muddy. In a room the loose drops rise only about half their way,
+  so they stay clear of the call's name and goal. Fewer, smaller pieces on a phone, at most 12 in
   any room (the shader's slots). Set out in `src/features/jelly/stage/furniture.ts`. A flat clay
   drawing was tried first and read as 2D wallpaper next to the 3D jelly.
+- **The friend explains the setup.** While a call is being set up, Miso or Sterling says in one speech bubble who they
+  will be and what to do ("I’m on the desk tonight. You just want your key."). No tutorial and no extra step. The lines
+  are in `src/features/characters/setup-lines.ts`, at most two lines on a phone.
 
 ## 5. Motion
 

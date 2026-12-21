@@ -961,3 +961,16 @@ nextjs` and redeploying fixed it.
   was on screen all along.
 - **A flaky test, not fixed here:** the analytics funnel once waited over 5 s for a caption while every browser ran at
   once, then passed 5 of 5 on its own.
+
+## A place for each of Miso's scenes
+
+- **What:** picking a scene changes the room to a hotel desk or a café counter, and Miso and Sterling introduce the call
+  in one speech bubble beside the setup. The engineer chose this over one shared travel room.
+- **The rooms were built and never shown.** Both beats took the new room and still set the caller's own. Types, lint and
+  355 tests passed; only the screenshot showed a suitcase in the hotel. The beats now live in `stage-beats.ts` with a
+  test for the room.
+- **On a phone the bubble hid the face it belonged to.** It was squeezed to the width of the small character, wrapped to
+  three lines and slid under the nav. It now takes its own width, and the character stands lower.
+- **Yellow jelly on a teal wall goes olive.** See-through brass takes the wall's colour. A stronger glow fixed the brass and
+  bleached the wall, so the pieces carry a small one.
+- **A drop kept floating over the booking facts.** In a room the drops now rise only about half their way.

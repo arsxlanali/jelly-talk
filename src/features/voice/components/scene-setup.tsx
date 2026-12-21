@@ -55,19 +55,33 @@ type Step = { at: "where" } | { at: "card"; scene: TravelScene };
 
 const STEPS = 2;
 
-type SetupProps = { onDone: (scene: TravelScene) => void; onClose: () => void };
+type SetupProps = {
+  /** The scene as it is picked, or undefined when back at the choice: the stage becomes that place. */
+  onScene: (scene: TravelScene | undefined) => void;
+  onDone: (scene: TravelScene) => void;
+  onClose: () => void;
+};
 
 /** The scenes, on the stage beside Miso: where to go, then the scene's card, which starts the call. */
-export function SceneSetup({ onDone, onClose }: SetupProps) {
+export function SceneSetup({ onScene, onDone, onClose }: SetupProps) {
   const { step, back, go, goBack } = useSteps<Step>({ at: "where" });
   return (
     <SetupPanel stepKey={step.at} back={back} onClose={onClose}>
       {step.at === "where" ? (
-        <WhereStep onPick={(scene) => go({ at: "card", scene })} onClose={onClose} />
+        <WhereStep
+          onPick={(scene) => {
+            onScene(scene);
+            go({ at: "card", scene });
+          }}
+          onClose={onClose}
+        />
       ) : (
         <SceneCard
           scene={step.scene}
-          onBack={() => goBack({ at: "where" })}
+          onBack={() => {
+            onScene(undefined);
+            goBack({ at: "where" });
+          }}
           onStart={() => onDone(step.scene)}
           onClose={onClose}
         />
