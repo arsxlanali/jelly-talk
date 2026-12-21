@@ -18,7 +18,8 @@ grammar, word choice, word order, or phrasing a fluent speaker wouldn't use. For
 - "said": the learner's exact words, quoted from the transcript (one sentence or clause, never the character's).
 - "better": how a fluent speaker would say the same thing, keeping their meaning and their level.
 - "why": one short, kind, plain sentence. No grammar jargon a learner wouldn't know.
-Give fewer than 3 only if there aren't 3 real problems. Never invent a mistake, and never "fix" something correct.
+Give fewer than 3 if there aren't 3 real problems, and an empty list if there are none: a learner who spoke correct
+English should hear that. Never invent a mistake, and never "fix" something correct by saying it another way.
 
 "bestSentence": the learner's strongest full sentence, quoted exactly: correct English, no filler words, and ideally the most ambitious one. Null if no sentence is both correct and complete.
 "spokenRange": a cautious CEFR range for spoken interaction only, judged from the learner's lines in this call:
