@@ -44,8 +44,12 @@ const TalkAgain = ({ caller }: { caller: CastId }) => (
 
 /** The paywall's first door: the full report is part of Plus. Only a free visitor sees it, after a call with Pip. */
 const unlock = (
-  <div className="flex flex-col items-start gap-2">
-    <Link href="/plus?from=result" data-world="pip" className={buttonClass({ size: "lg" })}>
+  <div className="flex flex-col items-start gap-2 pt-2">
+    <Link
+      href="/plus?from=result"
+      data-world="pip"
+      className={`w-full sm:w-fit ${buttonClass({ size: "lg" })}`}
+    >
       <LockIcon />
       Unlock the full report
     </Link>
