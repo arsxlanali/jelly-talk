@@ -123,7 +123,7 @@ export function PlusStage({ notice, friend, door, benefits, children }: Props) {
               {plus ? (
                 <AlreadyPlus friend={friend} />
               ) : (
-                <PlanForm action={checkout} world={friend} waiting={!children} />
+                <PlanForm action={checkout} friend={friend} waiting={!children} />
               )}
             </section>
             <Link

@@ -4,8 +4,9 @@ Status: the paywall half was pulled into the Bloop Ear round PR (feat/bloop-soun
 call: one section per friend (the visitor's first), each led by its example, with a one-line lead; Bloop's has a
 playable ship/sheep pair. Then the report as a Plus section naming only the callers, and a friends roster that does
 not pitch anyone twice. A text audit against ELSA, Speak and RevenueCat's paywall guidance cut Bloop's page from 525
-words in 8 sections to 374 in 6. Every in-page link scrolls smoothly. **Still to do, from `main` after that
-PR:** the welcome after checkout greets the friend you came for, and Miso's section once he is ready.
+words in 8 sections to 374 in 6. Every in-page link scrolls smoothly. The welcome after
+checkout followed in its own PR (feat/welcome-friend): it greets the friend you came for, and closing Stripe without
+paying brings you back to them too. **Still to do:** Miso's section and hello, once he is ready.
 
 **Why.** `/plus?from=locked&friend=bloop` puts Bloop on the wall and in the title, but everything under the plans is
 Sterling's: the interview sample, "he picks up where you left off", and a report "after every call with Pip or

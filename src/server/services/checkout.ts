@@ -1,4 +1,5 @@
 import "server-only";
+import type { PlusFriend } from "@/features/billing/offer";
 import { plusPlans, TRIAL_DAYS, type PlanId } from "@/features/billing/plans";
 import { logger } from "@/lib/logger";
 import { planOf } from "./entitlements";
@@ -9,6 +10,8 @@ export type CheckoutStart = { ok: true; url: string } | { ok: false; reason: "al
 type Buyer = {
   userId: string;
   plan: PlanId;
+  /** Who they came for: the pages Stripe sends them back to are about this friend. */
+  friend: PlusFriend;
   origin: string;
   requestId: string;
   /** The browser's PostHog id, so the webhook can join the payment to the visit that led to it. */
@@ -16,7 +19,13 @@ type Buyer = {
 };
 
 /** Opens a Stripe Checkout page for Plus. The price comes from plans.ts, so there are no price ids to keep in sync. */
-async function createCheckoutSession({ userId, plan, origin, analyticsId }: Buyer): Promise<string | null> {
+async function createCheckoutSession({
+  userId,
+  plan,
+  friend,
+  origin,
+  analyticsId,
+}: Buyer): Promise<string | null> {
   const { priceUsd, interval } = plusPlans[plan];
   const session = await stripeClient().checkout.sessions.create({
     mode: "subscription",
@@ -37,8 +46,8 @@ async function createCheckoutSession({ userId, plan, origin, analyticsId }: Buye
       trial_period_days: TRIAL_DAYS,
       metadata: { user_id: userId, plan, ...(analyticsId && { analytics_id: analyticsId }) },
     },
-    success_url: `${origin}/plus/welcome`,
-    cancel_url: `${origin}/plus?cancelled=1`,
+    success_url: `${origin}/plus/welcome?friend=${friend}`,
+    cancel_url: `${origin}/plus?cancelled=1&friend=${friend}`,
   });
   return session.url;
 }
