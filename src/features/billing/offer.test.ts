@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { castIds, comingCast, isReady } from "@/features/characters/cast";
-import { offerFor, plusInOneLine, showcaseOrder, type PlusFriend } from "./offer";
+import {
+  friendToGreet,
+  offerFor,
+  plusFriendOf,
+  plusInOneLine,
+  showcaseOrder,
+  type PlusFriend,
+} from "./offer";
 
 const plusFriends = castIds.filter((id): id is PlusFriend => id !== "pip");
 
@@ -30,6 +37,21 @@ describe("showcaseOrder", () => {
 
   it("keeps the cast's order for a friend without sections yet", () => {
     expect(showcaseOrder("miso")).toEqual(["sterling", "bloop"]);
+  });
+});
+
+describe("the friend in an address or a form", () => {
+  it("is who the paywall is about, and Sterling for Pip or anything unknown", () => {
+    expect(plusFriendOf("bloop")).toBe("bloop");
+    expect(plusFriendOf("miso")).toBe("miso");
+    for (const asked of ["pip", "nobody", "//evil.test", ["bloop"], undefined])
+      expect(plusFriendOf(asked)).toBe("sterling");
+  });
+
+  it("greets after checkout only if they are ready to be met", () => {
+    expect(friendToGreet("bloop")).toBe("bloop");
+    for (const asked of [...comingCast.map(({ id }) => id), "pip", "nobody", ["bloop"], undefined])
+      expect(friendToGreet(asked)).toBe("sterling");
   });
 });
 

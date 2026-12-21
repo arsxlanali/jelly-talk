@@ -808,3 +808,13 @@ nextjs` and redeploying fixed it.
   beside the logo. It is now one round button, a person inside a reload arrow, with the same words for screen readers.
 - The account is read once more after two seconds before anything is said: most failures are a dropped network that is
   back by then. The e2e test watches the page itself, so an error that flashed by would still fail it.
+
+## Paid for Bloop, greeted by Sterling
+
+- The paywall already sold the friend whose "Unlock" you tapped, but Stripe's return addresses forgot them: after
+  checkout it was "Sterling's in.", and closing Stripe led back to Sterling's page. The friend now travels through the
+  form and both addresses. It is read against the cast each time, because an address can say anything.
+- **A friend who isn't ready never greets a buyer.** The hello uses the paywall's own list of ready friends, so Miso
+  joins it when his calls are switched on, and the compiler asks for his words that day.
+- The page now waits for the address before anyone stands there: a Sterling placeholder would have flashed at someone
+  who came for Bloop.

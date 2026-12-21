@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { plusFriendOf } from "@/features/billing/offer";
 import { planIdSchema } from "@/features/billing/plans";
 import { analyticsIdSchema } from "@/lib/analytics-events";
 import { openBillingPortal } from "@/server/services/billing-portal";
@@ -22,22 +23,26 @@ async function originOf(): Promise<string> {
  */
 export async function checkout(formData: FormData) {
   const requestId = crypto.randomUUID();
+  // Kept through Stripe and back, so whoever they came for is still there on every way out of here.
+  const friend = plusFriendOf(formData.get("friend"));
+  const failed = `/plus?error=checkout&friend=${friend}`;
   const plan = planIdSchema.safeParse(formData.get("plan"));
-  if (!plan.success) redirect("/plus?error=checkout");
+  if (!plan.success) redirect(failed);
 
   const visitor = await currentVisitor();
-  if (!visitor.ok) redirect("/plus?error=checkout");
+  if (!visitor.ok) redirect(failed);
 
   const start = await startCheckout({
     userId: visitor.userId,
     plan: plan.data,
+    friend,
     origin: await originOf(),
     requestId,
     // Anything that isn't a PostHog id is dropped: a statistic never stands between a learner and paying.
     analyticsId: analyticsIdSchema.safeParse(formData.get("analytics_id")).data,
   });
   if (start.ok) redirect(start.url);
-  redirect(start.reason === "already_plus" ? "/plus/welcome" : "/plus?error=checkout");
+  redirect(start.reason === "already_plus" ? `/plus/welcome?friend=${friend}` : failed);
 }
 
 /** "Manage or cancel Plus": Stripe's billing portal for the visitor's own subscription, back to /plus afterwards. */

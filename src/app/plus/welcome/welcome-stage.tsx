@@ -5,18 +5,23 @@ import type { ReactNode } from "react";
 import { buttonClass } from "@/components/ui/button";
 import { HomePill } from "@/components/ui/home-pill";
 import { usePlan } from "@/features/billing/hooks/use-plan";
-import { cast } from "@/features/characters/cast";
+import type { Showcased } from "@/features/billing/offer";
+import { cast, goLabel } from "@/features/characters/cast";
 import type { Mood } from "@/features/jelly/brain/expressions";
 import { JellyStage } from "@/features/jelly/components/jelly-stage";
 import type { Beat } from "@/features/jelly/stage/director";
 
-const { name } = cast.sterling;
+/** Each friend's own hello: the giant word behind them, and what is waiting now that Plus is on. */
+const hellos: Record<Showcased, { word: string; next: string }> = {
+  sterling: { word: "Hired!", next: "Your next interview starts whenever you do." },
+  bloop: { word: "Boing!", next: "Sixteen words are waiting for your ear." },
+};
 
-const welcomeBeat = (mood: Mood): Beat => ({
+const welcomeBeat = (friend: Showcased, mood: Mood): Beat => ({
   id: `welcome-${mood}`,
-  cast: ["sterling"],
-  world: "sterling",
-  word: "Hired!",
+  cast: [friend],
+  world: friend,
+  word: hellos[friend].word,
   wide: { x: 0.62, y: 0.02, size: 0.44 },
   narrow: { x: 0, y: 0.56, size: 0.22 },
   mood,
@@ -31,13 +36,15 @@ function Message({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function WelcomeStage() {
+/** The friend the visitor came for, let out as soon as the server says Plus. */
+export function WelcomeStage({ friend }: { friend: Showcased }) {
   const { plan, gaveUp, checkAgain } = usePlan({ waitForPlus: true });
   const unlocked = plan === "plus";
+  const { name } = cast[friend];
   return (
-    <div data-world="sterling" className="relative flex min-h-dvh flex-col bg-world-wall text-world-ink">
+    <div data-world={friend} className="relative flex min-h-dvh flex-col bg-world-wall text-world-ink">
       <JellyStage
-        beat={welcomeBeat(unlocked ? "happy" : gaveUp ? "encouraging" : "thinking")}
+        beat={welcomeBeat(friend, unlocked ? "happy" : gaveUp ? "encouraging" : "thinking")}
         scrollsWithPage
       />
       <HomePill />
@@ -45,9 +52,9 @@ export function WelcomeStage() {
         <div className="pointer-events-auto max-w-xl">
           {unlocked ? (
             <Message title={`${name}’s in.`}>
-              <p className="text-lg">Plus is on. Your next interview starts whenever you do.</p>
-              <Link href="/talk/sterling" className={buttonClass({ size: "lg" })}>
-                Talk to {name}
+              <p className="text-lg">Plus is on. {hellos[friend].next}</p>
+              <Link href={`/talk/${friend}`} className={buttonClass({ size: "lg" })}>
+                {goLabel(friend)}
               </Link>
               {/* Whoever paid to read their report gets to it from here: it opens with the plan. */}
               <Link href="/practice" className="font-semibold underline underline-offset-4">
