@@ -2,14 +2,16 @@
 
 import { choiceChipClass } from "@/components/ui/choice-chip";
 import Link from "next/link";
-import { Fragment } from "react";
+import { useSearchParams } from "next/navigation";
+import { Fragment, Suspense } from "react";
 import { buttonClass } from "@/components/ui/button";
 import { cast, type CharacterId } from "@/features/characters/cast";
 import { JellyPoster } from "@/features/jelly/components/jelly-poster";
 import { GoogleAccount } from "@/features/practice/components/account-form";
+import { ExistingAccount } from "@/features/practice/components/existing-account";
 import { usePractice } from "@/features/practice/hooks/use-practice";
 import type { PracticeEntry } from "@/features/practice/schema";
-import { continueWithGoogle } from "@/app/auth/actions";
+import { continueWithGoogle, openExistingAccount } from "@/app/auth/actions";
 
 /** The niches someone can practise today, in the order of the cast. */
 const niches: CharacterId[] = ["pip", "sterling"];
@@ -107,6 +109,16 @@ function EmptyNiche({ niche }: { niche?: CharacterId }) {
   );
 }
 
+/** The way to a saved account, or, back from Google with one that already exists, the choice to open that one. */
+function AccountCard({ guest }: { guest: boolean }) {
+  const existing = useSearchParams().get("auth") === "existing";
+  return guest && existing ? (
+    <ExistingAccount open={openExistingAccount} save={continueWithGoogle} />
+  ) : (
+    <GoogleAccount guest={guest} action={continueWithGoogle} />
+  );
+}
+
 export function PracticeView() {
   const { state, reload, more, moreState, character, show } = usePractice();
   const next = cast[character ?? "pip"];
@@ -137,7 +149,9 @@ export function PracticeView() {
           Your practice is saved to your account.
         </p>
       ) : (
-        <GoogleAccount guest={history.account === "guest"} action={continueWithGoogle} />
+        <Suspense fallback={null}>
+          <AccountCard guest={history.account === "guest"} />
+        </Suspense>
       )}
       {filter}
       {history.entries.length ? (
