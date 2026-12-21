@@ -860,3 +860,57 @@ nextjs` and redeploying fixed it.
   one button.
 - **A guest with Plus is never offered the switch,** because the subscription belongs to the guest. If the plan can't
   be read, the server refuses too. Everywhere else "free" is the safe guess; here it would cost someone what they paid.
+
+## Bloop's round answers back (slice)
+
+- **What the engineer saw:** in the Ear round only Bloop's face changed after an answer: no movement, no sound, a
+  flat wall. They asked for vibration, a live LLM roast, and a look at Duolingo. Duolingo pairs every answer with a
+  colour, a sound and a character reaction; we did the same: green pop and chime, red shake and "bonk", progress dots
+  that fill green and red, and a streak badge.
+- **Pushback, taken:** a live model line after every tap would add about a second to a round that moves on 0.9 s
+  after a right answer, and cost 16 calls a round. Roasts come next as reviewed written lines plus one guarded live
+  roast at the result (its own slice).
+- **Vibration is Android-only.** Safari on iOS has no Vibration API and Apple opposes it, so the shake on screen is
+  the iPhone's whole "vibration". The tricks that fake a haptic on iOS (a hidden switch) weren't worth it.
+- **Cut from the plan:** a bounce from Bloop on a streak needed new wiring in the jelly engine; his face already
+  turns happy, and the badge carries the streak.
+- **The e2e needed to know which word played.** It now records the clip `Audio` plays (its address names the word),
+  so it can miss on purpose and then get three right.
+- **Engineer's review, round two:** the first word played while Bloop was still flying onto his stage. Each word
+  now waits for a cue ("Get ready…" about 1.5 s, then "Listen…"), and "Slower" replays it at 0.75×. The engineer
+  rejected what I added to fill the desktop: a "This round" list (the dots already say it), rings around Bloop and
+  the pair as a giant word behind him. Their point: the other friends have a room (lamp, plant, a shelf or a table);
+  why not Bloop? He had none because "rooms are for friends who take calls". He has one now: a jelly speaker, the
+  lamp and the plant.
+- **A room count that was never checked:** the test that every room fits the renderer's 12 furniture slots only
+  checked Pip's. Sterling's has 13 shapes, and the renderer had been dropping his plant's last leaf without a word.
+  His room now asks for three leaves (what was on screen all along), and the test checks every room.
+- **Round three: "the character is soulless".** The engineer was right that Bloop only pulled faces. Duolingo's
+  characters react to answers and comment on mistakes, and its feedback lives beside the choice, with a tick or a
+  cross, rather than turning the choice into a solid red or green block. So the buttons went back to pale with a
+  coloured rim, tint and icon, and Bloop now talks: about 40 reviewed lines, the important ones being a mouth tip for
+  the pair after every miss ("Sheep is long: smile and stretch the 'ee'…"). A small pure function picks what he says
+  (unit-tested, no repeats within a round).
+- **"After a right word, go straight on."** The first version held the next word until Bloop's line was "finished",
+  over a second, two on a streak, and he isn't even audible yet. A right answer now moves on after the same 0.9 s
+  beat as before (measured in the page: 905 ms every time, streaks included) and his line stays up over the next
+  word. The wait for his voice only counts once his clips exist, so a word never plays over him.
+- **His bubble covered his own name.** Over his head it sat on the name and the dots; in the round it now hangs under
+  him, as a call's captions do.
+- **A render loop I caught before it shipped:** the voice hook returned a new object each render, so the "move on
+  after a right answer" timer would have restarted every time his bubble changed. The round now depends on the
+  hook's stable functions.
+- **His voice:** Bloop takes no calls, so he had no voice. He now gets Fenrir ("excitable" in Google's voice list,
+  unlike Pip's Puck, Sterling's Charon or the four voices that read the words), a short game-show-sidekick persona
+  and his 31 lines in the existing clip script (`--only=bloop`), which already checks each take's transcript. His
+  clips play through Web Audio into the same meter the call's voice uses (`src/lib/voice-meter.ts`, pulled out of the
+  call player), so his mouth moves the same way. Until the clips are recorded `earClipsRecorded` stays false and he
+  stays silent.
+- **Caught with a stand-in clip:** the first version guessed how long he talks from the letters in a line, so the
+  first word came 0.2 s after his voice stopped instead of the usual 0.6 s. The word now waits from the moment he
+  really falls quiet, checked again when it is due: measured 0.60–0.66 s after him at start, after a tip and after a
+  cheer. Again, Slower and tapping a word after a miss used to play over him; they now cut him off.
+- **Sandbox:** macOS's AAC encoder (afconvert) refuses to run in this session's sandbox, so the recording is run from
+  a normal terminal.
+- **Not run here:** Playwright (Chromium can't start in this session's sandbox). Every new e2e step was walked by
+  hand in the browser tool against the built app at 375 and 1280, with reduced motion on and off.
