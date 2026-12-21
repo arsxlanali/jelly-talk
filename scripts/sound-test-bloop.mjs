@@ -19,17 +19,14 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { GoogleGenAI, ThinkingLevel } from "@google/genai";
-import { z } from "zod";
 import { appModule, root } from "./load-app.mjs";
+import { createJudge } from "./which-word.mjs";
 
 const { soundContrasts } = await appModule("features/characters/sound-pairs.ts");
-const { FLASH_MODEL } = await appModule("server/services/flash-model.ts");
 
 /** The plan's mark for keeping the Mouth round. */
 const PASS_RATE = 0.9;
 const CLIP_SECONDS = 2.5;
-const JUDGE_TIMEOUT_MS = 20_000;
 
 const out = join(root, "trial-output", "bloop");
 const clips = join(out, "clips");
@@ -86,42 +83,6 @@ async function record() {
   console.log(`\nDone. Clips are in ${clips}`);
 }
 
-const answerSchema = z.object({ answer: z.enum(["A", "B", "not_sure"]) });
-
-/** One run: which of two words, in this order, is on the clip. Returns the word, or null for "not sure". */
-async function hears(gemini, audio, first, second) {
-  const response = await gemini.models.generateContent({
-    model: FLASH_MODEL,
-    contents: [
-      { inlineData: { mimeType: "audio/wav", data: audio } },
-      {
-        text: `This clip is one English word, said once by one speaker. Which word did you hear?
-A: "${first}"
-B: "${second}"
-Judge only the sound in the clip. Answer "not_sure" if you can't tell them apart.`,
-      },
-    ],
-    config: {
-      responseMimeType: "application/json",
-      responseJsonSchema: z.toJSONSchema(answerSchema),
-      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-      abortSignal: AbortSignal.timeout(JUDGE_TIMEOUT_MS),
-    },
-  });
-  const { answer } = answerSchema.parse(JSON.parse(response.text ?? "null"));
-  return { A: first, B: second, not_sure: null }[answer];
-}
-
-/** Both orders must agree, so a habit of picking the first option can't pass for hearing. */
-async function verdict(gemini, { word, partner }) {
-  const audio = readFileSync(clipPath(word)).toString("base64");
-  const [a, b] = [word, partner].sort();
-  const first = await hears(gemini, audio, a, b);
-  const second = await hears(gemini, audio, b, a);
-  if (first === null || first !== second) return "not_sure";
-  return first === word ? "right" : "wrong";
-}
-
 const percent = (count, total) => `${Math.round((count / total) * 100)}%`;
 
 function summaryRow(label, results) {
@@ -134,7 +95,7 @@ async function judge() {
   const key = process.env.GEMINI_API_KEY;
   if (!key)
     throw new Error("Set GEMINI_API_KEY first: a free-tier key in .env.trial, with --env-file=.env.trial.");
-  const gemini = new GoogleGenAI({ apiKey: key });
+  const judgeWord = createJudge(key);
   const words = wordList();
   const missing = words.filter(({ word }) => !existsSync(clipPath(word)));
   if (missing.length > 0)
@@ -143,7 +104,9 @@ async function judge() {
   for (const entry of words) {
     const result = {
       ...entry,
-      verdict: await verdict(gemini, entry).catch((error) => `error: ${error.message}`),
+      verdict: await judgeWord(readFileSync(clipPath(entry.word)), entry.word, entry.partner).catch(
+        (error) => `error: ${error.message}`,
+      ),
     };
     results.push(result);
     console.log(`${result.verdict.padEnd(9)} ${entry.word} (or ${entry.partner})`);
