@@ -21,6 +21,9 @@ const ownProperties: Record<OwnProperty, true> = {
   plan: true,
   tier: true,
   reason: true,
+  contrast: true,
+  right: true,
+  of: true,
 };
 /** What PostHog needs to accept an event (project, browser), and the campaign words we put in our own links. */
 const allowed = new Set([...Object.keys(ownProperties), "token", "distinct_id"]);
