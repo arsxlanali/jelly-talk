@@ -73,10 +73,10 @@ function Report({ report, unlock }: { report: SharedFeedback["report"]; unlock: 
   );
 }
 
-type ReadyProps = { name: string; feedback: SharedFeedback; unlock: ReactNode };
+type ReadyProps = { name: string; feedback: SharedFeedback; unlock: ReactNode; practice?: ReactNode };
 
 /** The moment of value: what to say better, in their own sentences. */
-export function ResultReady({ name, feedback, unlock }: ReadyProps) {
+export function ResultReady({ name, feedback, unlock, practice }: ReadyProps) {
   const count = feedback.fixes.length;
   return (
     <article aria-labelledby="result-title" className="flex flex-col gap-8">
@@ -94,6 +94,7 @@ export function ResultReady({ name, feedback, unlock }: ReadyProps) {
           <Fix key={fix.said} {...fix} />
         ))}
       </ol>
+      {practice}
       {feedback.bestSentence && (
         <figure className={card}>
           <figcaption className="font-display text-lg font-semibold">Your best line</figcaption>

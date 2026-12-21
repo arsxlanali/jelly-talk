@@ -168,7 +168,9 @@ test.describe("a call, with the voice service mocked", () => {
     expect(JSON.stringify(call.finished)).toContain("officially OPEN.");
     expect(call.grantRequest).toEqual({ character: "pip" });
     await expect(page.getByRole("heading", { name: "1 thing to say better" })).toBeVisible();
-    await expect(page.getByText("I went to the market")).toBeVisible();
+    await expect(
+      page.getByRole("list", { name: "Your fixes" }).getByText("I went to the market"),
+    ).toBeVisible();
     await expect(page.getByText("You said “um” twice.")).toBeVisible();
     await expect(page.getByRole("link", { name: "Unlock the full report" })).toBeVisible();
     expect(errors).toEqual([]);

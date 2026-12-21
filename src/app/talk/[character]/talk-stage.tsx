@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AccountControl } from "@/features/auth/components/account-control";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { NamePlate } from "@/components/ui/name-plate";
@@ -310,9 +311,10 @@ function TalkNav({ name, soundOn, onSound }: NavProps) {
   return (
     <nav aria-label="Page" className="relative z-30 flex justify-center px-4 pt-4">
       <div className="jelly-surface flex items-center gap-1 py-1 pr-1 pl-5 jelly-card">
-        <Link href="/" className="mr-3 font-display text-xl font-semibold">
+        <Link href="/" className="mr-3 font-display text-xl font-semibold whitespace-nowrap">
           Jelly Talk
         </Link>
+        <AccountControl />
         <Button
           kind="quiet"
           size="icon"

@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible_Next, Fredoka } from "next/font/google";
 import { cast, castIds } from "@/features/characters/cast";
 import { worldCss } from "@/features/characters/palette";
+import { AccountProvider } from "@/features/auth/components/account-provider";
+import { continueWithGoogle } from "./auth/actions";
 import "./globals.css";
 
 // Both variable; Fredoka keeps its width axis so display type can squash with the jelly (DESIGN.md §3).
@@ -32,7 +34,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <style>{worlds}</style>
       </head>
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        <AccountProvider login={continueWithGoogle}>{children}</AccountProvider>
+      </body>
     </html>
   );
 }

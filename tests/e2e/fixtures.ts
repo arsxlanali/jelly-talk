@@ -6,6 +6,7 @@ import { expect, test as base } from "@playwright/test";
  */
 export const test = base.extend({
   page: async ({ page }, run) => {
+    await page.route("**/api/account", (route) => route.fulfill({ json: { status: "guest" } }));
     await page.route("**/api/plan", (route) => route.fulfill({ json: { plan: "free" } }));
     await run(page);
   },

@@ -83,7 +83,9 @@ test.describe("Sterling on Plus, with the voice service mocked", () => {
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(new RegExp(`/result/${sessionId}\\?with=sterling$`));
     await expect(page.locator("[data-world=sterling]").first()).toBeVisible();
-    await expect(page.getByText("I’ve worked there since 2021")).toBeVisible();
+    await expect(
+      page.getByRole("list", { name: "Your fixes" }).getByText("I’ve worked there since 2021"),
+    ).toBeVisible();
     await expect(page.getByText(report.nextTime)).toBeVisible();
     await expect(page.getByRole("link", { name: "Unlock the full report" })).toHaveCount(0);
     expect(errors).toEqual([]);
