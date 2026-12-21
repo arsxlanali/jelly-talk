@@ -1,8 +1,11 @@
 # Slice: the paywall speaks to the friend you came for
 
-Status: planned 21 Dec 2026, engineer approved the order and the branch. Starts from `main` once the Bloop Ear round PR
-(feat/bloop-sounds) is merged; that PR already makes Bloop count as ready (`isReady` in `cast.ts`), so the paywall no
-longer says he is on the way.
+Status: the paywall half was pulled into the Bloop Ear round PR (feat/bloop-sounds) on 21 Dec 2026, at the engineer's
+call: one section per friend (the visitor's first), each led by its example, with a one-line lead; Bloop's has a
+playable ship/sheep pair. Then the report as a Plus section naming only the callers, and a friends roster that does
+not pitch anyone twice. A text audit against ELSA, Speak and RevenueCat's paywall guidance cut Bloop's page from 525
+words in 8 sections to 374 in 6. Every in-page link scrolls smoothly. **Still to do, from `main` after that
+PR:** the welcome after checkout greets the friend you came for, and Miso's section once he is ready.
 
 **Why.** `/plus?from=locked&friend=bloop` puts Bloop on the wall and in the title, but everything under the plans is
 Sterling's: the interview sample, "he picks up where you left off", and a report "after every call with Pip or
