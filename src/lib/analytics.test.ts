@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const posthog = vi.hoisted(() => ({ init: vi.fn(), capture: vi.fn(), get_distinct_id: vi.fn() }));
 vi.mock("posthog-js/dist/module.slim", () => ({ default: posthog }));
 
-import { analyticsId, cleanAddresses, startAnalytics, track } from "./analytics";
+import { analyticsId, cleanProperties, startAnalytics, track } from "./analytics";
 
 const callId = "8f1c2e9a-4b7d-4c1e-9a2b-3d4e5f6a7b8c";
 
@@ -35,7 +35,7 @@ describe("with a PostHog key", () => {
     });
   });
 
-  it("captures nothing on its own: no clicks, pageviews or recordings", () => {
+  it("captures nothing on its own: no clicks, pageviews, recordings or profiles", () => {
     startAnalytics();
     expect(posthog.init).toHaveBeenCalledWith(
       "phc_test",
@@ -44,13 +44,14 @@ describe("with a PostHog key", () => {
         capture_pageview: false,
         capture_pageleave: false,
         disable_session_recording: true,
-        before_send: cleanAddresses,
+        person_profiles: "never",
+        before_send: cleanProperties,
       }),
     );
   });
 
   it("strips call ids and query strings from the page addresses PostHog adds", () => {
-    const sent = cleanAddresses({
+    const sent = cleanProperties({
       uuid: callId,
       event: "result_viewed",
       properties: {
@@ -68,6 +69,26 @@ describe("with a PostHog key", () => {
       distinct_id: callId,
       seconds: 3,
     });
+  });
+
+  it("drops click ids, search words and free text that PostHog reads from the link", () => {
+    const sent = cleanProperties({
+      uuid: callId,
+      event: "landing_viewed",
+      properties: {
+        token: "phc_test",
+        $browser: "Chrome",
+        utm_source: "tiktok",
+        utm_campaign: "jane.doe@example.com",
+        utm_content: "jane",
+        fbclid: "CLICK123",
+        ttclid: "CLICK456",
+        ph_keyword: "a private search",
+        $session_entry_fbclid: "CLICK123",
+        $session_entry_url: "https://jelly.test/",
+      },
+    });
+    expect(sent?.properties).toEqual({ token: "phc_test", $browser: "Chrome", utm_source: "tiktok" });
   });
 
   it("refuses unknown events and free text at compile time", () => {
