@@ -222,6 +222,11 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
 | Mic denied  | Browser-specific steps to allow the mic, with an illustration of where the icon is                              |
 | Cap reached | Pip waves goodbye for today + when minutes reset + the Plus offer (a paywall entry point)                       |
 
+**Nothing jumps after a tap.** A message that answers a tap (a clip that didn't play, a hidden phrase, how an answer
+went) replaces something in a slot that keeps its height: `SameHeight` (`src/components/ui/same-height.tsx`) lays every
+version in one grid cell and shows one, or the slot has a fixed `min-h` (the Ear round's status line). Never insert a
+line that pushes what is under it down. Whole-state changes (loading → result, cap reached) may change the layout.
+
 **Result screen.** Pip's world, Pip beside the text (above it on a phone) with a mood that follows the result:
 thinking while writing, happy when ready, encouraging when the call was too short, sad on failure. The corrections
 are the one bold element: what they said in muted strikethrough, the better version in Fredoka and `text-success`,

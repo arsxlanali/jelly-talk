@@ -49,7 +49,8 @@ test("reopens a previous report and practises a correction without another voice
   await expect(exercise.getByText(fix.better, { exact: true })).toBeVisible();
   await page.screenshot({ path: `/tmp/pip-result-${testInfo.project.name}.png`, fullPage: true });
   await exercise.getByRole("button", { name: "Hide and practise" }).click();
-  await expect(exercise.getByText(fix.better, { exact: true })).toHaveCount(0);
+  // Hidden, not removed: the slot keeps its height so the buttons stay put (SameHeight).
+  await expect(exercise.getByText(fix.better, { exact: true })).toBeHidden();
   await expect(exercise.getByText(/Say the improved sentence from memory/)).toBeVisible();
   await exercise.getByRole("button", { name: "Show the phrase" }).click();
   await expect(exercise.getByText(fix.better, { exact: true })).toBeVisible();

@@ -1,12 +1,15 @@
 import type { ReactNode } from "react";
 
-/** Outline icons for the call dock: 24 px, 1.5 px stroke, round joins (DESIGN.md §4). Decorative: the button names them. */
+/**
+ * Outline icons for buttons: 24 px, 1.5 px stroke, round joins (DESIGN.md §4). Decorative: the button names them.
+ * They never shrink, so a long word squeezes its own space, not the icon.
+ */
 function Icon({ children }: { children: ReactNode }) {
   return (
     <svg
       aria-hidden
       viewBox="0 0 24 24"
-      className="size-6"
+      className="size-6 shrink-0"
       fill="none"
       stroke="currentColor"
       strokeWidth={1.5}
