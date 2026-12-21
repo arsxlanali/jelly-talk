@@ -10,6 +10,7 @@ import {
 } from "@/features/billing/plans";
 import { cast, castIds, comingCast, isReady, readyPlusCast, type CastId } from "@/features/characters/cast";
 import { buttonClass } from "@/components/ui/button";
+import { LockIcon } from "@/components/ui/icons";
 import { SampleChat } from "@/components/ui/sample-chat";
 import { PrivacyLink } from "@/components/ui/privacy-link";
 import { ForPlan, FriendButton, LandingStory, RollCall } from "./landing-story";
@@ -105,24 +106,6 @@ function TalkButton({ children }: { children: ReactNode }) {
   );
 }
 
-function LockIcon() {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 24 24"
-      className="size-4"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.5}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect x="5" y="11" width="14" height="10" rx="2" />
-      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-    </svg>
-  );
-}
-
 const eyebrow = "font-display text-lg font-semibold";
 
 const pill =
@@ -138,7 +121,7 @@ function PlusScene({ id, side }: { id: Exclude<CastId, "pip">; side: "left" | "r
         <ForPlan
           free={
             <p className={pill}>
-              <LockIcon />
+              <LockIcon className="size-4" />
               With Plus
             </p>
           }
@@ -186,9 +169,7 @@ function HelloScene() {
             <>
               <p>{freeMinutes} minutes of real talk, then 3 fixes to your own English. No sign-up.</p>
               <TalkButton>Talk to Pip</TalkButton>
-              <p className="text-sm font-semibold text-world-muted">
-                Free, uses your microphone. Give Pip a poke first.
-              </p>
+              <p className="text-sm text-world-muted">Free, uses your microphone. Give Pip a poke first.</p>
             </>
           }
           plus={
@@ -247,7 +228,7 @@ function CastScene() {
     <Scene id="cast" world="pip" side="ends" hold="roll-call">
       <div className="flex flex-col items-center gap-2">
         <Title id="cast-title">Pip has friends.</Title>
-        <p className="text-lg font-semibold md:text-xl">Each one practises something different. Pick one.</p>
+        <p className="text-lg md:text-xl">Each one practises something different. Pick one.</p>
       </div>
       <RollCall />
     </Scene>
@@ -264,17 +245,17 @@ function PricesCard() {
       </p>
       <dl className="grid grid-cols-2 gap-3">
         <div className="rounded-sm bg-world-tint p-4">
-          <dt className="text-sm font-semibold text-world-muted">Yearly</dt>
+          <dt className="text-sm text-world-muted">Yearly</dt>
           <dd className="font-display text-2xl font-semibold">{formatUsd(plusPlans.yearly.priceUsd)}</dd>
           <dd className="text-sm text-world-muted">{yearlyPerMonth()} a month</dd>
         </div>
         <div className="rounded-sm bg-world-tint p-4">
-          <dt className="text-sm font-semibold text-world-muted">Monthly</dt>
+          <dt className="text-sm text-world-muted">Monthly</dt>
           <dd className="font-display text-2xl font-semibold">{formatUsd(plusPlans.monthly.priceUsd)}</dd>
           <dd className="text-sm text-world-muted">a month</dd>
         </div>
       </dl>
-      <p className="text-sm font-semibold text-world-muted">
+      <p className="text-sm text-world-muted">
         {TRIAL_DAYS} days free. Cancel before day {TRIAL_DAYS} and you pay nothing.{" "}
         <PrivacyLink>Privacy</PrivacyLink>
       </p>

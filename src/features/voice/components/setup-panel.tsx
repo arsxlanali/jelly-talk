@@ -67,7 +67,7 @@ export function StepHeader({ step, of, title, detail, onBack, onClose }: HeaderP
         </Button>
       )}
       <div className="flex-1">
-        <p className="text-sm font-semibold text-world-muted">
+        <p className="text-sm text-world-muted">
           Step {step} of {of}
         </p>
         <h2 id={TITLE_ID} className="font-display text-2xl font-semibold text-balance">

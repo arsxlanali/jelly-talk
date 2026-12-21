@@ -11,10 +11,7 @@ export const metadata: Metadata = {
 async function AuthNotice({ searchParams }: Pick<PageProps<"/practice">, "searchParams">) {
   const query = await searchParams;
   return query.auth === "failed" ? (
-    <p role="alert">
-      Google sign-in didn’t finish. Your current practice is still here. Try again. If this Google account
-      already has saved practice, open it in another browser; we haven’t moved or merged any calls.
-    </p>
+    <p role="alert">Google sign-in didn’t finish. Your current practice is still here. Please try again.</p>
   ) : null;
 }
 

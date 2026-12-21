@@ -57,8 +57,10 @@ Contrast is enforced while deriving and checked again by `palette.test.ts` (ever
 a wall too dark for dark ink fails the test. Each wall is the character's own hue, tone on tone: the body mixed about
 60% towards white in OKLab. Contrasting walls were tried first (Pip on yellow, Bloop on sky blue, Sterling on a
 cooler lilac); the jelly shows its wall through it, and a wall of another hue muddied the body (Bloop on pink turned
-olive). The bodies are dense enough (`density` per character in `cast.ts`, milkiness in the shader) that they read
-as solid jelly in front of their own colour. The page takes the wall of the chapter in view.
+olive). The bodies are dense enough (`density` and `milk` per character in `cast.ts`) that they read as solid jelly in
+front of their own colour. Density deepens a colour where the jelly is thick; milk shows the body's own colour and hides
+what is behind it. Pip is the milkiest: clear orange jelly turned tomato red in the middle, and Pip is peach.
+The page takes the wall of the chapter in view.
 
 Shared, not per character: `success #1A7A50` (corrected sentences), `danger #C2412D` (errors, text and icons only),
 `focus #2F6FEB` (2 px ring, 2 px offset).
@@ -66,7 +68,7 @@ Shared, not per character: `success #1A7A50` (corrected sentences), `danger #C24
 ## 3. Typography
 
 - **Display: Fredoka** (variable weight 300–700 and width 75–125): headings, character names, jelly buttons. The
-  width axis lets type squash with the jelly (`font-stretch` on press and on headline entrances); never body text.
+  width axis is there for type that squashes with the jelly, and is not used yet; never body text.
 - **Text: Atkinson Hyperlegible Next** (variable weight 200–800): captions, corrected sentences, UI and body. Built so
   I/l/1, O/0 and rn/m cannot be confused, which matters most for learners reading their own fixes.
 - Both load through `next/font`. v2 (2026-12-19) replaced Titan One + Nunito after the call-UX research
@@ -74,16 +76,20 @@ Shared, not per character: `success #1A7A50` (corrected sentences), `danger #C24
   must put letter accuracy first. The pairing stays playful through the display face, not the reading face.
 - **Captions:** text face, 600 weight, `xl` on phone and `2xl` on desktop, at most two lines of about 42 characters.
   The current word sits in a pill of the world `soft` colour; words the character stresses in capitals keep them.
-- Scale (major third, rem): `xs 0.75` · `sm 0.875` · `base 1` · `lg 1.25` · `xl 1.563` · `2xl 1.953` · `3xl 2.441` · `4xl 3.052`.
+- **Weight says what to read first.** Semibold (600) is for headings, names, buttons, prices, the corrected sentence, text
+  links that act, and a word or two inside a sentence. Everything else is regular: body, small print, sample chats, table
+  cells and labels in `muted`. Muted text is never semibold: it steps back by colour, so it must not step forward by weight.
+- Scale: Tailwind's own, `sm` to `7xl`. Small print is `sm`, body `base` or `lg`, headings inside a card `lg` to `2xl`,
+  page titles `4xl` to `7xl`. Nothing is smaller than `sm`.
 - Line height 1.5 for body, 1.0–1.1 for display. Measure ≤ 70ch. `text-wrap: balance` on headings, `pretty` on paragraphs.
 - **Sentence case everywhere**, buttons included. Real typographic characters: `…`, curly quotes, `tabular-nums` for timers.
 
 ## 4. Space, layout, shape
 
-- Spacing: a 4 px base. Use `1 2 3 4 6 8 12 16 24` (×4 px). Vertical rhythm between sections is `16` or `24`.
+- Spacing: a 4 px base. Use `1 2 3 4 5 6 8 12 16 24` (×4 px); `5` is the inside of a card. Vertical rhythm between sections is `16` or `24`.
 - Layout: mobile first (375), content column ≤ 640 px for reading screens; the talk screen is a full-bleed character
   select on the landing's stage, with the name plate, the call button and the controls in the thumb zone. Desktop: centre column + generous margins, not a dashboard.
-- Radius: `sm 8px` (inputs, chips) · `md 16px` (buttons, sheets) · `full` (avatars, the mic button). Characters have their own organic shapes.
+- Radius: `sm 8px` (inputs, chips) · `md 16px` (cards, sheets, bubbles) · `full` (every button, avatars, the nav). Characters have their own organic shapes.
 - Elevation: two levels only, for sheets and dialogs (the jelly material has its own depth). `raised` = `0 1px 2px rgb(29 28 51 / .06), 0 4px 12px rgb(29 28 51 / .06)` for
   sheets; `overlay` = `0 12px 40px rgb(29 28 51 / .18)` for dialogs. No other shadows.
 - **Stage setup** (`slide-in-left` in `globals.css`): a short task that belongs to one character happens on its stage,
@@ -92,7 +98,8 @@ Shared, not per character: `success #1A7A50` (corrected sentences), `danger #C24
   starts the call, and the character springs back to the centre. Sterling's interview and Miso's scenes use it
   (`setup-panel.tsx`). The button that starts the call keeps the world's full colour (`data-world` on it), though the
   card around it turns other buttons pale.
-- Icons: one outline set (Lucide), 1.5 px stroke, 20/24 px; decorative icons `aria-hidden`.
+- Icons: one outline set, drawn in `src/components/ui/icons.tsx` in Lucide's style: a 24 px grid, 1.5 px stroke, round
+  joins, `aria-hidden`. Shown at 24 px, 20 px beside a label, 16 px in a small pill. Never draw one inside a component.
 - **The jelly material** (`.jelly` in `globals.css`): a top-to-bottom fill (`fill-light` → `fill` → `fill-deep`), a
   2 px `rim`, a white highlight streak with a dot near the top, an inner shade at the bottom and a soft drop in the
   rim colour. Used for primary buttons and the cards. Bubbles are `card` with a `soft` rim.
@@ -100,6 +107,7 @@ Shared, not per character: `success #1A7A50` (corrected sentences), `danger #C24
   as a circle. Every button's shape, size (`sm` 44 px, `md` 48, `lg` 56, `icon`, `icon-lg` 64 and
   `icon-xl` 80 for the call's round buttons), kind (`jelly` for a screen's main action, `pale` for equal answers to a question, then `quiet`, `soft`, `danger`) and motion lives in `src/components/ui/button.css`;
   `button.tsx` (`<Button>`, `buttonClass()` for links) only picks among them. Change buttons there, nowhere else.
+- **The nav** is one pale jelly pill on every page: the name, then the account (the landing adds its links and the sound).
 - **Switch** (`src/components/ui/switch.tsx`): a setting that takes effect at once, on a jelly card with its name and a
   line saying what its state means. The whole card toggles it. Off is pale with the `rim` outline, on is `ink`.
 - **Jelly cards** (`jelly-card jelly-panel`): the pale material at radius `md`, holding the landing's paragraphs so
@@ -149,6 +157,9 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   expression (happy, listening, thinking, surprised, encouraging). While talking, the mouth follows the voice level.
   A still poster of the same character shows before WebGL starts and wherever it can't run (on software GL too: the
   poster still answers pokes).
+- **A held face keeps its eyes open.** `happy` and `encouraging` stay on screen for a whole chapter, so they smile with
+  open eyes. The squint (`happy` near 1 in `expressions.ts`) is for reactions that last a moment, like a giggle: held, it
+  reads as half asleep.
 - **Brows and ears carry the feeling** at phone size, where the mouth is a few pixels wide. Painted brows lift,
   frown, worry or go sly, and the upper lids follow them (a frown is a glare, a worried brow droops the outer
   corner). Pip is a squat gummy on stubby feet with two long floppy ears (same jelly, blended in). Each ear has a
@@ -210,10 +221,10 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   never moves between friends. In a call the friends leave (§4, the call screen).
   A pale jelly nav pill (`jelly-card`) at the top and a dark jelly bar (`jelly-ink`) at the bottom ("Practise
   _topic_ with Pip", topics cycling) keep a call one tap away. Without a GPU the cast stands as still drawings.
-- **Page changes:** the View Transitions API between talk and result where supported, otherwise an instant swap.
-- **Loading:** skeletons shaped like the content, with a gentle shimmer; Pip "thinking" while feedback generates.
+- **Page changes** are an instant swap.
+- **Loading:** skeletons shaped like the content, with a gentle pulse; Pip "thinking" while feedback generates.
 - **In-page links scroll, never jump:** `scroll-behavior: smooth` on `html` (with `data-scroll-behavior="smooth"`, so Next keeps route changes and Back instant). Any new button that moves down the page gets it for free.
-- **`prefers-reduced-motion`:** the jelly keeps blinking and changing expression but drops breathing, wobble and bounce; no button squish, shimmer or view transitions. On the landing, characters, colours and words change in place (no travel, morph or flood) and the bar's topics hold still. In-page links jump.
+- **`prefers-reduced-motion`:** the jelly keeps blinking and changing expression but drops breathing, wobble and bounce; no button squish or skeleton pulse. On the landing, characters, colours and words change in place (no travel, morph or flood) and the bar's topics hold still. In-page links jump.
 
 ## 6. States (every screen)
 
@@ -236,10 +247,13 @@ are the one bold element: what they said in muted strikethrough, the better vers
 the reason in small body text. No numbered markers (the fixes aren't a sequence); filler words are a sentence, not a
 chart. After a Miso scene the title says how it ended ("You got the room.", "Nearly.", "Not this time.") and a card
 shows the moment that mattered as two chat bubbles, never struck through, with the line that works in `text-success`;
-the fixes follow under their own heading. The locked report shows its real headings with empty bars and the unlock button, never blurred text.
+the fixes follow under their own heading. The order is fixes, report, practice, then one card with the best line, the
+range and the fillers: the report is what Plus sells, so it stands next to the fixes, while they are fresh. Locked, it
+shows its real headings two by two with empty bars and the unlock button, never blurred text. Practice asks for each
+fix from memory and shows the better way only when asked, so it never repeats the list above it.
 
 ## 7. Accessibility
 
 AA contrast · visible `:focus-visible` ring (`focus` token) · real buttons and links · labels on all controls ·
-`aria-live="polite"` for call status and timers · keyboard: Space toggles the mic on the talk screen, Esc ends the call
-after a confirmation · hit targets ≥ 44 px · captions: the live transcript is always available on screen.
+`aria-live="polite"` for call status and timers · keyboard in a call: M mutes, C toggles captions, T the transcript, Esc
+ends the call · hit targets ≥ 44 px · captions: the live transcript is always available on screen.

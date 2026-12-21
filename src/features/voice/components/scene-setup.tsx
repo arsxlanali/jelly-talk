@@ -100,7 +100,7 @@ function SceneCard({ scene, onBack, onStart, onClose }: CardProps) {
         {facts.map(({ label, value }) => (
           <div key={label} className="flex gap-3">
             <dt className="w-28 shrink-0 text-world-muted">{label}</dt>
-            <dd className="font-semibold">{value}</dd>
+            <dd>{value}</dd>
           </div>
         ))}
       </dl>

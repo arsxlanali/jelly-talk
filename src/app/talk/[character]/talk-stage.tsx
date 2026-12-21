@@ -24,7 +24,7 @@ import { INTERVIEW_STEPS, questionReached } from "@/features/characters/intervie
 import type { TravelScene } from "@/features/characters/travel-scenes";
 import type { Mood } from "@/features/jelly/brain/expressions";
 import { moodFromLine } from "@/features/jelly/brain/mood-from-line";
-import { JellyStage, LockGlyph, PlusPadlock } from "@/features/jelly/components/jelly-stage";
+import { JellyStage, PlusPadlock } from "@/features/jelly/components/jelly-stage";
 import { SpeechBubble } from "@/features/jelly/components/speech-bubble";
 import { useTouchAnswers } from "@/features/jelly/hooks/use-touch-answers";
 import type { Beat } from "@/features/jelly/stage/director";
@@ -37,7 +37,7 @@ import {
   MicPrimer,
   TranscriptPanel,
 } from "@/features/voice/components/call-panels";
-import { SoundIcon, SoundOffIcon } from "@/components/ui/icons";
+import { LockIcon, SoundIcon, SoundOffIcon } from "@/components/ui/icons";
 import { InterviewSetup, InterviewStart } from "@/features/voice/components/interview-setup";
 import { SceneGoal, SceneSetup, SceneStart } from "@/features/voice/components/scene-setup";
 import { earProgress, EarRoundPicker, EarRoundPlay } from "@/features/ear/components/ear-round";
@@ -419,7 +419,7 @@ function StageHeader({ name, line, lineClass, progress }: StageHeaderProps) {
       <p className="font-display text-3xl font-semibold">{name}</p>
       <p className={`font-semibold transition-colors duration-slow ${lineClass}`}>{line}</p>
       {progress && (
-        <p aria-live="polite" className="mt-1 text-sm font-semibold text-world-muted">
+        <p aria-live="polite" className="mt-1 text-sm text-world-muted">
           {progress}
         </p>
       )}
@@ -555,7 +555,7 @@ function UnlockOffer({ id }: { id: CastId }) {
       }
       action={
         <Link href={`/plus?from=locked&friend=${id}`} className={buttonClass({ size: "lg" })}>
-          <LockGlyph className="size-5" />
+          <LockIcon />
           Unlock {name}
         </Link>
       }

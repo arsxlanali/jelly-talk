@@ -73,6 +73,8 @@ const pipLook: CharacterLook = {
   },
   ears: { root: [0.24, 0.34], length: 0.64, radius: 0.16 },
   density: 2.4,
+  // Milkier than the others: clear orange jelly deepens to tomato red where it is thick, and Pip is peach.
+  milk: 0.65,
   personality: {
     springiness: 1,
     wobble: 1,

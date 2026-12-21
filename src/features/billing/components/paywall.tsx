@@ -113,7 +113,7 @@ export function PlanForm({ action, friend, waiting = false }: FormProps) {
               onChange={() => setPlan(choice.id)}
               className="sr-only"
             />
-            <span className="text-sm font-semibold text-world-muted">{choice.title}</span>
+            <span className="text-sm text-world-muted">{choice.title}</span>
             <span className="font-display text-3xl font-semibold">{choice.price}</span>
             <span className="text-sm text-world-muted">{choice.detail}</span>
           </label>

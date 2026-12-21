@@ -45,15 +45,15 @@ test("reopens a previous report and practises a correction without another voice
   await page.screenshot({ path: `/tmp/pip-practice-${testInfo.project.name}.png`, fullPage: true });
   await page.getByRole("link", { name: "Open report and practise" }).click();
   await expect(page.getByRole("heading", { name: "1 thing to say better" })).toBeVisible();
-  const exercise = page.getByRole("region", { name: "Make this phrase yours" });
-  await expect(exercise.getByText(fix.better, { exact: true })).toBeVisible();
+  // The practice card asks from memory: the better way is hidden until asked for, then hidden again.
+  const exercise = page.getByRole("region", { name: "Now from memory" });
   await page.screenshot({ path: `/tmp/pip-result-${testInfo.project.name}.png`, fullPage: true });
-  await exercise.getByRole("button", { name: "Hide and practise" }).click();
-  // Hidden, not removed: the slot keeps its height so the buttons stay put (SameHeight).
+  await expect(exercise.getByText(fix.said, { exact: true })).toBeVisible();
   await expect(exercise.getByText(fix.better, { exact: true })).toBeHidden();
-  await expect(exercise.getByText(/Say the improved sentence from memory/)).toBeVisible();
-  await exercise.getByRole("button", { name: "Show the phrase" }).click();
+  await exercise.getByRole("button", { name: "Show the better way" }).click();
   await expect(exercise.getByText(fix.better, { exact: true })).toBeVisible();
+  await exercise.getByRole("button", { name: "Start again" }).click();
+  await expect(exercise.getByText(fix.better, { exact: true })).toBeHidden();
   await page.getByRole("link", { name: "Save and revisit your practice" }).click();
   await expect(page).toHaveURL(/\/practice$/);
   await page.reload();
@@ -172,4 +172,26 @@ test("cancelled Google sign-in preserves guest practice and explains the next st
   await page.goto("/practice?auth=failed");
   await expect(page.getByRole("alert").filter({ hasText: "Google sign-in didn’t finish" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open report and practise" })).toBeVisible();
+});
+
+test("a Google account that already has practice can be opened, after saying what stays behind", async ({
+  page,
+}) => {
+  await page.route("**/api/practice", (route) =>
+    route.fulfill({ json: { account: "guest", entries: [entry], next: null } }),
+  );
+  await page.goto("/practice?auth=existing");
+  const card = page.getByRole("region", { name: "You already have an account" });
+  await expect(card.getByText(/calls you made here as a guest won’t move with you/)).toBeVisible();
+  await expect(card.getByRole("button", { name: "Open my account" })).toBeEnabled();
+  // One card about accounts with one button: Google's own picker offers the other accounts.
+  await expect(card.getByRole("button")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Open report and practise" })).toBeVisible();
+
+  // A guest who paid would lose Plus by leaving, so they are never offered it.
+  await page.route("**/api/plan", (route) => route.fulfill({ json: { plan: "plus" } }));
+  await page.reload();
+  await expect(card.getByText(/your Plus belongs to the practice in this browser/)).toBeVisible();
+  await expect(card.getByRole("button")).toHaveText(["Continue with Google"]);
 });

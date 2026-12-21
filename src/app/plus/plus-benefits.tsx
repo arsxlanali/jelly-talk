@@ -16,7 +16,7 @@ const { sterling } = cast;
 function Example({ caption, children }: { caption: string; children: ReactNode }) {
   return (
     <figure className="flex flex-col gap-4">
-      <figcaption className="text-sm font-semibold text-world-muted">{caption}</figcaption>
+      <figcaption className="text-sm text-world-muted">{caption}</figcaption>
       {children}
     </figure>
   );
@@ -158,7 +158,7 @@ export function PlusBenefits({ friend }: { friend: PlusFriend }) {
             <dl className="flex flex-col gap-5">
               {reportSample.map(({ title, text }) => (
                 <div key={title} className="flex flex-col gap-1">
-                  <dt className="font-semibold text-world-muted">{title}</dt>
+                  <dt className="text-world-muted">{title}</dt>
                   <dd className="font-display text-2xl leading-tight font-semibold text-pretty">{text}</dd>
                 </div>
               ))}

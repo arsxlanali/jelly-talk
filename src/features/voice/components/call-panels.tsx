@@ -253,9 +253,7 @@ export function TranscriptPanel({
                 key={index}
                 className={line.speaker === "user" ? "self-end rounded-md bg-world-soft px-3 py-2" : ""}
               >
-                <p className="text-sm font-semibold text-world-muted">
-                  {line.speaker === "user" ? "You" : name}
-                </p>
+                <p className="text-sm text-world-muted">{line.speaker === "user" ? "You" : name}</p>
                 <p>{line.text}</p>
               </li>
             ))}

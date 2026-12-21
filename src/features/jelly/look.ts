@@ -47,6 +47,11 @@ export type CharacterLook = {
   ears?: { root: readonly [x: number, y: number]; length: number; radius: number };
   /** How strongly the jelly absorbs light: higher looks deeper and more saturated in thick places. */
   density: number;
+  /**
+   * How milky the jelly is (0–1): light scattered inside it, which shows the body's own colour and hides what is
+   * behind. Left out, a body is as clear as most of the cast (`CLEAR_MILK` in renderer.ts).
+   */
+  milk?: number;
   personality: {
     /** Multiplies spring stiffness: higher feels firmer and quicker. */
     springiness: number;

@@ -879,6 +879,35 @@ nextjs` and redeploying fixed it.
 - **What the judge can't tell us:** it hears the right word even when it is said very fast. Comparing lengths across the
   four voices found Algenib's "man" at 0.19 s against 0.40 to 0.84 s for the others. A fluent listener still decides.
 
+## A design audit against our own rules (polish)
+
+- **What:** an audit with the `unslop` skill, on real screenshots. It called the design "light slop": our own look, with
+  some habits left. This slice takes the result page, text weight, Pip's face, and icons and nav. Still open: flat
+  reading cards, the giant words cut up by cards, and the practice cards' colours.
+- **The paywall's best door was at the bottom.** "Unlock the full report" sat about 2,600 px down a phone; now about 1,400,
+  straight after the fixes. The practice card had been printing the first fix again; it now asks for all of them from memory.
+- **Pip looked half asleep on the first screen.** The `happy` face narrows the eyes by 60%, made for a giggle that lasts
+  half a second, and the landing holds it for as long as you look.
+- **Pip was tomato, not peach.** Clear orange jelly goes red where it is thick. Lowering the density fixed the colour but
+  let the giant word show upside down through the belly. Milkiness does both jobs, so it is now set per character.
+- **The brown cheeks were a bug.** The paint's colour was multiplied by its alpha twice, which darkens soft edges.
+- **The rules disagreed with each other.** `.claude/rules/design-system.md` still described v1 (neutral chrome, no
+  gradients, classes that no longer exist), and `DESIGN.md` promised a type scale, view transitions and a Space shortcut
+  the code never had. Both now say what is built.
+
+## The way back in that wasn't there
+
+- **What the engineer hit on the live site:** sign-in failed with `identity_already_exists`. Trying Pip makes a guest,
+  "Sign in" links Google to that guest, and Supabase refuses when the Google account already has a user. The page said
+  "open it in another browser": a dead end for every returning learner who tried Pip before signing in.
+- **The engineer's call: ask, then open it.** "You already have an account" says that this browser's guest calls stay
+  behind, then signs in for real. Moving the calls across was turned down for now: it needs a migration, and rules for
+  two Plus plans meeting.
+- **Pushback from the engineer:** "Use another Google account" repeated what Google's own picker does. The card now has
+  one button.
+- **A guest with Plus is never offered the switch,** because the subscription belongs to the guest. If the plan can't
+  be read, the server refuses too. Everywhere else "free" is the safe guess; here it would cost someone what they paid.
+
 ## Miso's screens
 
 - **What:** pick a scene, read its card, play it with the goal under the clock, then "You got the room.", "Nearly." or
