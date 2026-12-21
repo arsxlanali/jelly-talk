@@ -13,6 +13,18 @@ const promises: Record<Exclude<CharacterId, "pip"> | "bloop", string> = {
   bloop: "Train your ear on the English sounds that blur together, sixteen words at a time.",
 };
 
+/** The Plus friends with their own sections on the paywall, in the cast's order. */
+export const showcased = ["sterling", "bloop"] as const satisfies readonly PlusFriend[];
+export type Showcased = (typeof showcased)[number];
+
+/** Has its own section on the paywall, so the friends list need not pitch it again. */
+export const isShowcased = (id: CastId): boolean => showcased.some((shown) => shown === id);
+
+/** The friend the visitor came for first, then the others; one without sections yet keeps the cast's order. */
+export function showcaseOrder(friend: PlusFriend): Showcased[] {
+  return [...showcased.filter((id) => id === friend), ...showcased.filter((id) => id !== friend)];
+}
+
 /** The paywall's title and promise. They answer what the visitor just wanted: a report, more time, or a friend. */
 export function offerFor(friend: PlusFriend, door: Door): { title: string; promise: string } {
   const { name } = cast[friend];

@@ -103,8 +103,8 @@ test("the pricing page shows what changes for the learner, then leads back to th
   await streamedIn(page);
   for (const benefit of [
     "Meet the hard question here first.",
+    "Ship or sheep? Your ear decides.",
     "Know the one thing to work on next.",
-    "Come back, and he picks up where you left off.",
   ])
     await expect(page.getByRole("region", { name: benefit }).getByText(/^Example: /)).toBeVisible();
   await page.getByRole("link", { name: "See the plans" }).click();
@@ -166,6 +166,28 @@ test("the welcome screen waits for the webhook, then lets Sterling out", async (
     "/practice",
   );
   expect(errors).toEqual([]);
+});
+
+test("the paywall from Bloop sells Bloop first, and lets his game be heard", async ({ page }) => {
+  await page.route("**/audio/bloop/words/**", (route) =>
+    route.fulfill({ status: 200, body: "", contentType: "audio/mp4" }),
+  );
+  await page.goto("/plus?from=locked&friend=bloop");
+  await streamedIn(page);
+  await expect(page.getByRole("heading", { name: "Ship or sheep? Your ear decides." })).toBeAttached();
+  const titles = await page.getByRole("heading", { level: 2 }).allInnerTexts();
+  const ear = titles.indexOf("Ship or sheep? Your ear decides.");
+  expect(ear).toBeGreaterThanOrEqual(0);
+  expect(ear).toBeLessThan(titles.indexOf("Meet the hard question here first."));
+  const pair = page.getByRole("group", { name: "Hear “ship” and “sheep”" });
+  await expect(pair.getByRole("button", { name: "ship", exact: true })).toBeVisible();
+
+  // Without a friend in the address it stays Sterling's page, as before.
+  await page.goto("/plus");
+  await streamedIn(page);
+  await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText(
+    "Meet the hard question here first.",
+  );
 });
 
 test("with Plus, a friend who can't take calls yet says so instead of asking for money", async ({ page }) => {

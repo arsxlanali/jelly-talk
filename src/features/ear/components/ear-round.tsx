@@ -175,7 +175,7 @@ function MixedUp({ word, heardAs, voice, onPlay }: MixedUpProps) {
         <SoundIcon />
         {word}
       </Button>
-      <span className="text-sm text-world-muted">you heard</span>
+      <span className="text-sm text-world-muted">you heard as</span>
       <Button kind="soft" size="sm" onClick={() => onPlay(heardAs, voice)}>
         <SoundIcon />
         {heardAs}

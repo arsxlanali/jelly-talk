@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useClipPlayer } from "./use-clip-player";
 import {
   earClip,
   soundContrasts,
@@ -57,41 +58,12 @@ function moodNow(stage: EarStage, answers: readonly EarAnswer[], playing: boolea
   );
 }
 
-/** Plays one clip at a time; a new one stops the last. */
-function usePlayer() {
-  const audio = useRef<HTMLAudioElement | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const play = useCallback((src: string) => {
-    audio.current?.pause();
-    const clip = new Audio(src);
-    audio.current = clip;
-    setFailed(false);
-    setPlaying(true);
-    clip.onended = () => setPlaying(false);
-    clip.play().catch(() => {
-      setPlaying(false);
-      setFailed(true);
-    });
-  }, []);
-  /** Fetches a clip ahead, so the next word plays the moment it is asked for. */
-  const preload = useCallback((src: string) => {
-    new Audio(src).preload = "auto";
-  }, []);
-  const stop = useCallback(() => {
-    audio.current?.pause();
-    setPlaying(false);
-  }, []);
-  useEffect(() => () => audio.current?.pause(), []);
-  return { play, preload, stop, playing, failed };
-}
-
 export function useEarRound(): EarRound {
   const [contrast, setContrast] = useState<SoundContrast | undefined>(firstContrast);
   const [goes, setGoes] = useState<EarGo[]>([]);
   const [answers, setAnswers] = useState<EarAnswer[]>([]);
   const [stage, setStage] = useState<EarStage>({ step: "picking" });
-  const player = usePlayer();
+  const player = useClipPlayer();
   const { play, preload } = player;
   const picked = contrast ?? soundContrasts[0];
 

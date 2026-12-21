@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { castIds, comingCast, isReady } from "@/features/characters/cast";
-import { offerFor, plusInOneLine, type PlusFriend } from "./offer";
+import { offerFor, plusInOneLine, showcaseOrder, type PlusFriend } from "./offer";
 
 const plusFriends = castIds.filter((id): id is PlusFriend => id !== "pip");
 
@@ -19,6 +19,17 @@ describe("offerFor", () => {
   it("never offers to let out a friend who isn't ready yet", () => {
     for (const friend of plusFriends.filter((id) => !isReady(id)))
       expect(offerFor(friend, "locked_character").title).toMatch(/is on the way\.$/);
+  });
+});
+
+describe("showcaseOrder", () => {
+  it("puts the friend the visitor came for first", () => {
+    expect(showcaseOrder("bloop")).toEqual(["bloop", "sterling"]);
+    expect(showcaseOrder("sterling")).toEqual(["sterling", "bloop"]);
+  });
+
+  it("keeps the cast's order for a friend without sections yet", () => {
+    expect(showcaseOrder("miso")).toEqual(["sterling", "bloop"]);
   });
 });
 
