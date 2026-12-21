@@ -1,4 +1,12 @@
 import type { Page } from "@playwright/test";
+import {
+  formatUsd,
+  FREE_CALL_SECONDS,
+  PLUS_CALL_SECONDS,
+  PLUS_SECONDS_PER_DAY,
+  PLUS_SECONDS_PER_MONTH,
+  plusPlans,
+} from "../../src/features/billing/plans";
 import { expect, test } from "./fixtures";
 
 function collectErrors(page: Page): string[] {
@@ -9,6 +17,9 @@ function collectErrors(page: Page): string[] {
   page.on("pageerror", (error) => errors.push(error.message));
   return errors;
 }
+
+/** While /plus streams in, its fallback and the page are both there for a moment: wait until one is left. */
+const streamedIn = (page: Page) => expect(page.locator("canvas[data-stage]")).toHaveCount(1);
 
 const plusPlan = (page: Page) =>
   page.route("**/api/plan", (route) => route.fulfill({ json: { plan: "plus" } }));
@@ -45,6 +56,50 @@ test("with Plus, the paywall offers to manage or cancel it, and says so when bil
   );
   await expect(page.getByRole("button", { name: "Manage or cancel Plus" })).toBeEnabled();
   await expect(page.getByRole("button", { name: "Start 7 days free" })).toHaveCount(0);
+});
+
+test("the pricing page sets Free and Plus side by side, with the limits the calls use", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto("/plus");
+  await expect(page).toHaveTitle("Pricing · Jelly Talk");
+  await streamedIn(page);
+  const table = page.getByRole("table", { name: "Free and Plus, side by side" });
+  const row = (about: string) =>
+    table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: about }) });
+  await expect(row("Price")).toContainText(formatUsd(plusPlans.yearly.priceUsd));
+  await expect(row("Price")).toContainText(formatUsd(plusPlans.monthly.priceUsd));
+  await expect(row("Each call").getByRole("cell")).toHaveText([
+    `Up to ${FREE_CALL_SECONDS / 60} minutes`,
+    `Up to ${PLUS_CALL_SECONDS / 60} minutes`,
+  ]);
+  await expect(row("Your minutes")).toContainText(
+    `${PLUS_SECONDS_PER_MONTH / 60} a month, up to ${PLUS_SECONDS_PER_DAY / 60} a day`,
+  );
+  // Nobody is sold a friend who can't answer yet.
+  await expect(row("Who you talk to").getByRole("cell")).toHaveText([
+    "Pip",
+    "Pip and SterlingOn the way: Bloop and Miso",
+  ]);
+
+  const answer = page.getByText(/Cancel during the free days and you pay nothing\./);
+  await expect(answer).toBeHidden();
+  await page.getByRole("heading", { name: "What happens after the 7 free days?" }).click();
+  await expect(answer).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("with Plus, the pricing page still answers questions but never asks for money", async ({ page }) => {
+  await plusPlan(page);
+  await page.goto("/plus");
+  await streamedIn(page);
+  await expect(page.getByText("You have Plus.")).toBeVisible();
+  await expect(page.getByRole("table", { name: "Free and Plus, side by side" })).toBeVisible();
+  await page.getByRole("heading", { name: "How do I cancel?" }).click();
+  await expect(page.getByText(/press “Manage or cancel Plus”/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Manage or cancel Plus" })).toBeVisible();
+  await expect(page.getByRole("radio")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /free|get plus|checkout/i })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /unlock|get plus/i })).toHaveCount(0);
 });
 
 test("coming back from Stripe without paying says nothing was charged", async ({ page }) => {
@@ -94,6 +149,17 @@ test.describe("on a small phone", () => {
     const moved = (before.heading?.y ?? 0) - (after.heading?.y ?? 0);
     expect(moved).toBeGreaterThan(200);
     expect((before.stage?.y ?? 0) - (after.stage?.y ?? 0)).toBeCloseTo(moved, 0);
+  });
+
+  test("the comparison fits without scrolling sideways", async ({ page }) => {
+    await page.goto("/plus");
+    await streamedIn(page);
+    const table = page.getByRole("table");
+    await expect(table).toBeVisible();
+    const fits = (element: Element) => element.scrollWidth <= element.clientWidth;
+    expect(await page.locator("html").evaluate(fits)).toBe(true);
+    // Its own box too: a word wider than its column would spill over the next one without widening the page.
+    for (const cell of await table.locator("th, td").all()) expect(await cell.evaluate(fits)).toBe(true);
   });
 
   test("the landing's stage stays pinned behind its scrolling story", async ({ page }) => {
