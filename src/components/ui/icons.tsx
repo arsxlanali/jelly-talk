@@ -71,6 +71,15 @@ export const BackIcon = () => (
   </Icon>
 );
 
+/** A person inside a reload arrow: the account didn't load, ask again. */
+export const AccountRetryIcon = () => (
+  <Icon>
+    <path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1M20.5 3v4h-4" />
+    <circle cx="12" cy="10" r="2.25" />
+    <path d="M8 16.2a4.2 4.2 0 0 1 8 0" />
+  </Icon>
+);
+
 export const ChevronIcon = () => (
   <Icon>
     <path d="M9 5l7 7-7 7" />

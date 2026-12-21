@@ -16,6 +16,27 @@ import { accountSchema, type Account, type AccountState } from "../schema";
 type Status = { kind: "loading" } | { kind: "error" } | { kind: "ready"; account: Account };
 type Action = (previous: AccountState) => Promise<AccountState>;
 type Context = { status: Status; reload: () => void; login: Action; logout: Action };
+
+/** A short drop in the network usually passes by then, so the header only says something failed when it really did. */
+const RETRY_AFTER_MS = 2000;
+
+async function readAccount(signal: AbortSignal): Promise<Account> {
+  const response = await fetch("/api/account", { cache: "no-store", signal });
+  if (!response.ok) throw new Error("unavailable");
+  return accountSchema.parse(await response.json());
+}
+
+/** Reads the account, and once more after a pause if that fails. */
+async function readAccountPatiently(signal: AbortSignal): Promise<Account> {
+  try {
+    return await readAccount(signal);
+  } catch (error) {
+    if (signal.aborted) throw error;
+    await new Promise((resolve) => setTimeout(resolve, RETRY_AFTER_MS));
+    return readAccount(signal);
+  }
+}
+
 const AccountContext = createContext<Context | null>(null);
 
 export function AccountProvider({ children, login }: { children: ReactNode; login: Action }) {
@@ -33,9 +54,7 @@ export function AccountProvider({ children, login }: { children: ReactNode; logi
     activeRequest.current = controller;
     const read = async () => {
       try {
-        const response = await fetch("/api/account", { cache: "no-store", signal: controller.signal });
-        if (!response.ok) throw new Error("unavailable");
-        const account = accountSchema.parse(await response.json());
+        const account = await readAccountPatiently(controller.signal);
         if (!controller.signal.aborted) setStatus({ kind: "ready", account });
       } catch {
         if (!controller.signal.aborted) setStatus({ kind: "error" });
