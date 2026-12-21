@@ -24,12 +24,9 @@ describe("offerFor", () => {
 
 describe("showcaseOrder", () => {
   it("puts the friend the visitor came for first", () => {
-    expect(showcaseOrder("bloop")).toEqual(["bloop", "sterling"]);
-    expect(showcaseOrder("sterling")).toEqual(["sterling", "bloop"]);
-  });
-
-  it("keeps the cast's order for a friend without sections yet", () => {
-    expect(showcaseOrder("miso")).toEqual(["sterling", "bloop"]);
+    expect(showcaseOrder("sterling")).toEqual(["sterling", "bloop", "miso"]);
+    expect(showcaseOrder("bloop")).toEqual(["bloop", "sterling", "miso"]);
+    expect(showcaseOrder("miso")).toEqual(["miso", "sterling", "bloop"]);
   });
 });
 

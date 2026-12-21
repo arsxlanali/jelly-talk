@@ -6,6 +6,8 @@ import { INTERVIEW_STEPS } from "@/features/characters/interview";
 import { earVoices } from "@/features/characters/sound-pairs";
 import { HearPair } from "@/features/ear/components/hear-pair";
 import { EAR_GOES } from "@/features/ear/round";
+import { MISO_CALL_SECONDS } from "@/features/billing/plans";
+import { travelScenes } from "@/features/characters/travel-scenes";
 import { PricingSection } from "@/features/billing/components/pricing-section";
 
 const { sterling } = cast;
@@ -99,7 +101,41 @@ function BloopBenefits() {
   );
 }
 
-const benefitsOf: Record<Showcased, () => ReactNode> = { sterling: SterlingBenefits, bloop: BloopBenefits };
+/**
+ * Miso's part, in one card: how a scene ends, as the result shows it. What goes wrong in a scene is left out on
+ * purpose, so nobody pays to be told the surprise.
+ */
+function MisoBenefits() {
+  return (
+    <PricingSection
+      id="benefit-scene"
+      title="Rehearse the trip before you take it."
+      lead={`Miso plays the person at the counter. You have ${MISO_CALL_SECONDS / 60} minutes to get what you came for.`}
+    >
+      <div className={card}>
+        <Example caption="Example: the end of a café scene">
+          <p className="font-display text-2xl leading-tight font-semibold">{travelScenes.cafe.won}</p>
+          <SampleChat
+            label="A sample moment from a scene"
+            lines={[
+              { from: "character", text: "Here’s the menu. What can I get you?" },
+              { from: "learner", text: "I want something, but no meat please." },
+            ]}
+          />
+          <p className="font-display text-2xl leading-tight font-semibold text-success">
+            <span className="sr-only">Better: </span>Could I have something without meat?
+          </p>
+        </Example>
+      </div>
+    </PricingSection>
+  );
+}
+
+const benefitsOf: Record<Showcased, () => ReactNode> = {
+  sterling: SterlingBenefits,
+  bloop: BloopBenefits,
+  miso: MisoBenefits,
+};
 
 /**
  * What changes for the learner with Plus, each shown rather than described: the friend the visitor came for first,

@@ -75,18 +75,13 @@ test("the pricing page sets Free and Plus side by side, with the limits the call
   await expect(row("Your minutes")).toContainText(
     `${PLUS_SECONDS_PER_MONTH / 60} a month, up to ${PLUS_SECONDS_PER_DAY / 60} a day`,
   );
-  // Nobody is sold a friend who can't answer yet.
   await expect(row("Who you practise with").getByRole("cell")).toHaveText([
     "Pip",
-    "Pip, Sterling, and Bloop",
+    "Pip, Sterling, Bloop, and Miso",
   ]);
   const friends = page.getByRole("region", { name: "Who comes with Plus" });
-  await expect(friends.getByRole("listitem").filter({ hasText: "Bloop: pronunciation" })).not.toContainText(
-    "Can’t take calls yet",
-  );
-  await expect(friends.getByRole("listitem").filter({ hasText: "Miso: travel" })).toContainText(
-    "Can’t take calls yet",
-  );
+  await expect(friends.getByRole("listitem")).toHaveCount(3);
+  await expect(friends.getByText("Can’t take calls yet")).toHaveCount(0);
   await expect(friends.getByRole("link")).toHaveCount(0);
 
   const answer = page.getByText(/Cancel during the free days and you pay nothing\./);
@@ -116,7 +111,7 @@ test("the paywall answers what each door's visitor just wanted", async ({ page }
     "from=result": "Your full report is ready.",
     "from=cap": "Keep talking today.",
     "from=locked&friend=bloop": "Let Bloop out.",
-    "from=locked&friend=miso": "Miso is on the way.",
+    "from=locked&friend=miso": "Let Miso out.",
   };
   for (const [query, title] of Object.entries(doors)) {
     await page.goto(`/plus?${query}`);
@@ -134,7 +129,7 @@ test("with Plus, the pricing page still answers questions but never asks for mon
   await expect(page.getByRole("link", { name: /Not now|See the plans/ })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Meet the hard question here first." })).toHaveCount(0);
   const friends = page.getByRole("region", { name: "Who comes with Plus" });
-  await expect(friends.getByRole("link")).toHaveText(["Talk to Sterling", "Play with Bloop"]);
+  await expect(friends.getByRole("link")).toHaveText(["Talk to Sterling", "Play with Bloop", "Talk to Miso"]);
   await expect(page.getByRole("table", { name: "Free and Plus, side by side" })).toBeVisible();
   await page.getByRole("heading", { name: "How do I cancel?" }).click();
   await expect(page.getByText(/press “Manage or cancel Plus”/)).toBeVisible();
@@ -190,11 +185,17 @@ test("the paywall from Bloop sells Bloop first, and lets his game be heard", asy
   );
 });
 
-test("with Plus, a friend who can't take calls yet says so instead of asking for money", async ({ page }) => {
-  await plusPlan(page);
-  await page.goto("/talk/miso");
-  await expect(page.getByText("Miso is still learning their lines.")).toBeVisible();
-  await expect(page.getByRole("link", { name: /Unlock/ })).toHaveCount(0);
+test("the paywall from Miso shows how a scene ends first, and keeps what goes wrong a surprise", async ({
+  page,
+}) => {
+  await page.goto("/plus?from=locked&friend=miso");
+  await streamedIn(page);
+  await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText(
+    "Rehearse the trip before you take it.",
+  );
+  const scene = page.getByRole("region", { name: "Rehearse the trip before you take it." });
+  await expect(scene.getByText("You got your lunch.")).toBeVisible();
+  await expect(page.getByText(/sold out/i)).toHaveCount(0);
 });
 
 test.describe("on a small phone", () => {
