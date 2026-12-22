@@ -239,7 +239,7 @@ Vercel's log retention is too short to debug a report).
 ## 10. Environments and deployment
 
 - **Local:** `npm run dev` with `.env.local`. **Preview:** each PR gets a Vercel preview (test keys).
-  **Production:** `main` → Vercel. In this project Stripe stays in test mode everywhere.
+  **Production:** every merge to `main` deploys through Vercel for GitHub. In this project Stripe stays in test mode everywhere.
 - Env vars are validated by `src/lib/env.ts` on first use; missing ones fail loudly with every name listed.
 - CI (GitHub Actions): typecheck, lint, format, unit tests, then build + Playwright. Pre-commit: lint-staged.
 - **`main` is protected server-side** by the ruleset in `.github/rulesets/protect-main.json`: changes only through a
