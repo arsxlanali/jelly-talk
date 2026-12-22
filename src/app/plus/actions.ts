@@ -1,21 +1,20 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { plusFriendOf } from "@/features/billing/offer";
 import { planIdSchema } from "@/features/billing/plans";
 import { analyticsIdSchema } from "@/lib/analytics-events";
+import { authEnv } from "@/lib/env";
 import { openBillingPortal } from "@/server/services/billing-portal";
 import { startCheckout } from "@/server/services/checkout";
 import { currentVisitor } from "@/server/services/visitor";
 
-/** Where Stripe sends the visitor back: this deployment, as the request reached it. */
-async function originOf(): Promise<string> {
-  const list = await headers();
-  const host = list.get("x-forwarded-host") ?? list.get("host") ?? "localhost:3000";
-  const protocol = list.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${protocol}://${host}`;
-}
+/**
+ * Where Stripe sends the visitor back: the configured APP_URL, as for Google sign-in. Never the request's Host or
+ * X-Forwarded-Host: behind a proxy that passes them through, anyone could get a real Stripe page that returns the
+ * payer to their own site.
+ */
+const originOf = () => new URL(authEnv().APP_URL).origin;
 
 /**
  * The paywall's form: opens Stripe Checkout for the chosen plan. Paying is tied to the visitor's anonymous user, so
@@ -36,7 +35,7 @@ export async function checkout(formData: FormData) {
     userId: visitor.userId,
     plan: plan.data,
     friend,
-    origin: await originOf(),
+    origin: originOf(),
     requestId,
     // Anything that isn't a PostHog id is dropped: a statistic never stands between a learner and paying.
     analyticsId: analyticsIdSchema.safeParse(formData.get("analytics_id")).data,
@@ -51,7 +50,7 @@ export async function manageBilling() {
   const visitor = await currentVisitor();
   if (!visitor.ok) redirect("/plus?billing=failed");
 
-  const portal = await openBillingPortal({ userId: visitor.userId, origin: await originOf(), requestId });
+  const portal = await openBillingPortal({ userId: visitor.userId, origin: originOf(), requestId });
   if (portal.ok) redirect(portal.url);
   redirect("/plus?billing=failed");
 }
