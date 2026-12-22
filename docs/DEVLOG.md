@@ -1119,4 +1119,3 @@ nextjs` and redeploying fixed it.
   `20261222100000`, `20261222101000` and `20261222102000`. Applied before the merge on purpose: the live code's calls
   still match, as the new function arguments have defaults and every table query uses the service role. `types.ts`
   had been edited by hand; regenerated from the live schema, it came out identical.
-
