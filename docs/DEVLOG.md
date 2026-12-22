@@ -431,7 +431,8 @@ nextjs` and redeploying fixed it.
 - **Checked live:** the 18 e2e tests pass against https://jelly-talk.vercel.app, and one real token request
   reserved 180 s and $0.30 in Supabase.
 - **Open:** `vercel git connect` still can't see the repo after the Vercel GitHub app was granted, so merges don't
-  deploy by themselves yet; production is deployed from the CLI until that's fixed.
+  deploy by themselves yet; production is deployed from the CLI until that's fixed. (Fixed 22 Dec, see
+  "Merges deploy again".)
 
 ## 2026-12-20: Feedback and the result screen (slice C)
 
@@ -1135,3 +1136,18 @@ nextjs` and redeploying fixed it.
 - **Smaller fixes from the review:** the paywall push-in cut the headline in half; the cast caption sat on the side
   characters (nav pill painted out, wider frame); the app's own "Hee! That tickles." bubble landed on the opening
   promise line, so it is lifted out by replacing only the pixels it changed with a clean frame of the static wall.
+
+## Merges deploy again (22 Dec)
+
+- **Symptom:** PR #60 merged, CI green, and production still served the old code: a 22,000-character finish request
+  got the old 404, not the new 400. No Vercel status on any `main` commit, ever. It had been deployed from the CLI.
+- **Why `vercel git connect` said the repo didn't exist:** Vercel's own API answered the repo search with GitHub's
+  `401 Bad credentials`. The GitHub login stored in the Vercel account had gone stale, so Vercel could see none of
+  the repos; granting the Vercel GitHub app access to this one could not help. The engineer reconnected GitHub in
+  Vercel's account settings, the search found `arsxlanali/jelly-talk`, and `git connect` went through.
+- **Checked, not assumed:** the project now links GitHub `arsxlanali/jelly-talk` with `main` as the production branch.
+  Its `createDeployments: disabled` only stops Vercel from posting deployment events to GitHub (Vercel's docs); what
+  turns deploys off is `git.deploymentEnabled`, which we don't set.
+- **First deploy after a CLI deploy is slow:** the e2e release check right after the CLI deploy had 14 failures, all
+  `page.goto` timeouts; the pages took 7-13 s while the new build's assets and functions were cold. Minutes later the
+  same pages loaded in 0.5-1.3 s and all 120 tests passed. Run the release check a few minutes after a deploy.
