@@ -1064,6 +1064,23 @@ nextjs` and redeploying fixed it.
 - **Not run here:** Playwright (the sandbox again). Every new e2e step was walked by hand against the built app at
   375 and 1280, reduced motion on and off, free and Plus.
 
+## Where the browser may talk to (security headers)
+
+- **Why a fixed policy, not nonces:** Next's CSP guide says a per-request nonce needs every page rendered per
+  request, and Partial Prerendering (`cacheComponents`) serves a prebuilt shell. So the policy is a fixed header with
+  `'unsafe-inline'` for scripts and styles, strict where data can go: connect-src, form-action, frame-ancestors.
+- **Caught in the browser:** the production landing page logged a blocked `eval`. It was zod 4 probing
+  `Function("")` to see whether it may compile schemas; it falls back by itself, but the error showed on every
+  page. `z.config({ jitless: true })` in `instrumentation-client.ts` skips the probe in the browser.
+- **Narrowed after testing:** the first draft allowed PostHog's `-assets` host for scripts. Our setup loads no PostHog
+  scripts (`disable_external_dependency_loading`), so only its ingestion host stays, under connect-src. With consent,
+  an event still goes out (`/e/`) with no violation.
+- **Checked on a production build:** landing (with consent), both call screens, paywall, practice and a tab switch,
+  privacy, a result and Bloop's round, all with zero violations. The Gemini socket, the mic worklet and Google photos
+  are allowed; a fetch to an unknown host is blocked. Sign-in and checkout leave through server-action redirects,
+  which Chrome checks against form-action, so Supabase, Google and both Stripe hosts are listed there. To be confirmed
+  on the live site after deploy.
+
 ## Sterling, Miso and Bloop get their voices
 
 - **What:** the last 53 clips are recorded (Sterling 11, Miso 11, Bloop's round 31), so the switches that kept those

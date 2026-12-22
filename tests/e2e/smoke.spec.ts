@@ -88,3 +88,21 @@ test("a member is offered everyone they can call, and never a price", async ({ p
   await expect(page.getByText(/\$\d/)).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Unlock/ })).toHaveCount(0);
 });
+
+test("every page says where the browser may talk to, and the journey breaks none of it", async ({ page }) => {
+  // The browser reports each thing the policy blocks as a console error: "Refused to connect to …".
+  const refused: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error" && message.text().includes("Content Security Policy"))
+      refused.push(message.text());
+  });
+  const response = await page.goto("/");
+  const policy = response?.headers()["content-security-policy"] ?? "";
+  expect(policy).toContain("connect-src 'self'");
+  expect(policy).toContain("wss://generativelanguage.googleapis.com");
+  expect(policy).toContain("frame-ancestors 'none'");
+  expect(response?.headers()["x-content-type-options"]).toBe("nosniff");
+  expect(response?.headers()["permissions-policy"]).toContain("microphone=(self)");
+  for (const path of ["/talk/pip", "/plus", "/practice"]) await page.goto(path);
+  expect(refused).toEqual([]);
+});
