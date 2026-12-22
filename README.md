@@ -1,5 +1,7 @@
 # Jelly Talk
 
+![Jelly Talk launch film: Pip's call, the fix to your own sentence, the paywall, Sterling unlocked](docs/media/jelly-talk-launch.gif)
+
 Practise speaking English out loud with animated jelly characters. Talk to Pip within seconds, with no sign-up.
 After a 3-minute call, see specific fixes to **your own** sentences.
 
