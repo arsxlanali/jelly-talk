@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { forgetSavedInterview } from "@/features/voice/saved-interview";
 import { accountSchema, type Account, type AccountState } from "../schema";
 
 type Status = { kind: "loading" } | { kind: "error" } | { kind: "ready"; account: Account };
@@ -85,6 +86,7 @@ export function AccountProvider({ children, login }: { children: ReactNode; logi
     }
     if (result.status === "signed_out") {
       activeRequest.current?.abort();
+      forgetSavedInterview();
       setStatus({ kind: "ready", account: { status: "guest" } });
       router.replace("/");
       router.refresh();

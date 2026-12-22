@@ -11,7 +11,8 @@ import {
   type Claim,
   type SessionRow,
 } from "@/server/db/sessions";
-import { addSpend } from "@/server/db/usage";
+import { guardEnv } from "@/lib/env";
+import { addSpend, readSpendToday } from "@/server/db/usage";
 import { FEEDBACK_MODEL, writeFeedback, writeSceneFeedback } from "./feedback-model";
 
 /** Below this many words from the learner there is nothing real to fix: say so instead of paying a model to invent. */
@@ -43,7 +44,17 @@ export function toResult(row: SessionRow, fullReport: boolean): CallResult {
   }
 }
 
+/**
+ * Whether today's AI spend is still under the ceiling the voice guard uses. Feedback runs outside the voice
+ * reservation, so without this it would keep spending after the ceiling is reached. Fails closed: the model costs money.
+ */
+async function underSpendCeiling(): Promise<boolean> {
+  const spent = await readSpendToday(new Date());
+  return spent.ok && spent.usd < guardEnv().SPEND_CEILING_USD_DAILY;
+}
+
 export const feedbackDeps = {
+  underCeiling: underSpendCeiling,
   claim: claimCallFeedback,
   read: readSession,
   save: saveFeedback,
@@ -98,6 +109,11 @@ export async function finishCall(
   { sessionId, userId, transcript, requestId, fullReport }: Finish,
   deps = feedbackDeps,
 ) {
+  // Before the claim, so a refusal doesn't use up an attempt: the browser keeps the transcript and offers a retry.
+  if (!(await deps.underCeiling())) {
+    logger.info("feedback_refused", { requestId, reason: "spend_ceiling" });
+    return { ok: false, reason: "unavailable" } satisfies ResultLookup;
+  }
   const claim = await deps.claim(sessionId, userId, transcript);
   if (!claim.ok) {
     if (claim.reason === "database_unavailable") {

@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const startCheckout = vi.hoisted(() => vi.fn());
-vi.mock("next/headers", () => ({ headers: () => Promise.resolve(new Headers({ host: "localhost:3000" })) }));
+// A forged Host must never reach Stripe's return URLs: only APP_URL does.
+vi.mock("next/headers", () => ({
+  headers: () => Promise.resolve(new Headers({ host: "evil.test", "x-forwarded-host": "evil.test" })),
+}));
+vi.stubEnv("APP_URL", "https://jelly.test");
 // The real redirect() throws to leave the action; the address is all these tests need.
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -32,6 +36,11 @@ describe("the checkout action", () => {
       "redirect https://stripe.test/pay",
     );
     expect(startCheckout).toHaveBeenCalledWith(expect.objectContaining({ plan: "yearly", analyticsId }));
+  });
+
+  it("sends Stripe back to APP_URL, whatever Host the request claims", async () => {
+    await expect(checkout(form({ plan: "yearly" }))).rejects.toThrow("redirect https://stripe.test/pay");
+    expect(startCheckout).toHaveBeenCalledWith(expect.objectContaining({ origin: "https://jelly.test" }));
   });
 
   it.each([

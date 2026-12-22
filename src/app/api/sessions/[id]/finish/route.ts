@@ -3,11 +3,18 @@ import { planOf } from "@/server/services/entitlements";
 import { finishCall } from "@/server/services/call-feedback";
 import { signedInVisitor } from "@/server/services/visitor";
 
-/** A 3-minute call is a few dozen lines; these limits only stop a client from sending a novel to the model. */
+/**
+ * The longest call (Plus, 10 minutes) is a few thousand words. The transcript comes from the browser and is sent to a
+ * paid model up to three times, so its total size is capped, not only its lines: 300 lines of 2000 characters would be
+ * ~150k tokens a run.
+ */
+export const MAX_TRANSCRIPT_CHARS = 20_000;
+
 const bodySchema = z.object({
   transcript: z
     .array(z.object({ speaker: z.enum(["user", "character"]), text: z.string().max(2000) }))
-    .max(300),
+    .max(300)
+    .refine((lines) => lines.reduce((sum, line) => sum + line.text.length, 0) <= MAX_TRANSCRIPT_CHARS),
 });
 
 const noStore = { "Cache-Control": "no-store" };

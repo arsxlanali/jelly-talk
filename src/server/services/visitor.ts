@@ -28,15 +28,22 @@ export async function signedInVisitor(): Promise<Visitor> {
   return data.user ? { ok: true, userId: data.user.id } : { ok: false, cause: "no session" };
 }
 
+/** A visitor without a session whom the caller chose not to give a new anonymous user (see `mayCreate`). */
+export type Refused = { ok: false; refused: true };
+
 /**
  * Who is calling: the visitor in the session cookie, or a new anonymous user if there is none, so a visitor talks to
  * Pip without signing up and still has a real identity for caps and RLS. Only for route handlers and server
- * functions, where cookies can be written.
+ * functions, where cookies can be written. `mayCreate` runs only when a new user would be made: each one costs an
+ * auth.users row, and Supabase's own limit on them sees our server's address, not the visitor's.
  */
-export async function currentVisitor(): Promise<Visitor> {
+export async function currentVisitor(
+  mayCreate: () => Promise<boolean> = () => Promise.resolve(true),
+): Promise<Visitor | Refused> {
   const supabase = await sessionClient();
   const { data } = await supabase.auth.getUser();
   if (data.user) return { ok: true, userId: data.user.id };
+  if (!(await mayCreate())) return { ok: false, refused: true };
 
   const signedIn = await supabase.auth.signInAnonymously();
   if (signedIn.error || !signedIn.data.user)

@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { isIPv6 } from "node:net";
 import {
   FREE_CALL_SECONDS,
   FREE_SECONDS_PER_DAY,
@@ -17,7 +18,13 @@ import { addSpend } from "@/server/db/usage";
 import type { VoiceSessionGrant } from "@/features/voice/provider";
 import { guardEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
-import { releaseVoiceCall, reserveVoiceCall, type Refusal } from "@/server/db/usage";
+import {
+  readIpCalls,
+  releaseVoiceCall,
+  reserveVoiceCall,
+  type Refusal,
+  type ReservationLimits,
+} from "@/server/db/usage";
 import type { Plan } from "./entitlements";
 import { briefJobAd } from "./job-brief";
 import { mintVoiceToken } from "./voice-session";
@@ -28,6 +35,12 @@ import { mintVoiceToken } from "./voice-session";
  * daily ceiling a real ceiling.
  */
 export const WORST_USD_PER_MINUTE = 0.1;
+
+/**
+ * The part of the daily spend ceiling free calls may use. The rest is kept for Plus, so free traffic (each visitor
+ * without a cookie is a new anonymous user) can't use up the day and lock paying members out.
+ */
+export const FREE_SHARE_OF_CEILING = 0.5;
 /** Free call starts a day from one IP: enough for a household or a classroom pair, not for a script making new users. */
 export const IP_CALLS_PER_DAY = 5;
 /** A paying user is already capped by their own minutes; the IP limit only has to stop a runaway client. */
@@ -60,6 +73,31 @@ export function clientIp(headers: Headers): string {
   return headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
 }
 
+/** Expands an IPv6 address to its eight groups ("::" filled in, an embedded IPv4 counted as two). */
+function ipv6Groups(ip: string): string[] {
+  const parts = (side: string | undefined) => (side ? side.split(":") : []);
+  const width = (groups: string[]) => groups.reduce((sum, group) => sum + (group.includes(".") ? 2 : 1), 0);
+  const [head, tail] = ip.split("%")[0]?.split("::") ?? [];
+  const left = parts(head);
+  if (tail === undefined) return left;
+  const right = parts(tail);
+  return [...left, ...Array<string>(8 - width(left) - width(right)).fill("0"), ...right];
+}
+
+/**
+ * The unit the per-IP limit counts. One IPv6 subscriber usually gets a whole /64 (2^64 addresses), so counting
+ * single IPv6 addresses would let one person start calls without limit; an IPv4 address is counted as itself.
+ */
+export function ipBucket(ip: string): string {
+  if (!isIPv6(ip)) return ip;
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip)?.[1];
+  if (mapped) return mapped;
+  const prefix = ipv6Groups(ip)
+    .slice(0, 4)
+    .map((group) => Number.parseInt(group, 16).toString(16));
+  return `${prefix.join(":")}::/64`;
+}
+
 /** A salted hash that changes every UTC day, so stored rows can't be joined across days or matched to an address. */
 export function hashIp(ip: string, salt: string, now: Date): string {
   const day = now.toISOString().slice(0, 10);
@@ -82,6 +120,35 @@ type Caller = {
   ip: string;
   requestId: string;
 };
+
+/** Today's hash of the visitor's address, grouped by ipBucket: what ip_daily counts. */
+const ipHashOf = (ip: string, now: Date) => hashIp(ipBucket(ip), guardEnv().IP_HASH_SALT, now);
+
+/**
+ * Whether a visitor without an account may still start a call from this address today. Read before the route gives
+ * them a new anonymous user, so an address that is out of calls stops creating users. The reservation still makes
+ * the decision; this only stops the users piling up. If the count can't be read, the reservation decides alone.
+ */
+export async function ipMayStartCall(ip: string, deps = { readIpCalls }, now = new Date()): Promise<boolean> {
+  const read = await deps.readIpCalls(ipHashOf(ip, now), now);
+  return !read.ok || read.calls < planLimits.free.ipCalls;
+}
+
+/** What one call start is checked against: the plan's limits, and for Free its share of the spend ceiling. */
+function reservationLimits(character: CharacterId, plan: Plan): ReservationLimits {
+  const limits = planLimits[plan];
+  const ceilingUsd = guardEnv().SPEND_CEILING_USD_DAILY;
+  return {
+    wantSeconds: callSecondsFor(character, plan),
+    minSeconds: MIN_CALL_SECONDS,
+    userCapSeconds: limits.secondsPerDay,
+    monthCapSeconds: limits.secondsPerMonth,
+    ipCapCalls: limits.ipCalls,
+    usdPerSecond: WORST_USD_PER_MINUTE / 60,
+    ceilingUsd,
+    freeCeilingUsd: plan === "free" ? ceilingUsd * FREE_SHARE_OF_CEILING : undefined,
+  };
+}
 
 export const callDeps = {
   reserve: reserveVoiceCall,
@@ -134,18 +201,8 @@ export async function startVoiceCall(
     logger.info("voice_call_refused", { requestId, character, reason: "not_entitled" });
     return { ok: false, reason: "not_entitled" };
   }
-  const limits = planLimits[plan];
-  const env = guardEnv();
-  const ipHash = hashIp(ip, env.IP_HASH_SALT, now);
-  const reservation = await deps.reserve(userId, ipHash, {
-    wantSeconds: callSecondsFor(character, plan),
-    minSeconds: MIN_CALL_SECONDS,
-    userCapSeconds: limits.secondsPerDay,
-    monthCapSeconds: limits.secondsPerMonth,
-    ipCapCalls: limits.ipCalls,
-    usdPerSecond: WORST_USD_PER_MINUTE / 60,
-    ceilingUsd: env.SPEND_CEILING_USD_DAILY,
-  });
+  const ipHash = ipHashOf(ip, now);
+  const reservation = await deps.reserve(userId, ipHash, reservationLimits(character, plan));
   if (!reservation.ok) {
     if (reservation.reason === "database_unavailable") {
       logger.error("voice_call_guard_failed", { requestId, cause: reservation.cause });
@@ -182,7 +239,7 @@ export async function startVoiceCall(
     logger.error("voice_session_record_failed", { requestId, cause: recorded.cause });
   }
 
-  const released = await deps.release(userId, ipHash, seconds, usd);
+  const released = await deps.release(userId, ipHash, seconds, usd, plan === "free");
   logger.info("voice_call_released", { requestId, seconds, released });
   return { ok: false, reason: "unavailable" };
 }

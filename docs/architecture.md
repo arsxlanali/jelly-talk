@@ -48,8 +48,9 @@ flowchart LR
 
 1. `/` (static) shows the cast. "Talk to Pip" → client asks for the mic → Supabase anonymous sign-in (if no session).
 2. `POST /api/voice/session {character}` → the route gets the Supabase user (or signs in anonymously) → one
-   transaction (`reserve_voice_call`) checks and reserves seconds left today, call starts from this IP today and the
-   day's worst-case spend against the ceiling → mints a Gemini ephemeral token for exactly the granted seconds
+   transaction (`reserve_voice_call`) checks and reserves seconds left today, call starts from this IP today (IPv6
+   counted per /64) and the day's worst-case spend against the ceiling, with free calls held to half of it (ADR 0013) →
+   a new anonymous user is made only if the IP still has call starts left → mints a Gemini ephemeral token for exactly the granted seconds
    (locked to the model and system prompt) → records a `sessions` row → returns `{ token, maxSeconds, sessionId, … }`. Seconds are charged here, not at the
    end: tokens can't be revoked (ADR 0009).
    The talk screen asks `GET /api/voice/minutes` first, so what is left, or that it is used up, shows before a setup or the mic prompt; that
@@ -57,7 +58,8 @@ flowchart LR
 3. The browser streams 16 kHz PCM to Gemini Live and plays 24 kHz audio back; transcription is on for both sides;
    the jelly's mouth follows output loudness. The client stops at `maxSeconds`; the token expiry is the server-side backstop.
 4. `POST /api/sessions/{id}/finish {transcript}` → `claim_call_feedback` takes the session atomically (owner only, at
-   most 3 attempts, until 10 min after the token expires; a retry reuses the stored transcript) → under 15 learner
+   most 3 attempts, until 10 min after the token expires; a retry reuses the stored transcript; refused with 503 once
+   the day's spend ceiling is reached; at most 20,000 characters) → under 15 learner
    words skips the model (`too_short`) → otherwise Gemini Flash returns the feedback JSON (zod-validated, 15 s
    timeout) → filler words are counted in code → it is stored on the session and its cost added to `spend_daily`.
    Call seconds were already charged at mint.
@@ -115,14 +117,17 @@ Keep code feature-specific until a second caller exists; then move it to `compon
 | `ip_daily`      | `(ip_hash, day) pk`, `calls` (salted hash, new every UTC day)                                                                                                                | `reserve_voice_call`   | none         |
 | `subscriptions` | `user_id pk`, `stripe_customer_id`, `stripe_subscription_id`, `status`, `plan`, `current_period_end`, `trial_end`                                                            | webhook (service role) | own row      |
 | `stripe_events` | `id pk` (Stripe event id), `type`, `received_at`                                                                                                                             | webhook                | none         |
-| `spend_daily`   | `day pk`, `usd`                                                                                                                                                              | `reserve_voice_call`   | none         |
+| `spend_daily`   | `day pk`, `usd`, `free_usd` (the free calls' part of `usd`)                                                                                                                  | `reserve_voice_call`   | none         |
 
 Index: `sessions (user_id, started_at desc)` for history and memory. Entitlement = `subscriptions.status in
 ('trialing','active') and current_period_end > now()`, computed in `services/entitlements.ts` only.
 
 **Grants.** This project gives the API roles no table privileges by default, so every table the server writes
-directly needs an explicit `grant … to service_role` (guard tables are reached only through `security definer`
-functions and need none). `anon` and `authenticated` get nothing: visitors read through our routes.
+directly needs an explicit `grant … to service_role`. Guard tables are written only through `security definer`
+functions; the server may read `ip_daily` and `spend_daily` (select only). `anon` and `authenticated` get nothing:
+visitors read through our routes. An early migration had left them Supabase's default grants, which RLS limited to
+their own rows but which still let a free visitor read a session's full report through the Data API; migration
+`20261222100000_revoke_api_role_tables` removes them.
 
 **Migrations.** `npx supabase migration new <name>` → write SQL → `npx supabase db push` (asks for approval) →
 regenerate types. Additive changes only; destructive changes go in a separate, later migration.
@@ -157,15 +162,15 @@ Next 16.5 runs with `cacheComponents` (and partial prefetching) on, so rendering
 
 Threats specific to this product, and their mitigations:
 
-| Threat                                                                  | Mitigation                                                                                                                                                                                                                                                                           |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Free users run up the AI bill (scripted anonymous sign-ups, long calls) | One transaction checks and reserves seconds left today, 5 call starts per IP a day, and worst-case spend under `SPEND_CEILING_USD_DAILY` before a token exists. Token TTL = granted seconds + 30 s. Charged at mint, never refunded on hang-up (ADR 0009). Every reservation logged. |
-| Leaking the Gemini key                                                  | The key never leaves the server; the browser gets a single-use ephemeral token.                                                                                                                                                                                                      |
-| Getting Plus without paying                                             | Plus is derived only from webhook-written `subscriptions` rows; the webhook signature is verified on the raw body; the success URL grants nothing.                                                                                                                                   |
-| Reading another user's transcripts                                      | RLS (own rows only) plus an ownership check in the service; session ids are UUIDs.                                                                                                                                                                                                   |
-| Prompt injection through the transcript into feedback                   | Structured output with a fixed schema, no tools, zod validation, rendered as plain text.                                                                                                                                                                                             |
-| XSS / clickjacking                                                      | React escaping, no `dangerouslySetInnerHTML`, CSP, `frame-ancestors 'none'`.                                                                                                                                                                                                         |
-| Secrets in the repo                                                     | `.env*` ignored and unreadable by the agent; GitHub secret scanning and push protection.                                                                                                                                                                                             |
+| Threat                                                                  | Mitigation                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Free users run up the AI bill (scripted anonymous sign-ups, long calls) | One transaction checks and reserves seconds left today, 5 call starts per IP (IPv6 per /64) a day, and worst-case spend under `SPEND_CEILING_USD_DAILY`, free calls at most half of it (ADR 0013), before a token exists. No new anonymous user once the IP is used up. Feedback runs are refused past the ceiling. Token TTL = granted seconds + 30 s. Charged at mint, never refunded on hang-up (ADR 0009). Every reservation logged. |
+| Leaking the Gemini key                                                  | The key never leaves the server; the browser gets a single-use ephemeral token.                                                                                                                                                                                                                                                                                                                                                          |
+| Getting Plus without paying                                             | Plus is derived only from webhook-written `subscriptions` rows; the webhook signature is verified on the raw body; the success URL grants nothing. A returning Stripe customer gets no second trial. Checkout return URLs come from `APP_URL`, never the request's Host header.                                                                                                                                                          |
+| Reading another user's transcripts                                      | RLS (own rows only) plus an ownership check in the service; session ids are UUIDs.                                                                                                                                                                                                                                                                                                                                                       |
+| Prompt injection through the transcript into feedback                   | Structured output with a fixed schema, no tools, zod validation, rendered as plain text.                                                                                                                                                                                                                                                                                                                                                 |
+| XSS / clickjacking                                                      | React escaping, no `dangerouslySetInnerHTML`, CSP, `frame-ancestors 'none'`.                                                                                                                                                                                                                                                                                                                                                             |
+| Secrets in the repo                                                     | `.env*` ignored and unreadable by the agent; GitHub secret scanning and push protection.                                                                                                                                                                                                                                                                                                                                                 |
 
 **Headers** (`next.config.ts`, built in `src/lib/security-headers.ts` from the env, on every response). The CSP lets
 the browser connect only to our site, Supabase, `wss://generativelanguage.googleapis.com` and PostHog's ingestion
