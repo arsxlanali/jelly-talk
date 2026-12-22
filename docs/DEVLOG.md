@@ -1118,3 +1118,19 @@ nextjs` and redeploying fixed it.
 - **Migrations to apply** (engineer, `npx supabase db push`): `20261222100000`, `20261222101000`, `20261222102000`.
   `types.ts` was edited by hand for `free_usd` and the new function arguments, since the CLI wasn't available here;
   regenerate it after the push.
+
+## Launch film: the jelly ran 3× fast on camera (22 Dec)
+
+- **How the film is made:** the open `cinetic` skill (Python, Skia, FFmpeg). Every product shot is the real app on
+  :3100 with staged data, stepped one animation frame per screenshot with Playwright's fake clock, then cut to a CC0
+  track at 99 BPM in `film/film.py`. 1920×1080, 60 fps, 23 s.
+- **The bug:** in the call shot Pip's ears flapped at 6 Hz; the ear springs are tuned to 1–2 Hz. A real-time
+  recording of the same staged call peaked at 2 Hz. `page.clock.install()` alone keeps time flowing in real time,
+  so each 16 ms step also carried the ~50 ms the screenshot took: 12 steps moved the page clock 320 ms, not 192.
+  Every sequence was affected; the call showed it most.
+- **Fix:** `page.clock.pauseAt()` right after load, so the page only sees time through `runFor(16)`. Its target
+  needs a margin (+1 s): +16 ms was already in the past by the time the call arrived ("Cannot fast-forward to the
+  past"). Found by measuring the motion spectrum of the captures, not by eye.
+- **Smaller fixes from the review:** the paywall push-in cut the headline in half; the cast caption sat on the side
+  characters (nav pill painted out, wider frame); the app's own "Hee! That tickles." bubble landed on the opening
+  promise line, so it is lifted out by replacing only the pixels it changed with a clean frame of the static wall.
