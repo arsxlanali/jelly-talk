@@ -1115,9 +1115,10 @@ nextjs` and redeploying fixed it.
 - **Caught on the way:** a Vitest `beforeEach(() => mock.mockReset())` returns the mock, and Vitest runs a returned
   function as teardown, so the timeout test failed for no visible reason. A braced body fixed it. An amend that skipped
   the git hooks was blocked by our own guard hook; the amend went through with hooks on.
-- **Migrations to apply** (engineer, `npx supabase db push`): `20261222100000`, `20261222101000`, `20261222102000`.
-  `types.ts` was edited by hand for `free_usd` and the new function arguments, since the CLI wasn't available here;
-  regenerate it after the push.
+- **Migrations applied** to production on 22 Dec with `supabase db push --remote` after a dry run listed exactly
+  `20261222100000`, `20261222101000` and `20261222102000`. Applied before the merge on purpose: the live code's calls
+  still match, as the new function arguments have defaults and every table query uses the service role. `types.ts`
+  had been edited by hand; regenerated from the live schema, it came out identical.
 
 ## Launch film: the jelly ran 3× fast on camera (22 Dec)
 
