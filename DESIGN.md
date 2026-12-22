@@ -95,7 +95,9 @@ Shared, not per character: `success #1A7A50` (corrected sentences), `danger #C24
 - **Stage setup** (`slide-in-left` in `globals.css`): a short task that belongs to one character happens on its stage,
   not over it. The character springs aside to the right (a beat), and a `card` jelly panel slides in from the left
   over `slow` with `emphasised` easing (a fade with reduced motion). One question per step; picking the last answer
-  starts the call, and the character springs back to the centre. Sterling's interview setup is the first use.
+  starts the call, and the character springs back to the centre. Sterling's interview and Miso's scenes use it
+  (`setup-panel.tsx`). The button that starts the call keeps the world's full colour (`data-world` on it), though the
+  card around it turns other buttons pale.
 - Icons: one outline set, drawn in `src/components/ui/icons.tsx` in Lucide's style: a 24 px grid, 1.5 px stroke, round
   joins, `aria-hidden`. Shown at 24 px, 20 px beside a label, 16 px in a small pill. Never draw one inside a component.
 - **The jelly material** (`.jelly` in `globals.css`): a top-to-bottom fill (`fill-light` → `fill` → `fill-deep`), a
@@ -130,8 +132,15 @@ Shared, not per character: `success #1A7A50` (corrected sentences), `danger #C24
   see-through jelly as the characters (gloss, refraction, deeper colour where thick) but without a face. Pip has
   a shelf of jars, a glowing globe lamp swinging on its cord (it lights a warm pool on the wall) and a potted
   plant. Pale tints of the caller's colour, so the caller stays the strongest thing on screen; the leaves are the
-  one green. Fewer, smaller pieces on a phone. Set out in `src/features/jelly/stage/furniture.ts`. A flat clay
+  one green. Miso has a suitcase while a scene is being picked; then the room becomes the place: a front desk with a
+  bell and two keys on the wall, or a café counter with a cup, a cake and a menu nobody can read. Small brass and china
+  pieces glow a little, or the wall's colour turns them muddy. In a room the loose drops rise only about half their way,
+  so they stay clear of the call's name and goal. Fewer, smaller pieces on a phone, at most 12 in
+  any room (the shader's slots). Set out in `src/features/jelly/stage/furniture.ts`. A flat clay
   drawing was tried first and read as 2D wallpaper next to the 3D jelly.
+- **The friend explains the setup.** While a call is being set up, Miso or Sterling says in one speech bubble who they
+  will be and what to do ("I’m on the desk tonight. You just want your key."). No tutorial and no extra step. The lines
+  are in `src/features/characters/setup-lines.ts`, at most two lines on a phone.
 
 ## 5. Motion
 
@@ -205,7 +214,7 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   while at the back). Over a friend you can pick, the pointer becomes a hand and the friend hops. The bottom bar
   offers the pick.
   **Members see their own landing**: with Plus the hello and the last chapter offer everyone who takes calls, each
-  button in that friend's colour, and no prices. Friends who can't take calls yet say "Coming soon", never "Unlock".
+  button in that friend's colour, and no prices.
 - **`/plus` is the paywall and the pricing page.** The first screen is one promise (what changes for the learner), the
   prices and the button; its words answer the door the visitor came through (their report, more time, a friend). Below
   it, three benefits, each **shown** with a sample from the product and labelled "Example", never an icon with a blurb.
@@ -249,7 +258,7 @@ Motion explains state: who is talking, what changed, what to do next. **The jell
   slide in a beat later (`.tab-next` / `.tab-back`, React's `<ViewTransition>`), only the reports moving while the
   rest of the page stays live. Reduced motion keeps the fade and drops the slide. Four equal tabs in one row on a
   phone, the dot and padlock over the name. A friend without saved reports says so in their own words (Bloop doesn't
-  keep score yet, Miso is on the way); a Plus friend on the free plan still shows past calls and leads to Plus.
+  keep score yet); a Plus friend on the free plan still shows past calls and leads to Plus.
 
 ## 6. States (every screen)
 
@@ -270,10 +279,12 @@ line that pushes what is under it down. Whole-state changes (loading → result,
 thinking while writing, happy when ready, encouraging when the call was too short, sad on failure. The corrections
 are the one bold element: what they said in muted strikethrough, the better version in Fredoka and `text-success`,
 the reason in small body text. No numbered markers (the fixes aren't a sequence); filler words are a sentence, not a
-chart. The order is fixes, report, practice, then one card with the best line, the range and the fillers: the report is
-what Plus sells, so it stands next to the fixes, while they are fresh. Locked, it shows its real headings two by two with
-empty bars and the unlock button, never blurred text. Practice asks for each fix from memory and shows the better way
-only when asked, so it never repeats the list above it.
+chart. After a Miso scene the title says how it ended ("You got the room.", "Nearly.", "Not this time.") and a card
+shows the moment that mattered as two chat bubbles, never struck through, with the line that works in `text-success`;
+the fixes follow under their own heading. The order is fixes, report, practice, then one card with the best line, the
+range and the fillers: the report is what Plus sells, so it stands next to the fixes, while they are fresh. Locked, it
+shows its real headings two by two with empty bars and the unlock button, never blurred text. Practice asks for each
+fix from memory and shows the better way only when asked, so it never repeats the list above it.
 
 ## 7. Accessibility
 

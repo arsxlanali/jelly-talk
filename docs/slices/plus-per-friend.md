@@ -6,7 +6,8 @@ playable ship/sheep pair. Then the report as a Plus section naming only the call
 not pitch anyone twice. A text audit against ELSA, Speak and RevenueCat's paywall guidance cut Bloop's page from 525
 words in 8 sections to 374 in 6. Every in-page link scrolls smoothly. The welcome after
 checkout followed in its own PR (feat/welcome-friend): it greets the friend you came for, and closing Stripe without
-paying brings you back to them too. **Still to do:** Miso's section and hello, once he is ready.
+paying brings you back to them too. Miso's section and hello came with
+his screens (feat/miso-travel).
 
 **Why.** `/plus?from=locked&friend=bloop` puts Bloop on the wall and in the title, but everything under the plans is
 Sterling's: the interview sample, "he picks up where you left off", and a report "after every call with Pip or

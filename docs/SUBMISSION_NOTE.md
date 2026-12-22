@@ -36,6 +36,7 @@ says the date of the first charge and how to cancel before it.
 
 - **Sterling** interviews you for your own job, from a pasted job ad if you like.
 - **Bloop** trains your ear on English sounds that blur together.
+- **Miso** plays the waiter or the hotel desk, something goes wrong, and you see whether you got what you came for.
 - **Talk time:** 120 minutes a month, up to 10 per call.
 
 **Where the paywall sits:** at the three moments a learner wants more. The paywall's headline answers whichever

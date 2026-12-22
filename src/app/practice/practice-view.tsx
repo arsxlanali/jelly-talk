@@ -11,7 +11,7 @@ import {
 } from "react";
 import { HomePill } from "@/components/ui/home-pill";
 import { usePlan } from "@/features/billing/hooks/use-plan";
-import { comingCast, lockedIds, takesCalls, type CastId } from "@/features/characters/cast";
+import { lockedIds, takesCalls, type CastId, type CharacterId } from "@/features/characters/cast";
 import type { Mood } from "@/features/jelly/brain/expressions";
 import { JellyStage } from "@/features/jelly/components/jelly-stage";
 import type { Beat } from "@/features/jelly/stage/director";
@@ -44,7 +44,7 @@ function moodOf(shelf: Shelf | undefined): Mood {
 }
 
 /** Who this visitor is to us, from whichever friend's reports came back first. */
-function accountOf(shelves: Record<"pip" | "sterling", Shelf>): PracticeHistory["account"] | undefined {
+function accountOf(shelves: Record<CharacterId, Shelf>): PracticeHistory["account"] | undefined {
   for (const { state } of Object.values(shelves)) if (state.kind === "ready") return state.history.account;
   return undefined;
 }
@@ -75,7 +75,7 @@ function Account({ account }: { account: PracticeHistory["account"] }) {
 
 /** The tab's panel slides out one way and the next slides in from the other (globals.css, `.tab-next`). */
 const slide = { "tab-next": "tab-next", "tab-back": "tab-back", default: "none" };
-const comingIds = comingCast.map(({ id }) => id);
+const noneLocked: readonly CastId[] = [];
 
 /**
  * Your practice, one tab per friend: the page wears the open friend's world, the friend stands beside their reports,
@@ -91,7 +91,7 @@ export function PracticeView({ first, notice }: { first: CastId; notice: ReactNo
   const shelf = takesCalls(friend) ? shelves[friend] : undefined;
   const shownShelf = takesCalls(shown) ? shelves[shown] : undefined;
   const account = accountOf(shelves);
-  const locked = plan === "plus" ? comingIds : lockedIds;
+  const locked = plan === "plus" ? noneLocked : lockedIds;
   const open = (next: CastId) => {
     if (next === friend) return;
     // The address keeps the tab, for a reload or a link back, without a trip to the server.

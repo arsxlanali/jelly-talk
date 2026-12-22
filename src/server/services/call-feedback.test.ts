@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ModelFeedback } from "@/features/feedback/schema";
+import type { ModelFeedback, SceneFeedback } from "@/features/feedback/schema";
 import type { Claim, FeedbackOutcome, SessionRow } from "@/server/db/sessions";
 import { finishCall, getCallResult, MIN_LEARNER_WORDS } from "./call-feedback";
 import type { ModelRun } from "./feedback-model";
@@ -22,6 +22,17 @@ const modelFeedback: ModelFeedback = {
   },
 };
 
+const sceneFeedback: SceneFeedback = {
+  ...modelFeedback,
+  scene: {
+    outcome: "got_it",
+    evidence: "Can I move my booking to tonight?",
+    surprise: "handled",
+    counterLine: { heard: "Your booking starts tomorrow.", said: "Oh no", better: "Could you check again?" },
+    tryNext: "Ask what they can do before you accept the first option.",
+  },
+};
+
 function deps(
   claim: Claim,
   run: ModelRun = {
@@ -37,10 +48,20 @@ function deps(
     feedback_status: "writing",
     feedback_attempts: 1,
     feedback: null,
+    scene: claim.ok ? (claim.scene ?? null) : null,
   };
   return {
     claim: vi.fn(() => Promise.resolve(claim)),
     write: vi.fn(() => Promise.resolve(run)),
+    writeScene: vi.fn(() =>
+      Promise.resolve({
+        ok: true as const,
+        data: sceneFeedback,
+        costUsd: 0.003,
+        tokens: { input: 1200, output: 500 },
+        ms: 2100,
+      }),
+    ),
     addSpend: vi.fn(() => Promise.resolve(true)),
     save: vi.fn((_id: string, outcome: FeedbackOutcome) => {
       row = {
@@ -64,7 +85,13 @@ const finish = {
 
 describe("finishCall", () => {
   it("writes feedback once, adds the counted fillers, and adds the model's cost to today's spend", async () => {
-    const d = deps({ ok: true, transcript: [enoughWords], characterId: "pip", interview: undefined });
+    const d = deps({
+      ok: true,
+      transcript: [enoughWords],
+      characterId: "pip",
+      interview: undefined,
+      scene: undefined,
+    });
     const result = await finishCall(finish, d);
     expect(d.write).toHaveBeenCalledOnce();
     expect(d.addSpend).toHaveBeenCalledWith(0.002);
@@ -80,7 +107,13 @@ describe("finishCall", () => {
   });
 
   it("returns the full report to Plus", async () => {
-    const d = deps({ ok: true, transcript: [enoughWords], characterId: "pip", interview: undefined });
+    const d = deps({
+      ok: true,
+      transcript: [enoughWords],
+      characterId: "pip",
+      interview: undefined,
+      scene: undefined,
+    });
     const result = await finishCall({ ...finish, fullReport: true }, d);
     expect(result).toMatchObject({ ok: true, result: { feedback: { report: modelFeedback.report } } });
   });
@@ -88,7 +121,7 @@ describe("finishCall", () => {
   it("saves an answer with nothing to fix as ready, not as a failure to retry", async () => {
     const clean = { ...modelFeedback, fixes: [] };
     const d = deps(
-      { ok: true, transcript: [enoughWords], characterId: "pip", interview: undefined },
+      { ok: true, transcript: [enoughWords], characterId: "pip", interview: undefined, scene: undefined },
       { ok: true, data: clean, costUsd: 0.002, tokens: { input: 900, output: 200 }, ms: 1500 },
     );
     const result = await finishCall(finish, d);
@@ -96,7 +129,13 @@ describe("finishCall", () => {
   });
 
   it(`skips the model when the learner said under ${MIN_LEARNER_WORDS} words`, async () => {
-    const d = deps({ ok: true, transcript: [tooFew], characterId: "pip", interview: undefined });
+    const d = deps({
+      ok: true,
+      transcript: [tooFew],
+      characterId: "pip",
+      interview: undefined,
+      scene: undefined,
+    });
     const result = await finishCall({ ...finish, transcript: [tooFew] }, d);
     expect(d.write).not.toHaveBeenCalled();
     expect(d.addSpend).not.toHaveBeenCalled();
@@ -104,7 +143,13 @@ describe("finishCall", () => {
   });
 
   it("gives the feedback from the stored transcript, not the one sent now (a retry can't swap the words)", async () => {
-    const d = deps({ ok: true, transcript: [enoughWords], characterId: "pip", interview: undefined });
+    const d = deps({
+      ok: true,
+      transcript: [enoughWords],
+      characterId: "pip",
+      interview: undefined,
+      scene: undefined,
+    });
     await finishCall(
       { ...finish, transcript: [user("something else entirely, said only on the retry request")] },
       d,
@@ -114,9 +159,34 @@ describe("finishCall", () => {
 
   it("reviews a Sterling call as the interview stored when it started, for the role the learner picked", async () => {
     const interview = { role: "Nurse", level: "first_job" } as const;
-    const d = deps({ ok: true, transcript: [enoughWords], characterId: "sterling", interview });
+    const d = deps({
+      ok: true,
+      transcript: [enoughWords],
+      characterId: "sterling",
+      interview,
+      scene: undefined,
+    });
     await finishCall(finish, d);
     expect(d.write).toHaveBeenCalledWith([enoughWords], "Sterling", interview);
+  });
+
+  it("judges a Miso call against the scene stored when it started, and keeps how the scene ended", async () => {
+    const d = deps({
+      ok: true,
+      transcript: [enoughWords],
+      characterId: "miso",
+      interview: undefined,
+      scene: "hotel",
+    });
+    const result = await finishCall(finish, d);
+    expect(d.writeScene).toHaveBeenCalledWith([enoughWords], "hotel");
+    expect(d.write).not.toHaveBeenCalled();
+    expect(d.addSpend).toHaveBeenCalledWith(0.003);
+    expect(result).toMatchObject({
+      ok: true,
+      // Which scene it was comes too: the result's title depends on it.
+      result: { status: "ready", scene: "hotel", feedback: { scene: sceneFeedback.scene } },
+    });
   });
 
   it("doesn't run the model for a call it can't claim (someone else's, already written, or out of attempts)", async () => {
@@ -127,7 +197,7 @@ describe("finishCall", () => {
 
   it("records a failed run, still charges what it cost, and offers a retry", async () => {
     const d = deps(
-      { ok: true, transcript: [enoughWords], characterId: "pip", interview: undefined },
+      { ok: true, transcript: [enoughWords], characterId: "pip", interview: undefined, scene: undefined },
       { ok: false, cause: "feedback did not match the schema", costUsd: 0.001, ms: 2000 },
     );
     const result = await finishCall(finish, d);

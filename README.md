@@ -35,6 +35,8 @@ you what to say better, in your own sentences.
    - **Bloop** plays an ear game: 16 words from a pair that sounds alike (ship/sheep, light/right, berry/very,
      bed/bad). Every answer gets colour, an icon, sound and movement, and Bloop coaches: a mouth tip after a miss, a
      cheer for a streak.
+   - **Miso** plays the waiter or the hotel desk. You go in with a goal and something goes wrong; the result says
+     whether you got what you came for.
 7. **Come back.** Pip brings your top fix from last time into the next call, without quizzing you. _Your practice_
    has a tab per friend, in that friend's colours, with your past calls. Signing in with Google keeps them across
    devices.
@@ -46,7 +48,7 @@ From [`src/features/billing/plans.ts`](src/features/billing/plans.ts), the only 
 |                  | Free                               | Plus                                                   |
 | ---------------- | ---------------------------------- | ------------------------------------------------------ |
 | Price            | $0, no sign-up                     | $59.99/year (shown first, $5.00/month) or $12.99/month |
-| Characters       | Pip                                | Pip, Sterling and Bloop; Miso shown as "on the way"    |
+| Characters       | Pip                                | Pip, Sterling, Bloop and Miso                          |
 | Live talk        | one 3-minute call a day            | 120 minutes a month, up to 15 a day, up to 10 per call |
 | After every call | fixes, best sentence, filler words | the same, plus the full report                         |
 | Trial            | none needed                        | 7 days, cancel from the app (Stripe billing portal)    |
@@ -150,9 +152,8 @@ same secret key as the app (`--api-key`). Migrations are in [`supabase/migration
 ## What's next
 
 - **Measure the funnel and the real cost per minute**, then tune the free call and the Plus pool from data.
-- **Bloop remembers your weak words** and brings them back on a 1/3/7/14/30-day schedule (spaced review), and says
-  his lines out loud (the clips are scripted, not yet recorded).
-- **Miso, travel:** café and hotel scenes judged by whether you got what you came for (in progress on its branch).
+- **Bloop remembers your weak words** and brings them back on a 1/3/7/14/30-day schedule (spaced review).
+- **More scenes for Miso**, and a second surprise in each ([plan](docs/slices/miso-bloop-build.md)).
 - **Practice without live voice** (replaying a saved fix, a short recall task) so Plus costs less per learner.
 - Résumé upload for Sterling; phoneme-level pronunciation scores; a mobile app; more languages; live payments with a
   reminder email before the trial ends.

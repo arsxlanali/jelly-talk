@@ -104,5 +104,6 @@ export const audioMessage = (base64Pcm: string, mimeType: string) =>
 export const noteMessage = (text: string) =>
   JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text }] }], turnComplete: true } });
 
-/** Audio-only input would otherwise wait for the user to speak first. */
-export const openingMessage = () => noteMessage("The learner has just joined the call. Say hello and start.");
+/** Audio-only input would otherwise wait for the user to speak first. Shared with scripts/trial-miso.mjs. */
+export const OPENING_NOTE = "The learner has just joined the call. Say hello and start.";
+export const openingMessage = () => noteMessage(OPENING_NOTE);

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { castIdSchema } from "@/features/characters/cast";
+import { travelSceneSchema } from "@/features/characters/travel-scenes";
 import { MAX_PROPS } from "../render/shader";
 import { Furniture } from "./furniture";
 
@@ -47,19 +49,13 @@ describe("Furniture", () => {
   });
 
   it("fits every room in the shader's furniture slots, on a desktop and a phone", () => {
-    for (const room of ["pip", "sterling", "bloop"] as const)
-      for (const layout of [desk, { wide: false, aspect: 0.46, calm: true }]) {
+    for (const layout of [desk, { wide: false, aspect: 0.46, calm: true }])
+      for (const room of [...castIdSchema.options, ...travelSceneSchema.options]) {
         const furniture = new Furniture();
         furniture.setRoom(room);
-        const props = run(furniture, 1.5, layout);
-        expect(props.length).toBeGreaterThan(0);
-        expect(props.length).toBeLessThanOrEqual(MAX_PROPS);
+        const pieces = run(furniture, 1.5, layout).length;
+        expect(pieces, `${room} has furniture`).toBeGreaterThan(0);
+        expect(pieces, `${room} fits`).toBeLessThanOrEqual(MAX_PROPS);
       }
-  });
-
-  it("has no room for a friend who cannot be called yet", () => {
-    const furniture = new Furniture();
-    furniture.setRoom("miso");
-    expect(run(furniture, 1)).toEqual([]);
   });
 });

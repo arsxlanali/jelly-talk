@@ -97,7 +97,9 @@ git-ignored folder; the agent reads them, the engineer spot-checks three.
 - **Tests.** Unit: scene ids, call length per friend, instructions per scene, quotes checked, free visitors refused.
   Browser, with the call mocked: each outcome, too short, month used up, on desktop and mobile.
 - **Three spoken calls** by the engineer: one café, one hotel, one played badly on purpose.
-- **A second surprise for each scene,** put through the same trial, so playing a scene again isn't a repeat.
+- **Later: a second surprise for each scene.** The server would have to store which one was played, so the feedback
+  judges the right one, and it needs its own trial. The engineer chose to ship Miso first; until then the replay at the
+  end of a scene changes one detail.
 - **Then** "Just arrived" on Miso's card on `/plus`, README and DEVLOG, the pull request, the deploy.
 
 **Commits**
