@@ -1,5 +1,8 @@
 # Jelly Talk
 
+<img width="400" height="225" alt="jelly-talk-launch" src="https://github.com/user-attachments/assets/6eb8d985-3b4f-4aca-9f74-e9dc9ed1a3da" />
+
+
 Practise speaking English out loud with animated jelly characters. Talk to Pip within seconds, with no sign-up.
 After a 3-minute call, see specific fixes to **your own** sentences.
 
