@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { travelSceneSchema } from "@/features/characters/travel-scenes";
 
 /**
  * What the feedback model returns for one call, and what the result screen shows. The model is asked for exactly this
@@ -50,6 +51,32 @@ export const modelFeedbackSchema = z.object({
 });
 export type ModelFeedback = z.infer<typeof modelFeedbackSchema>;
 
+/**
+ * How a travel scene with Miso ended (docs/slices/miso-travel.md). Quotes are checked against the transcript in code
+ * and set to null when they aren't there; an unproven success is marked `partly`, never `got_it`.
+ */
+export const sceneOutcomes = ["got_it", "partly", "not_yet"] as const;
+export const sceneResultSchema = z.object({
+  outcome: z.enum(sceneOutcomes),
+  /** The learner's exact words that decided the outcome, or null if no line shows it. */
+  evidence: z.string().min(1).max(300).nullable(),
+  /** Whether the learner dealt with the surprise themselves, with Miso's help, or not at all. */
+  surprise: z.enum(["handled", "helped", "missed"]),
+  /** The moment that mattered: what Miso said, what the learner said back (null if nothing), and a line that works. */
+  counterLine: z.object({
+    heard: z.string().min(1).max(300),
+    said: z.string().min(1).max(300).nullable(),
+    better: z.string().min(1).max(300),
+  }),
+  /** One change to try in the replay. */
+  tryNext: z.string().min(1).max(200),
+});
+export type SceneResult = z.infer<typeof sceneResultSchema>;
+
+/** A scene call gets the usual feedback plus how the scene ended. */
+export const sceneFeedbackSchema = modelFeedbackSchema.extend({ scene: sceneResultSchema });
+export type SceneFeedback = z.infer<typeof sceneFeedbackSchema>;
+
 /** Filler words are counted in code, not by the model: exact, free, and testable. */
 export const fillerSchema = z.object({ word: z.string(), count: z.number().int().positive() });
 export type Filler = z.infer<typeof fillerSchema>;
@@ -58,6 +85,8 @@ export const callFeedbackSchema = modelFeedbackSchema.extend({
   /** Calls saved before the range existed have none. */
   spokenRange: spokenRangeSchema.nullable().optional(),
   fillers: z.array(fillerSchema),
+  /** Only Miso's scene calls have one: how the scene ended. */
+  scene: sceneResultSchema.optional(),
 });
 export type CallFeedback = z.infer<typeof callFeedbackSchema>;
 
@@ -70,7 +99,13 @@ export type SharedFeedback = z.infer<typeof sharedFeedbackSchema>;
 
 /** What GET /api/sessions/[id] and POST /api/sessions/[id]/finish return. */
 export const callResultSchema = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("ready"), characterId: z.string(), feedback: sharedFeedbackSchema }),
+  z.object({
+    status: z.literal("ready"),
+    characterId: z.string(),
+    /** Which scene a Miso call played, as stored when it started; absent for everyone else. */
+    scene: travelSceneSchema.optional(),
+    feedback: sharedFeedbackSchema,
+  }),
   /** The learner said too little to find real fixes: no model call was made. */
   z.object({ status: z.literal("too_short"), characterId: z.string() }),
   z.object({ status: z.literal("writing"), characterId: z.string() }),

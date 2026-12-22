@@ -42,6 +42,18 @@ describe("StageDirector", () => {
     expect(frame.drops.length).toBeGreaterThan(0);
   });
 
+  it("keeps the loose drops low in a room, clear of the call's name and goal above the star", () => {
+    const highest = (over: Partial<Beat>) => {
+      const d = director();
+      d.setViewport(16 / 9, true);
+      d.setBeat(beat("call", over));
+      run(d, 2);
+      const heights = Array.from({ length: 3600 }, () => d.step(1 / 60).drops.map((drop) => drop[1])).flat();
+      return Math.max(...heights);
+    };
+    expect(highest({ room: "hotel" })).toBeLessThan(highest({}) * 0.6);
+  });
+
   it("turns the lead into the next character, blending its shape, while the new colour floods the wall", () => {
     const d = director();
     d.setBeat(beat("hello"));

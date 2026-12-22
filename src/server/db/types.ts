@@ -38,6 +38,7 @@ export type Database = {
           finished_at: string | null;
           id: string;
           interview: Json | null;
+          scene: string | null;
           seconds: number;
           started_at: string;
           transcript: Json | null;
@@ -54,6 +55,7 @@ export type Database = {
           finished_at?: string | null;
           id?: string;
           interview?: Json | null;
+          scene?: string | null;
           seconds: number;
           started_at?: string;
           transcript?: Json | null;
@@ -69,6 +71,7 @@ export type Database = {
           finished_at?: string | null;
           id?: string;
           interview?: Json | null;
+          scene?: string | null;
           seconds?: number;
           started_at?: string;
           transcript?: Json | null;
@@ -175,6 +178,7 @@ export type Database = {
         Returns: {
           character_id: string;
           interview: Json;
+          scene: string;
           transcript: Json;
         }[];
       };

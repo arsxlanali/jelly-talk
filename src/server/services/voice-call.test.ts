@@ -276,4 +276,32 @@ describe("startVoiceCall", () => {
       expect(d.lastFix).not.toHaveBeenCalled();
     });
   });
+
+  describe("Miso, a Plus character with scenes", () => {
+    const miso = { ...caller, character: "miso", scene: "hotel" } as const;
+
+    it("refuses a free visitor before reserving anything", async () => {
+      const d = deps({ ok: true, seconds: 180, usd: 0.3 });
+      expect(await startVoiceCall(miso, d, now)).toEqual({ ok: false, reason: "not_entitled" });
+      expect(d.reserve).not.toHaveBeenCalled();
+    });
+
+    it("asks for five minutes, not the plan's ten, and every other limit stays the plan's", async () => {
+      const d = deps({ ok: true, seconds: 300, usd: 0.5 });
+      await startVoiceCall({ ...miso, plan: "plus" }, d, now);
+      expect(d.reserve.mock.calls[0]?.[2]).toMatchObject({ wantSeconds: 300, userCapSeconds: 900 });
+    });
+
+    it("gives the scene to his token and stores it with the call", async () => {
+      const d = deps({ ok: true, seconds: 300, usd: 0.5 });
+      await startVoiceCall({ ...miso, plan: "plus" }, d, now);
+      expect(d.mint).toHaveBeenCalledWith(
+        "miso",
+        expect.objectContaining({ scene: "hotel", seconds: 300 }),
+        now,
+      );
+      expect(d.record).toHaveBeenCalledWith(expect.objectContaining({ characterId: "miso", scene: "hotel" }));
+      expect(d.lastFix).not.toHaveBeenCalled();
+    });
+  });
 });

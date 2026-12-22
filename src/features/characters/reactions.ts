@@ -1,7 +1,7 @@
 import type { TouchReaction } from "@/features/jelly/brain/jelly-brain";
 import type { CharacterId } from "./cast";
 
-/** One thing a character says back to a touch: shown in a speech bubble, and spoken from `clip` when it exists. */
+/** One thing a character says back to a touch: shown in a speech bubble, and spoken from `clip`. */
 export type ReactionLine = { text: string; clip: string };
 
 /**
@@ -57,14 +57,30 @@ export const reactionLines: Record<CharacterId, Record<TouchReaction, readonly R
       { text: "That is not in the job description.", clip: "/audio/sterling/pinch-2.m4a" },
     ],
   },
+  miso: {
+    poke: [
+      { text: "Mm? Oh, hey. Ready to go?", clip: "/audio/miso/poke-1.m4a" },
+      { text: "Easy. I bruise like a peach.", clip: "/audio/miso/poke-2.m4a" },
+    ],
+    hit: [
+      { text: "Whoa. Bumpy flight.", clip: "/audio/miso/hit-1.m4a" },
+      { text: "Okay, that one I felt.", clip: "/audio/miso/hit-2.m4a" },
+    ],
+    pester: [
+      { text: "Still here. Not going anywhere without you.", clip: "/audio/miso/pester-1.m4a" },
+      { text: "We could just… pick a scene?", clip: "/audio/miso/pester-2.m4a" },
+    ],
+    stretch: [
+      { text: "Careful, that's my backpack.", clip: "/audio/miso/stretch-1.m4a" },
+      { text: "Long way round. Fine by me.", clip: "/audio/miso/stretch-2.m4a" },
+    ],
+    tear: [{ text: "That bit had my passport in it.", clip: "/audio/miso/tear-1.m4a" }],
+    pinch: [
+      { text: "Hand luggage only, huh?", clip: "/audio/miso/pinch-1.m4a" },
+      { text: "Squeezed like a middle seat.", clip: "/audio/miso/pinch-2.m4a" },
+    ],
+  },
 };
-
-/**
- * Whose clips are in public/audio. A character without them answers a touch with the bubble only, so the page never
- * asks for audio that isn't there. Sterling's are written (above) but not recorded yet: run the clip script, then
- * set his to true.
- */
-export const clipsRecorded: Record<CharacterId, boolean> = { pip: true, sterling: false };
 
 /**
  * In a call the live model answers a touch in its own voice. These notes tell it what just happened; it decides

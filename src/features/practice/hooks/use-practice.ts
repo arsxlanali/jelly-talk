@@ -21,6 +21,7 @@ const reporting = characterIdSchema.options;
 const opening: Record<CharacterId, Shelf> = {
   pip: { state: { kind: "loading" }, more: "idle" },
   sterling: { state: { kind: "loading" }, more: "idle" },
+  miso: { state: { kind: "loading" }, more: "idle" },
 };
 
 /**

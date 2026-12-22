@@ -1,11 +1,11 @@
 import { Suspense } from "react";
 import { HomePill } from "@/components/ui/home-pill";
-import { friendToGreet } from "@/features/billing/offer";
+import { plusFriendOf } from "@/features/billing/offer";
 import { WelcomeStage } from "./welcome-stage";
 
 async function Welcome({ searchParams }: Pick<PageProps<"/plus/welcome">, "searchParams">) {
   const { friend } = await searchParams;
-  return <WelcomeStage friend={friendToGreet(friend)} />;
+  return <WelcomeStage friend={plusFriendOf(friend)} />;
 }
 
 /**

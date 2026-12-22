@@ -105,8 +105,11 @@ test("each friend has a tab: Pip's opens first, the arrows move along, Plus frie
   await expect(panel.getByRole("heading", { name: "Pronunciation" })).toBeVisible();
   await expect(panel.getByText(/aren’t saved here/)).toBeVisible();
   await page.keyboard.press("End");
-  await expect(panel.getByText("Miso is still learning their lines.", { exact: false })).toBeVisible();
-  await expect(panel.getByRole("link")).toHaveCount(0);
+  await expect(panel.getByRole("heading", { name: "No travel scenes yet" })).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Unlock Miso" })).toHaveAttribute(
+    "href",
+    "/plus?from=locked&friend=miso",
+  );
   await page.keyboard.press("ArrowRight");
   await expect(tabs.getByRole("tab", { name: "Pip" })).toHaveAttribute("aria-selected", "true");
 

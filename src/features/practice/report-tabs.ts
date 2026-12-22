@@ -18,5 +18,5 @@ export const reportLines: Record<CastId, string> = {
   pip: "Here’s what we fixed together. Say each one out loud again.",
   sterling: "Your answers, sharpened. Read them aloud before the real thing.",
   bloop: "I don’t keep score yet, so your rounds aren’t saved here. Come train your ear meanwhile.",
-  miso: "Miso is still learning their lines. Café and hotel practice will show up here.",
+  miso: "Every scene we’ve played. Say the fixes out loud before the real trip.",
 };

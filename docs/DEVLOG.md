@@ -760,6 +760,53 @@ nextjs` and redeploying fixed it.
 - **Still gated:** Miso's trial decides whether its screens get built, and the sound test decides Bloop's Mouth round.
   Both run on a free-tier key with invented conversations and our own voices only.
 
+## Miso's trial, before any screen
+
+- **What:** `scripts/trial-miso.mjs` runs ten five-minute scenes against the real Live model with Miso's real
+  instructions, and the 15 hand-written scenes in `scripts/miso-trial-transcripts.mjs` through the real scene feedback.
+  It imports the app's modules instead of copying prompts, so the trial tests what would ship.
+- **The learner is a text model typing lines,** in five styles (clear, one-word, stuck, wanders, "just fix it"). Typed
+  lines can't show how Miso copes with accents or noise: that is what the engineer's three spoken calls are for.
+- **Time is measured, not guessed:** Miso's audio length plus the learner's words at 150 a minute, with the app's own
+  wrap-up note sent at 25 seconds left. The note moved from the call hook to `provider.ts` so both share one copy.
+- **Keys:** the trial runs on `GEMINI_TRIAL_API_KEY` (a free-tier key, beside the paid one in `.env.local`). The app's
+  modules read `GEMINI_API_KEY`, so `scripts/load-app.mjs` swaps the trial key in for the script's own process: the
+  paid key is never used for invented conversations.
+- **First run: Google, not Miso, failed.** The free tier answered every request with 503 "high demand", and the report
+  counted that against Miso. The scripts now wait and ask again (2, 4, 8, 16 s), report a run Google refused as an
+  error to rerun rather than a failure, and take `--paid` when the engineer chooses to pay; the engineer did.
+- **Feedback half passed: 14 of 15** (needs 13), and no clear success was marked `not_yet`. Every kept quote was the
+  learner's real line at the moment that decided it; where none existed the quote came back empty, not invented.
+- **The miss is a rule question, kept on purpose.** A learner who only picked from Miso's offered options ("first")
+  got "You got the room." with the surprise marked "Miso helped". A code rule (helped means partly) would also
+  downgrade a learner who demanded the fix and let Miso name it. The engineer kept the model's call: the room was got,
+  and "Miso helped" on the result carries the nuance. No instruction rewrite spent.
+- **Calls half, first full run: 4 of 8 that ran passed** (needs 8 of 10). Reading every transcript, not the table,
+  split the 6 misses three ways:
+  - _The harness._ The learner model was told to "answer exactly END: you hang up" and sometimes said all of it; the
+    script only took a bare `END`, so "END: you hang up" went to Miso as speech (hotel-stuck then hung for 30 s).
+    It now asks for the single word and takes any line starting with END. The judge also counted the receptionist
+    confirming the booking date again ("check again, please?") as a second surprise; it is now told that is not.
+  - _Miso, and the one that matters most:_ in the hotel, Miso handed over the key and said "Enjoy your stay!" in
+    role, without "And… scene.". The learner heard goodbye and hung up, so the replay, the part that teaches, never
+    came. A real learner would do the same. Rule 5 now says to close in the same turn the goal is reached, and never
+    to say an in-role goodbye without it.
+  - _Miso, the café:_ "the first dish without meat sells out" matched the tuna salad (fish) and then the risotto as
+    well, so two dishes sold out and Miso contradicted itself. The surprise now names the two dishes and says only the
+    first one ordered goes. And when the "just decide for me" learner asked, Miso chose; it now offers two and asks.
+  - _Google:_ hotel-fixit closed with 1006; rerun.
+- **Calls half, second run: 8 of 10 pass** (needs 8), all 10 ran. Every scene now ends with "And… scene." (0:48 to
+  1:56) and the café sells out one dish, once, in all five café calls: the two fixes above worked. Two misses, read
+  in the transcripts:
+  - _hotel-short, a real slip:_ Miso said "we are fully booked for tonight", then offered the free room. The hotel
+    role now says there is one room free and never to call the hotel full. Fixed without a rerun (engineer's call:
+    the run already passes, and the line only forbids what the scene never allowed).
+  - _hotel-fixit, the judge was stricter than the product:_ offered two options twice, the "just decide for me"
+    learner refused both times, and Miso then picked the free one. The engineer ruled that right: a real
+    receptionist would, and a third "which one?" leaves a stuck learner stuck. Miso's rule now says so, and the judge
+    no longer counts it as Miso solving it; the result screen still marks the surprise "Miso helped".
+  - Miso's prompt is settled for step 1. Next: step 2, the server side (`session_scene`).
+
 ## Bloop's sound test, before any game
 
 - **What:** `scripts/sound-test-bloop.mjs` records 80 words from the Mac's microphone (ffmpeg, already installed, so no
@@ -941,8 +988,8 @@ nextjs` and redeploying fixed it.
   unlike Pip's Puck, Sterling's Charon or the four voices that read the words), a short game-show-sidekick persona
   and his 31 lines in the existing clip script (`--only=bloop`), which already checks each take's transcript. His
   clips play through Web Audio into the same meter the call's voice uses (`src/lib/voice-meter.ts`, pulled out of the
-  call player), so his mouth moves the same way. Until the clips are recorded `earClipsRecorded` stays false and he
-  stays silent.
+  call player), so his mouth moves the same way. He stayed silent behind a switch until
+  the clips were recorded.
 - **Caught with a stand-in clip:** the first version guessed how long he talks from the letters in a line, so the
   first word came 0.2 s after his voice stopped instead of the usual 0.6 s. The word now waits from the moment he
   really falls quiet, checked again when it is due: measured 0.60–0.66 s after him at start, after a tip and after a
@@ -951,6 +998,39 @@ nextjs` and redeploying fixed it.
   a normal terminal.
 - **Not run here:** Playwright (Chromium can't start in this session's sandbox). Every new e2e step was walked by
   hand in the browser tool against the built app at 375 and 1280, with reduced motion on and off.
+
+## Miso's screens
+
+- **What:** pick a scene, read its card, play it with the goal under the clock, then "You got the room.", "Nearly." or
+  "Not this time." above the usual fixes. The engineer chose one button that opens the scenes, as Sterling's does, over
+  two rows on the select; the rows, header and panel moved to `setup-panel.tsx` so both setups share them.
+- **The plan had a gap:** the result carried how the scene ended but not which scene it was, so it could not choose
+  between "the room" and "your lunch". The stored scene now comes back with the result (no new migration).
+- **The paywall keeps the surprise.** The earlier plan showed the café's sold-out moment, which is what goes wrong in
+  the scene. The engineer chose the ending instead, so nobody pays to be told the twist.
+- **A departures sign was tried and cut.** A blank jelly slab said nothing, and on a phone it hung behind the facts. The
+  first suitcase looked like a perfume bottle; a low handle and two straps fixed it.
+- **An old bug the new test caught:** Sterling's desktop room had 13 pieces and the shader draws 12, so one leaf never
+  showed. The test only checked Pip's room; it now checks every caller's. His plant takes three leaves, which is what
+  was on screen all along.
+- **A flaky test, not fixed here:** the analytics funnel once waited over 5 s for a caption while every browser ran at
+  once, then passed 5 of 5 on its own.
+
+## A place for each of Miso's scenes
+
+- **What:** picking a scene changes the room to a hotel desk or a café counter, and Miso and Sterling introduce the call
+  in one speech bubble beside the setup. The engineer chose this over one shared travel room.
+- **The rooms were built and never shown.** Both beats took the new room and still set the caller's own. Types, lint and
+  355 tests passed; only the screenshot showed a suitcase in the hotel. The beats now live in `stage-beats.ts` with a
+  test for the room.
+- **On a phone the bubble hid the face it belonged to.** It was squeezed to the width of the small character, wrapped to
+  three lines and slid under the nav. It now takes its own width, and the character stands lower.
+- **Yellow jelly on a teal wall goes olive.** See-through brass takes the wall's colour. A stronger glow fixed the brass and
+  bleached the wall, so the pieces carry a small one.
+- **A drop kept floating over the booking facts.** In a room the drops now rise only about half their way.
+- **"Coming soon" is gone.** With Miso playable, no friend is on the way, so the states for one (paywall, landing, talk
+  screen, member home) could never show. They were removed rather than kept for a future friend. Miso's line on `/plus`
+  says "Just arrived".
 
 ## A tab icon for each friend
 
@@ -1000,3 +1080,12 @@ nextjs` and redeploying fixed it.
   are allowed; a fetch to an unknown host is blocked. Sign-in and checkout leave through server-action redirects,
   which Chrome checks against form-action, so Supabase, Google and both Stripe hosts are listed there. To be confirmed
   on the live site after deploy.
+
+## Sterling, Miso and Bloop get their voices
+
+- **What:** the last 53 clips are recorded (Sterling 11, Miso 11, Bloop's round 31), so the switches that kept those
+  characters silent are gone. A test now lists any written line without its file.
+- **A bug only a real voice could show:** answering before the word had ended left it playing under Bloop's reply, up to
+  0.7 s in 9 of 16 goes of a rushed round. An answer now stops the word. Measured again over two whole rounds: none.
+- **Stopping a clip while it loads looks like a failure** to the browser, so a very quick answer could have shown "Try
+  again". A clip that was cut off on purpose no longer counts as failed.

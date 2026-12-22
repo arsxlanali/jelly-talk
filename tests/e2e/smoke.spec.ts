@@ -31,7 +31,7 @@ test("a stranger lands on Pip, scrolls past the Plus cast and the prices, and ge
   await expect(rollCall.getByText("Pronunciation")).toBeVisible();
   await expect(page.locator("[aria-live=polite]").getByText(cast.bloop.pitch)).toBeVisible();
 
-  // The story: each Plus character gets its own chapter, honest about who takes calls, then the prices from the plans.
+  // The story: each Plus character gets its own chapter and its way to Plus, then the prices from the plans.
   const chapterOf = (name: string) => page.getByRole("region", { name: new RegExp(`^${name}:`) });
   await chapterOf("Sterling").scrollIntoViewIfNeeded();
   await expect(chapterOf("Sterling").getByText("With Plus")).toBeVisible();
@@ -45,8 +45,10 @@ test("a stranger lands on Pip, scrolls past the Plus cast and the prices, and ge
     "/plus?from=locked&friend=bloop",
   );
   await chapterOf("Miso").scrollIntoViewIfNeeded();
-  await expect(chapterOf("Miso").getByText("Coming soon to Plus")).toBeVisible();
-  await expect(chapterOf("Miso").getByRole("link")).toHaveCount(0);
+  await expect(chapterOf("Miso").getByRole("link", { name: "Unlock Miso" })).toHaveAttribute(
+    "href",
+    "/plus?from=locked&friend=miso",
+  );
   const prices = page.getByRole("region", { name: "Start with Pip. It’s free." });
   await prices.scrollIntoViewIfNeeded();
   await expect(prices.getByText("$59.99")).toBeVisible();

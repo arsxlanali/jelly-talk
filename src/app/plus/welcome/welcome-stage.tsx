@@ -5,19 +5,20 @@ import type { ReactNode } from "react";
 import { buttonClass } from "@/components/ui/button";
 import { HomePill } from "@/components/ui/home-pill";
 import { usePlan } from "@/features/billing/hooks/use-plan";
-import type { Showcased } from "@/features/billing/offer";
+import type { PlusFriend } from "@/features/billing/offer";
 import { cast, goLabel } from "@/features/characters/cast";
 import type { Mood } from "@/features/jelly/brain/expressions";
 import { JellyStage } from "@/features/jelly/components/jelly-stage";
 import type { Beat } from "@/features/jelly/stage/director";
 
 /** Each friend's own hello: the giant word behind them, and what is waiting now that Plus is on. */
-const hellos: Record<Showcased, { word: string; next: string }> = {
+const hellos: Record<PlusFriend, { word: string; next: string }> = {
   sterling: { word: "Hired!", next: "Your next interview starts whenever you do." },
   bloop: { word: "Boing!", next: "Sixteen words are waiting for your ear." },
+  miso: { word: "Arrived!", next: "Where to first, the café or the hotel?" },
 };
 
-const welcomeBeat = (friend: Showcased, mood: Mood): Beat => ({
+const welcomeBeat = (friend: PlusFriend, mood: Mood): Beat => ({
   id: `welcome-${mood}`,
   cast: [friend],
   world: friend,
@@ -37,7 +38,7 @@ function Message({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** The friend the visitor came for, let out as soon as the server says Plus. */
-export function WelcomeStage({ friend }: { friend: Showcased }) {
+export function WelcomeStage({ friend }: { friend: PlusFriend }) {
   const { plan, gaveUp, checkAgain } = usePlan({ waitForPlus: true });
   const unlocked = plan === "plus";
   const { name } = cast[friend];

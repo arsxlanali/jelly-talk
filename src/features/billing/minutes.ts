@@ -15,13 +15,17 @@ export type MinutesLeft = z.infer<typeof minutesLeftSchema>;
  * "10 of today’s 15 minutes left. A call uses 10." for a Plus member. A call is charged in full when it starts, so
  * this says what it uses, never "up to". With less left than that, the call is cut short: say so before it starts.
  */
-export function plusMinutesLine({ seconds, of }: MinutesLeft, callSeconds: number): string {
+export function plusMinutesLine(
+  { seconds, of }: MinutesLeft,
+  callSeconds: number,
+  what: "call" | "scene" = "call",
+): string {
   const left = Math.max(1, Math.floor(seconds / 60));
   if (seconds < callSeconds)
-    return `Only ${left} ${left === 1 ? "minute" : "minutes"} left ${of === "month" ? "this month" : "today"}, so this call will be short.`;
+    return `Only ${left} ${left === 1 ? "minute" : "minutes"} left ${of === "month" ? "this month" : "today"}, so this ${what} will be short.`;
   const total =
     of === "month"
       ? `this month’s ${PLUS_SECONDS_PER_MONTH / 60} minutes`
       : `today’s ${PLUS_SECONDS_PER_DAY / 60} minutes`;
-  return `${left} of ${total} left. A call uses ${callSeconds / 60}.`;
+  return `${left} of ${total} left. A ${what} uses ${callSeconds / 60}.`;
 }

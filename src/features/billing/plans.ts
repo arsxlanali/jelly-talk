@@ -23,6 +23,8 @@ export const FREE_SECONDS_PER_DAY = FREE_CALL_SECONDS;
  * yearly plan (ADR 0011).
  */
 export const PLUS_CALL_SECONDS = 600;
+/** A Miso scene is short by design: the scene, the replay and a goodbye fit in five minutes (miso-travel.md). */
+export const MISO_CALL_SECONDS = 300;
 export const PLUS_SECONDS_PER_DAY = 900;
 export const PLUS_SECONDS_PER_MONTH = 7200;
 

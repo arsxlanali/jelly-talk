@@ -4,14 +4,7 @@ import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
 import { TRIAL_DAYS } from "@/features/billing/plans";
 import type { PlanState } from "@/features/billing/hooks/use-plan";
-import {
-  cast,
-  goLabel,
-  isReady,
-  takesCalls,
-  type CastId,
-  type CharacterId,
-} from "@/features/characters/cast";
+import { cast, goLabel, takesCalls, type CastId, type CharacterId } from "@/features/characters/cast";
 import type { PracticeEntry } from "../schema";
 import type { Shelf } from "../hooks/use-practice";
 import { reportLines } from "../report-tabs";
@@ -56,6 +49,10 @@ const noCalls: Record<CharacterId, { title: string; line: string }> = {
   sterling: {
     title: "No interviews yet",
     line: "Sterling runs mock job interviews for the job you’re after, then tells you what to say better.",
+  },
+  miso: {
+    title: "No travel scenes yet",
+    line: "Miso plays the waiter or the hotel desk. Get what you came for, then see what to say better.",
   },
 };
 
@@ -119,7 +116,6 @@ function Calls({ friend, shelf, onMore, onReload }: CallsProps) {
  * plan loads, so a Plus visitor never sees "Unlock" flash and the panel never changes height.
  */
 function NextStep({ friend, plan }: { friend: CastId; plan: PlanState }) {
-  if (!isReady(friend)) return null;
   const { name } = cast[friend];
   if (friend !== "pip" && plan !== "plus")
     return (
@@ -139,7 +135,7 @@ function NextStep({ friend, plan }: { friend: CastId; plan: PlanState }) {
 
 type PanelProps = {
   friend: CastId;
-  /** The friend's calls; undefined for a friend who takes no calls (Bloop plays, Miso is on the way). */
+  /** The friend's calls; undefined for a friend who takes no calls (Bloop plays). */
   shelf: Shelf | undefined;
   plan: PlanState;
   onMore: () => void;

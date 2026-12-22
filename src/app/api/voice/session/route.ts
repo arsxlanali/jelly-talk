@@ -1,16 +1,21 @@
 import { z } from "zod";
 import { interviewRequestSchema } from "@/features/characters/interview";
 import { pipTopicSchema } from "@/features/characters/pip-topics";
+import { travelSceneSchema } from "@/features/characters/travel-scenes";
 import { voiceSwitch } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { clientIp, startVoiceCall, type CallStart } from "@/server/services/voice-call";
 import { planOf } from "@/server/services/entitlements";
 import { currentVisitor } from "@/server/services/visitor";
 
-/** Sterling's calls are interviews, so they come with the role and level; Pip's may name a topic from a fixed list. */
+/**
+ * Sterling's calls are interviews, so they come with the role and level; Pip's may name a topic from a fixed list;
+ * Miso's are a scene, by id only, so nothing the learner types reaches his instructions.
+ */
 const bodySchema = z.discriminatedUnion("character", [
   z.object({ character: z.literal("pip"), topic: pipTopicSchema.optional() }).strict(),
   z.object({ character: z.literal("sterling"), interview: interviewRequestSchema }).strict(),
+  z.object({ character: z.literal("miso"), scene: travelSceneSchema }).strict(),
 ]);
 
 const noStore = { "Cache-Control": "no-store" };

@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { CharacterId } from "@/features/characters/cast";
 import type { InterviewRequest } from "@/features/characters/interview";
 import type { PipTopic } from "@/features/characters/pip-topics";
+import type { TravelScene } from "@/features/characters/travel-scenes";
 import { logger } from "@/lib/logger";
 import { startMicCapture, type MicCapture } from "../audio/capture";
 import { PcmPlayer } from "../audio/player";
@@ -14,6 +15,8 @@ import { CaptionTrack, type Caption } from "../captions";
 import { geminiLiveProvider } from "../gemini/gemini-live";
 import {
   voiceSessionGrantSchema,
+  WRAP_UP_AT_SECONDS,
+  WRAP_UP_NOTE,
   type VoiceConnection,
   type VoiceEvent,
   type VoiceProvider,
@@ -41,10 +44,6 @@ type Outcome = CallFailure | "ended";
 
 /** Mic level above which a chunk counts as speech (after the browser's noise suppression and gain control). */
 const SPEECH_LEVEL = 0.02;
-/** With this many seconds left, the character is asked to wrap up, so it ends the call itself, in character. */
-const WRAP_UP_AT_SECONDS = 25;
-const WRAP_UP_NOTE =
-  "Time check from the app: about 20 seconds left. Finish your current thought, then end the call your way.";
 /** A mic level older than this is stale (the mic stopped or the tab slept): treat it as silence. */
 const MIC_LEVEL_TTL_MS = 120;
 
@@ -166,8 +165,8 @@ const refusalSchema = z.object({
   ]),
 });
 
-/** What a call is about, beyond who: Sterling's interview, or the topic picked for Pip. */
-export type CallSetup = { interview?: InterviewRequest; topic?: PipTopic };
+/** What a call is about, beyond who: Sterling's interview, the topic picked for Pip, or Miso's scene. */
+export type CallSetup = { interview?: InterviewRequest; topic?: PipTopic; scene?: TravelScene };
 
 async function requestGrant(
   character: CharacterId,
@@ -279,7 +278,7 @@ export function useLiveCall(
   /** The call's id on our server, once it has one: its transcript goes there when it ends (the result screen). */
   const [sessionId, setSessionId] = useState<string>();
   const callRef = useRef<Call>(undefined);
-  /** The last call's setup: calling again repeats the same interview, or the same topic with Pip. */
+  /** The last call's setup: calling again repeats the same interview, topic or scene. */
   const setupRef = useRef<CallSetup>({});
   const callerRef = useLatest(caller);
 

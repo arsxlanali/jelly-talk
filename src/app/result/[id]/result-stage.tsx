@@ -6,7 +6,7 @@ import { LockIcon } from "@/components/ui/icons";
 import { HomePill } from "@/components/ui/home-pill";
 import { PhrasePractice } from "@/features/practice/components/phrase-practice";
 import { TRIAL_DAYS } from "@/features/billing/plans";
-import { cast, castIdSchema, type CastId } from "@/features/characters/cast";
+import { cast, castIdSchema, takesCalls, type CastId, type CharacterId } from "@/features/characters/cast";
 import type { Mood } from "@/features/jelly/brain/expressions";
 import { JellyStage } from "@/features/jelly/components/jelly-stage";
 import type { Beat } from "@/features/jelly/stage/director";
@@ -27,6 +27,9 @@ const resultBeat = (mood: Mood, caller: CastId): Beat => ({
 function moodOf(state: ResultState): Mood {
   if (state.kind === "loading") return "thinking";
   if (state.kind !== "result") return "sad";
+  // A scene that didn't work out: no grin over "Not this time."
+  if (state.result.status === "ready" && state.result.feedback.scene?.outcome === "not_yet")
+    return "encouraging";
   const moods: Record<string, Mood> = {
     ready: "happy",
     writing: "thinking",
@@ -38,7 +41,7 @@ function moodOf(state: ResultState): Mood {
 
 const TalkAgain = ({ caller }: { caller: CastId }) => (
   <Link href={`/talk/${caller}`} className={buttonClass({ size: "lg" })}>
-    Talk to {cast[caller].name} again
+    {caller === "miso" ? "Play another scene" : `Talk to ${cast[caller].name} again`}
   </Link>
 );
 
@@ -86,6 +89,13 @@ function ResultBody({ state, caller, onReload, onWriteAgain }: BodyProps) {
   return <Outcome result={state.result} caller={caller} onWriteAgain={onWriteAgain} />;
 }
 
+/** What to do differently so the next call has something to go on, in each caller's own terms. */
+const nextTimeAdvice: Record<CharacterId, string> = {
+  pip: "Next time, tell Pip about your day: what you did, who you saw, what went wrong.",
+  sterling: "Next time, answer Sterling’s questions in full: where you were, what you did, how it ended.",
+  miso: "Next time, say what you came for. If something goes wrong, ask what they can do about it.",
+};
+
 type OutcomeProps = {
   result: Extract<ResultState, { kind: "result" }>["result"];
   caller: CastId;
@@ -102,6 +112,11 @@ function Outcome({ result, caller, onWriteAgain }: OutcomeProps) {
           <ResultReady
             name={name}
             feedback={result.feedback}
+            scene={
+              result.scene && result.feedback.scene
+                ? { id: result.scene, result: result.feedback.scene }
+                : undefined
+            }
             unlock={unlock}
             practice={
               <div className="flex flex-col items-start gap-4 *:first:self-stretch">
@@ -122,11 +137,7 @@ function Outcome({ result, caller, onWriteAgain }: OutcomeProps) {
       return (
         <ResultMessage title={`${name} needs a bit more to go on`} action={talkAgain}>
           <p>You only said a few words, so there’s nothing honest to fix yet.</p>
-          <p className="text-world-muted">
-            {caller === "sterling"
-              ? "Next time, answer Sterling’s questions in full: where you were, what you did, how it ended."
-              : `Next time, tell ${name} about your day: what you did, who you saw, what went wrong.`}
-          </p>
+          <p className="text-world-muted">{nextTimeAdvice[takesCalls(caller) ? caller : "pip"]}</p>
         </ResultMessage>
       );
     case "failed":
