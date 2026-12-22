@@ -82,15 +82,18 @@ export type Database = {
       spend_daily: {
         Row: {
           day: string;
+          free_usd: number;
           usd: number;
         };
         ComputedFields: never;
         Insert: {
           day: string;
+          free_usd?: number;
           usd?: number;
         };
         Update: {
           day?: string;
+          free_usd?: number;
           usd?: number;
         };
         Relationships: [];
@@ -184,6 +187,7 @@ export type Database = {
       };
       release_voice_call: {
         Args: {
+          p_free?: boolean;
           p_ip_hash: string;
           p_seconds: number;
           p_usd: number;
@@ -194,6 +198,7 @@ export type Database = {
       reserve_voice_call: {
         Args: {
           p_ceiling_usd: number;
+          p_free_ceiling_usd?: number;
           p_ip_cap_calls: number;
           p_ip_hash: string;
           p_min_seconds: number;

@@ -4,7 +4,7 @@ import { pipTopicSchema } from "@/features/characters/pip-topics";
 import { travelSceneSchema } from "@/features/characters/travel-scenes";
 import { voiceSwitch } from "@/lib/env";
 import { logger } from "@/lib/logger";
-import { clientIp, startVoiceCall, type CallStart } from "@/server/services/voice-call";
+import { clientIp, ipMayStartCall, startVoiceCall, type CallStart } from "@/server/services/voice-call";
 import { planOf } from "@/server/services/entitlements";
 import { currentVisitor } from "@/server/services/visitor";
 
@@ -46,8 +46,14 @@ export async function POST(request: Request) {
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return json({ error: "invalid_request" }, 400);
 
-  const visitor = await currentVisitor();
+  // An address out of calls today gets no new anonymous user either: the call would be refused anyway.
+  const ip = clientIp(request.headers);
+  const visitor = await currentVisitor(() => ipMayStartCall(ip));
   if (!visitor.ok) {
+    if ("refused" in visitor) {
+      logger.info("voice_call_refused", { requestId, reason: "ip_limited" });
+      return json({ error: "ip_limited" }, statusOf.ip_limited);
+    }
     logger.error("voice_visitor_failed", { requestId, cause: visitor.cause });
     return json({ error: "unavailable" }, 503);
   }
@@ -56,7 +62,7 @@ export async function POST(request: Request) {
     ...parsed.data,
     userId: visitor.userId,
     plan: await planOf(visitor.userId),
-    ip: clientIp(request.headers),
+    ip,
     requestId,
   });
   return start.ok ? json(start.grant, 200) : json({ error: start.reason }, statusOf[start.reason]);

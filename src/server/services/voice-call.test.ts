@@ -1,9 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { JobBrief } from "@/features/characters/interview";
 import type { LastInterview, RememberedFix } from "@/server/db/sessions";
-import type { ReservationLimits, Reservation } from "@/server/db/usage";
+import type { readIpCalls, ReservationLimits, Reservation } from "@/server/db/usage";
 import type { FlashRun } from "./flash-model";
-import { clientIp, hashIp, IP_CALLS_PER_DAY, startVoiceCall, WORST_USD_PER_MINUTE } from "./voice-call";
+import {
+  clientIp,
+  hashIp,
+  ipBucket,
+  ipMayStartCall,
+  IP_CALLS_PER_DAY,
+  startVoiceCall,
+  WORST_USD_PER_MINUTE,
+} from "./voice-call";
 import type { VoiceSession } from "./voice-session";
 
 const now = new Date("2026-12-20T12:00:00.000Z");
@@ -75,6 +83,59 @@ describe("clientIp", () => {
   });
 });
 
+describe("ipBucket", () => {
+  it("keeps an IPv4 address as it is, also when it comes IPv4-mapped", () => {
+    expect(ipBucket("203.0.113.7")).toBe("203.0.113.7");
+    expect(ipBucket("::ffff:203.0.113.7")).toBe("203.0.113.7");
+  });
+
+  it("puts every address of one IPv6 /64 in the same bucket, however it is written", () => {
+    expect(ipBucket("2001:db8:1:2:aaaa:bbbb:cccc:dddd")).toBe("2001:db8:1:2::/64");
+    expect(ipBucket("2001:0db8:0001:0002::1")).toBe("2001:db8:1:2::/64");
+    expect(ipBucket("2001:db8:1:2::1%eth0")).toBe("2001:db8:1:2::/64");
+  });
+
+  it("keeps different /64s apart, also when '::' sits inside the prefix", () => {
+    expect(ipBucket("2001:db8::1")).toBe("2001:db8:0:0::/64");
+    expect(ipBucket("2001:db8:0:1::1")).not.toBe(ipBucket("2001:db8::1"));
+  });
+
+  it("leaves anything that isn't an IPv6 address alone", () => {
+    expect(ipBucket("unknown")).toBe("unknown");
+  });
+});
+
+describe("ipMayStartCall", () => {
+  const reads = (read: Awaited<ReturnType<typeof readIpCalls>>) => ({
+    readIpCalls: vi.fn().mockResolvedValue(read),
+  });
+
+  it("lets an address with free starts left get a new visitor", async () => {
+    expect(await ipMayStartCall("203.0.113.7", reads({ ok: true, calls: IP_CALLS_PER_DAY - 1 }), now)).toBe(
+      true,
+    );
+  });
+
+  it("stops an address that used today's free starts before a new visitor is made", async () => {
+    const d = reads({ ok: true, calls: IP_CALLS_PER_DAY });
+    expect(await ipMayStartCall("2001:db8:1:2::5", d, now)).toBe(false);
+    expect(d.readIpCalls).toHaveBeenCalledWith(
+      hashIp("2001:db8:1:2::/64", "a-test-salt-of-enough-length", now),
+      now,
+    );
+  });
+
+  it("leaves the decision to the reservation when the count can't be read", async () => {
+    expect(
+      await ipMayStartCall(
+        "203.0.113.7",
+        reads({ ok: false, reason: "database_unavailable", cause: "x" }),
+        now,
+      ),
+    ).toBe(true);
+  });
+});
+
 describe("hashIp", () => {
   it("is stable within a day and different the next, and never contains the address", () => {
     const today = hashIp("203.0.113.7", "salt", now);
@@ -85,18 +146,26 @@ describe("hashIp", () => {
 });
 
 describe("startVoiceCall", () => {
-  it("asks for one free call against the daily cap, the IP limit and the spend ceiling", async () => {
+  it("asks for one free call against the daily cap, the IP limit and free's half of the spend ceiling", async () => {
     const d = deps({ ok: true, seconds: 180, usd: 0.3 });
     await startVoiceCall(caller, d, now);
     expect(d.reserve).toHaveBeenCalledWith("user-1", hashIp(caller.ip, "a-test-salt-of-enough-length", now), {
       wantSeconds: 180,
       minSeconds: 30,
       userCapSeconds: 180,
+      monthCapSeconds: undefined,
       ipCapCalls: IP_CALLS_PER_DAY,
       usdPerSecond: WORST_USD_PER_MINUTE / 60,
       ceilingUsd: 5,
+      freeCeilingUsd: 2.5,
     });
-    expect(d.reserve.mock.calls[0]?.[2].monthCapSeconds).toBeUndefined();
+  });
+
+  it("counts a free caller's whole IPv6 /64 as one address", async () => {
+    const d = deps({ ok: true, seconds: 180, usd: 0.3 });
+    await startVoiceCall({ ...caller, ip: "2001:db8:1:2:aaaa::1" }, d, now);
+    await startVoiceCall({ ...caller, ip: "2001:db8:1:2:bbbb::9" }, d, now);
+    expect(d.reserve.mock.calls[0]?.[1]).toBe(d.reserve.mock.calls[1]?.[1]);
   });
 
   it("asks for a longer call from the monthly pool on Plus, with a daily ceiling", async () => {
@@ -112,6 +181,8 @@ describe("startVoiceCall", () => {
         ipCapCalls: 40,
       }),
     );
+    // Plus is checked against the whole ceiling, never free's share.
+    expect(d.reserve.mock.calls[0]?.[2].freeCeilingUsd).toBeUndefined();
   });
 
   it("mints a token for exactly the seconds the database granted", async () => {
@@ -148,6 +219,7 @@ describe("startVoiceCall", () => {
       hashIp(caller.ip, "a-test-salt-of-enough-length", now),
       180,
       0.3,
+      true,
     );
   });
 

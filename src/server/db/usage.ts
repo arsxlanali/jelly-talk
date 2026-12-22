@@ -12,6 +12,8 @@ export type ReservationLimits = {
   ipCapCalls: number;
   usdPerSecond: number;
   ceilingUsd: number;
+  /** Free calls only: their share of the day's ceiling, so free traffic can't use up what Plus needs. */
+  freeCeilingUsd?: number;
 };
 
 const refusalSchema = z.enum(["month_cap_reached", "cap_reached", "ip_limited", "spend_ceiling"]);
@@ -29,7 +31,7 @@ export type Reservation =
   | { ok: false; reason: Refusal }
   | { ok: false; reason: "database_unavailable"; cause: string };
 
-/** Reserves a call's seconds and cost in one transaction (reserve_voice_call, last replaced in the plus_monthly_pool migration). */
+/** Reserves a call's seconds and cost in one transaction (reserve_voice_call, last replaced in the free_spend_share migration). */
 export async function reserveVoiceCall(
   userId: string,
   ipHash: string,
@@ -45,6 +47,7 @@ export async function reserveVoiceCall(
     p_usd_per_second: limits.usdPerSecond,
     p_ceiling_usd: limits.ceilingUsd,
     p_month_cap_seconds: limits.monthCapSeconds,
+    p_free_ceiling_usd: limits.freeCeilingUsd,
   });
   if (result.error) return { ok: false, reason: "database_unavailable", cause: result.error.message };
   // The generated types say `reason: string`; the schema narrows it to the refusals the function can return.
@@ -75,15 +78,40 @@ export async function readMonthUsage(userId: string, now: Date): Promise<MonthUs
   };
 }
 
-/** Gives a reservation back. Only for a call that never got a token. Returns whether it was given back. */
-export async function releaseVoiceCall(userId: string, ipHash: string, seconds: number, usd: number) {
+/**
+ * Gives a reservation back. Only for a call that never got a token. `free` gives back the free share too, as the
+ * reservation took it. Returns whether it was given back.
+ */
+export async function releaseVoiceCall(
+  userId: string,
+  ipHash: string,
+  seconds: number,
+  usd: number,
+  free: boolean,
+) {
   const { error } = await serviceClient().rpc("release_voice_call", {
     p_user: userId,
     p_ip_hash: ipHash,
     p_seconds: seconds,
     p_usd: usd,
+    p_free: free,
   });
   return !error;
+}
+
+/** How many calls this IP (as hashed for today) has started today; 0 when none. */
+export async function readIpCalls(
+  ipHash: string,
+  now: Date,
+): Promise<{ ok: true; calls: number } | { ok: false; reason: "database_unavailable"; cause: string }> {
+  const { data, error } = await serviceClient()
+    .from("ip_daily")
+    .select("calls")
+    .eq("ip_hash", ipHash)
+    .eq("day", now.toISOString().slice(0, 10))
+    .maybeSingle();
+  if (error) return { ok: false, reason: "database_unavailable", cause: error.message };
+  return { ok: true, calls: data?.calls ?? 0 };
 }
 
 /** Adds what a model call cost to today's spend (add_spend in the call_sessions migration). */
