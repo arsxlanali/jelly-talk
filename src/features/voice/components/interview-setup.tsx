@@ -16,31 +16,13 @@ import {
   type InterviewRequest,
 } from "@/features/characters/interview";
 import type { CallFailure } from "../hooks/use-live-call";
+import { readSavedInterview, saveInterview, subscribeSavedInterview } from "../saved-interview";
 import { failureCopy } from "./call-panels";
 import { ChoiceRow, SetupPanel, StepHeader, useChoice, useSteps } from "./setup-panel";
 
-/** The last interview set up in this browser, so practising for the same job again is one tap. */
-const SAVED_KEY = "jelly-talk:interview";
-/** Same-tab writes don't fire "storage", so saving announces itself to the cards that show it. */
-const SAVED_EVENT = "jelly-talk:interview-saved";
-
-const subscribe = (onChange: () => void) => {
-  window.addEventListener(SAVED_EVENT, onChange);
-  return () => window.removeEventListener(SAVED_EVENT, onChange);
-};
-
-function saveInterview(interview: InterviewRequest) {
-  localStorage.setItem(SAVED_KEY, JSON.stringify(interview));
-  window.dispatchEvent(new Event(SAVED_EVENT));
-}
-
 /** The saved setup, read after hydration (the server has no localStorage), or undefined. */
 function useSavedInterview(): InterviewRequest | undefined {
-  const raw = useSyncExternalStore(
-    subscribe,
-    () => localStorage.getItem(SAVED_KEY),
-    () => null,
-  );
+  const raw = useSyncExternalStore(subscribeSavedInterview, readSavedInterview, () => null);
   try {
     const parsed = interviewRequestSchema.safeParse(JSON.parse(raw ?? "null"));
     return parsed.success ? parsed.data : undefined;
