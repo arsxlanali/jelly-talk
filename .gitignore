@@ -51,3 +51,6 @@ next-env.d.ts
 
 # model trials (scripts/trial-*.mjs): transcripts stay local
 /trial-output/
+
+# launch film workspace: local render tooling, captures and outputs (docs/DEVLOG.md, "Launch film")
+/film/
