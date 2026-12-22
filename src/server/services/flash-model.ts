@@ -30,8 +30,9 @@ export async function generateJson<T>(
 ): Promise<FlashRun<T>> {
   const started = performance.now();
   const ms = () => Math.round(performance.now() - started);
+  let response;
   try {
-    const response = await gemini().models.generateContent({
+    response = await gemini().models.generateContent({
       model: FLASH_MODEL,
       contents: request.contents,
       config: {
@@ -42,22 +43,37 @@ export async function generateJson<T>(
         abortSignal: AbortSignal.timeout(request.timeoutMs),
       },
     });
-    const usage = response.usageMetadata;
-    const tokens = {
-      input: usage?.promptTokenCount ?? 0,
-      output: (usage?.candidatesTokenCount ?? 0) + (usage?.thoughtsTokenCount ?? 0),
-    };
-    const costUsd = tokens.input * USD_PER_INPUT_TOKEN + tokens.output * USD_PER_OUTPUT_TOKEN;
-    const parsed = schema.safeParse(JSON.parse(response.text ?? "null"));
-    return parsed.success
-      ? { ok: true, data: parsed.data, costUsd, tokens, ms: ms() }
-      : { ok: false, cause: "answer did not match the schema", costUsd, ms: ms() };
   } catch (error) {
+    // A timeout aborts our wait, not Google's work: the prompt may still be billed, and the ceiling must see it.
     return {
       ok: false,
       cause: error instanceof Error ? error.message : "unknown error",
-      costUsd: 0,
+      costUsd: estimatedInputUsd(request),
       ms: ms(),
     };
+  }
+  const usage = response.usageMetadata;
+  const tokens = {
+    input: usage?.promptTokenCount ?? 0,
+    output: (usage?.candidatesTokenCount ?? 0) + (usage?.thoughtsTokenCount ?? 0),
+  };
+  const costUsd = tokens.input * USD_PER_INPUT_TOKEN + tokens.output * USD_PER_OUTPUT_TOKEN;
+  const parsed = schema.safeParse(parseJson(response.text));
+  return parsed.success
+    ? { ok: true, data: parsed.data, costUsd, tokens, ms: ms() }
+    : { ok: false, cause: "answer did not match the schema", costUsd, ms: ms() };
+}
+
+/** About four characters a token: an upper bound for a prompt whose usage never came back. */
+export function estimatedInputUsd(request: { instructions: string; contents: string }): number {
+  return Math.ceil((request.instructions.length + request.contents.length) / 4) * USD_PER_INPUT_TOKEN;
+}
+
+/** The model's text as JSON, or undefined when it isn't JSON (the schema then refuses it). */
+function parseJson(text: string | undefined): unknown {
+  try {
+    return JSON.parse(text ?? "null");
+  } catch {
+    return undefined;
   }
 }

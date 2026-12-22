@@ -114,6 +114,19 @@ export async function readIpCalls(
   return { ok: true, calls: data?.calls ?? 0 };
 }
 
+/** What today's (UTC) calls and model runs have cost so far; 0 before the first one. */
+export async function readSpendToday(
+  now: Date,
+): Promise<{ ok: true; usd: number } | { ok: false; reason: "database_unavailable"; cause: string }> {
+  const { data, error } = await serviceClient()
+    .from("spend_daily")
+    .select("usd")
+    .eq("day", now.toISOString().slice(0, 10))
+    .maybeSingle();
+  if (error) return { ok: false, reason: "database_unavailable", cause: error.message };
+  return { ok: true, usd: Number(data?.usd ?? 0) };
+}
+
 /** Adds what a model call cost to today's spend (add_spend in the call_sessions migration). */
 export async function addSpend(usd: number) {
   const { error } = await serviceClient().rpc("add_spend", { p_usd: usd });

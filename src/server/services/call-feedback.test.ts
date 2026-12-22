@@ -51,6 +51,7 @@ function deps(
     scene: claim.ok ? (claim.scene ?? null) : null,
   };
   return {
+    underCeiling: vi.fn(() => Promise.resolve(true)),
     claim: vi.fn(() => Promise.resolve(claim)),
     write: vi.fn(() => Promise.resolve(run)),
     writeScene: vi.fn(() =>
@@ -84,6 +85,20 @@ const finish = {
 };
 
 describe("finishCall", () => {
+  it("pays for no model run once today's spend is at the ceiling, and keeps the attempt for later", async () => {
+    const d = deps({
+      ok: true,
+      transcript: [enoughWords],
+      characterId: "pip",
+      interview: undefined,
+      scene: undefined,
+    });
+    d.underCeiling.mockResolvedValue(false);
+    expect(await finishCall(finish, d)).toEqual({ ok: false, reason: "unavailable" });
+    expect(d.claim).not.toHaveBeenCalled();
+    expect(d.write).not.toHaveBeenCalled();
+  });
+
   it("writes feedback once, adds the counted fillers, and adds the model's cost to today's spend", async () => {
     const d = deps({
       ok: true,
